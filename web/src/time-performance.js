@@ -1,16 +1,32 @@
-// Descriptive only. Ambiguous timestamps and conflicting duplicates are excluded.
+// Descriptive only. Legacy provider dates use Nigeria time; truncated minutes
+// are never interpreted as complete timestamps. Their date/hour bucket survives.
+function historyTime(raw) {
+  if(typeof raw!=='string')return null;
+  if(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    const time=Date.parse(raw);return Number.isFinite(time)?{time,hourOnly:false}:null;
+  }
+  const match=/^(\d{2})-([A-Z]{3})-(\d{4}) (\d{2}):\d{1,2}(?::\d{2})?$/i.exec(raw);
+  if(!match)return null;
+  const month=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(match[2].toUpperCase());
+  const day=Number(match[1]),year=Number(match[3]),hour=Number(match[4]);
+  if(month<0||hour>23||year<2000)return null;
+  const local=Date.UTC(year,month,day,hour),check=new Date(local);
+  if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month||check.getUTCDate()!==day)return null;
+  return {time:local-3600000,hourOnly:true};
+}
 export function timePerformance(records, market, days, now = Date.now()) {
   const bins = Array.from({length:24}, (_,hour)=>({hour,wins:0,losses:0,skips:0,pending:0,worst:0,run:0}));
   const unique = new Map(); let invalid=0, conflicts=0;
   for (const r of records) {
-    const id=Number(r.drawId), raw=r.drawDate;
-    const time=typeof raw==='string' && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? Date.parse(raw) : NaN;
+    const id=Number(r.drawId), parsed=historyTime(r.drawDate);
+    const time=parsed?.time ?? NaN;
     if (!Number.isSafeInteger(id)||id<1||!Number.isFinite(time)||time>now) {invalid++;continue;}
-    const item={id,time,result:r.result?.[market]||'PENDING'};
+    const item={id,time,hourOnly:parsed.hourOnly,result:r.result?.[market]||'PENDING'};
     if(unique.has(id)) { const old=unique.get(id); if(old && (old.time!==time||old.result!==item.result)){unique.set(id,null);conflicts++;} }
     else unique.set(id,item);
   }
-  const rows=[...unique.values()].filter(Boolean).filter(r=>!days||r.time>=now-days*86400000).sort((a,b)=>a.id-b.id);
+  const cutoff=now-days*86400000;
+  const rows=[...unique.values()].filter(Boolean).filter(r=>!days||r.time>=(r.hourOnly?Math.floor(cutoff/3600000)*3600000:cutoff)).sort((a,b)=>a.id-b.id);
   let previous=null;
   for(const r of rows) {
     const local=new Date(r.time+3600000), hour=local.getUTCHours(), day=local.toISOString().slice(0,10), b=bins[hour];
@@ -25,5 +41,5 @@ export function timePerformance(records, market, days, now = Date.now()) {
     b.n=b.wins+b.losses; b.rate=b.n?b.wins/b.n:null;
     if(b.n){const z=1.96,p=b.rate,n=b.n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;b.interval=[c-h,c+h];}
   }
-  return {bins,invalid,conflicts,count:rows.length,first:rows.length?Math.min(...rows.map(r=>r.time)):null,last:rows.length?Math.max(...rows.map(r=>r.time)):null};
+  return {bins,invalid,conflicts,hourOnly:rows.filter(r=>r.hourOnly).length,count:rows.length,first:rows.length?Math.min(...rows.map(r=>r.time)):null,last:rows.length?Math.max(...rows.map(r=>r.time)):null};
 }
