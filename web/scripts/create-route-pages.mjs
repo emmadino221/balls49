@@ -16,6 +16,7 @@ const pageFiles = [
   'predictions.html',
   'history.html',
   'gap-analysis.html',
+  'time-analysis.html',
   'guide.html',
   'calculator.html',
   'testimonials.html',
