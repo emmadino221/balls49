@@ -22,6 +22,7 @@ export default function SignupPage() {
       <label htmlFor="signup-email">Email address</label>
       <input id="signup-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" maxLength="254" required />
       <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending code...' : 'Send verification code'}</button>
+      <small className="auth-password-hint">Predictions do not guarantee wins. Only bet money you can afford to lose.</small>
       <small className="auth-password-hint">Already requested a code? <a href="verify-email.html">Continue verification</a>.</small>
       {message && <p className="auth-feedback" role="alert">{message}</p>}
     </form>

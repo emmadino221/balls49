@@ -30,6 +30,11 @@ export default function PricingPage() {
         <p>Start with one free market, choose Premium markets, or get all predictions with Elite.</p>
       </section>
 
+      <aside className="pricing-approval-note pricing-risk-note" role="note" aria-label="Before you choose a plan">
+        <strong>No guaranteed wins</strong>
+        <span>Balls49 results are drawn by the game, and no prediction can promise a win. A plan gives you our predictions, not profits. You can see how each game's real win rate compares with random picks on the <a href="time-analysis.html">Time Analysis</a> page. Only bet money you can afford to lose.</span>
+      </aside>
+
       <section className="pricing-grid pricing-plan-grid" aria-label="Subscription plans">
         <article className="price-card pricing-free-card">
           <div className="section-kicker">FREE TRIAL</div>
@@ -74,13 +79,13 @@ export default function PricingPage() {
           <div className="section-kicker">ELITE + EXTENSION · ALL ACCESS</div>
           <div className="price">{naira(120000)}<small>/ 30 days</small></div>
           <p className="plan-card-summary">All predictions plus browser extension automation in one monthly plan.</p>
-          <ul><li>All six prediction markets included</li><li>Browser extension and connected automation dashboard</li><li>Game, stake, progression and session controls</li><li>Owner approval and extension key included</li></ul>
+          <ul><li>All six prediction markets included</li><li>Browser extension and connected automation dashboard</li><li>Game, stake, progression and session controls</li><li>Owner approval and extension key included</li><li>A daily loss limit that pauses automation for the day; it cannot be switched off</li></ul>
           <a className="btn btn-primary" href="signup.html">Create account to request All Access</a>
         </article>
       </section>
 
       <aside className="pricing-approval-note"><strong>Manual plan approval</strong><span>Create an account, then contact the owner to arrange payment and approval. Monthly plans last 30 days. Weekly Premium is ₦5,000 per selected game for 7 days. Elite + Extension is monthly-only. Payment processing and automatic Telegram invites are not connected yet.</span></aside>
-      <p className="pricing-disclaimer">Prices are in Nigerian naira. Predictions are uncertain and do not guarantee results. Please bet responsibly.</p>
+      <p className="pricing-disclaimer">Prices are in Nigerian naira. Predictions are uncertain and do not guarantee wins. Please bet responsibly.</p>
     </main>
   );
 }

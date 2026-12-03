@@ -4,6 +4,7 @@ const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
 const betzeroRollover = require('./betzero-rollover');
+const dailyLossLimit = require('./daily-loss-limit');
 const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
@@ -772,6 +773,7 @@ function snapshotSession(session) {
         cooldowns: session.cooldowns,
         sniperState: session.sniperState,
         gapEntryState: session.gapEntryState || {},
+        rollover: session.rollover || null,
         config: session.config,
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
@@ -800,6 +802,7 @@ function restoreSession(session, clientId) {
     const saved = persistedSessions[clientId];
     if (!saved) return;
     session.gapEntryState = saved.gapEntryState || {};
+    if (saved.rollover && typeof saved.rollover === 'object') session.rollover = saved.rollover;
     session.automationHistory = Array.isArray(saved.automationHistory) ? saved.automationHistory.slice(0,100) : [];
     session.automationControl = { ...automationControl.state(session), ...saved.automationControl, executorAt: 0, executorToken: "" };
 
@@ -1714,6 +1717,12 @@ function enforceSessionLimits(session) {
             session.stats.haltReason = `Stop Loss Hit (N${session.config.stopLoss})`;
         }
     }
+    // Daily loss limit: owner-set, applies in every mode and cannot be switched off by members.
+    // Not while a placed bet is unsettled: its stake has left the balance before the result.
+    if (!session.stats.isHalted && !session.lastBetDetails) {
+        const dailyStop = dailyLossLimit.reached(session);
+        if (dailyStop) { session.stats.isHalted = true; session.stats.haltReason = dailyStop; }
+    }
     if (!session.stats.isHalted) return false;
     // Keep claimed payloads available to /ack: the browser may already have
     // submitted a bet. They must still be accounted for, but never resent.
@@ -1727,6 +1736,20 @@ function enforceSessionLimits(session) {
 function sendSessionDM(session, text) {
     if (enforceSessionLimits(session)) return Promise.resolve();
     return sendPersonalDM(session.config.telegramChatId, text);
+}
+
+// Daily loss limit: blocks a bet before placement when it could take today's loss past the limit.
+function haltForDailyLossLimit(session, clientId, payload) {
+    const reason = dailyLossLimit.blocks(session, getBetPayloadExposure(payload));
+    if (!reason) return false;
+    session.pendingBetPayload = null;
+    session.betExecutionClaim = null;
+    session.stats.isHalted = true;
+    session.stats.haltReason = reason;
+    if (session.config.telegramChatId) sendPersonalDM(session.config.telegramChatId, `⏸ <b>Automation paused.</b>
+${reason}`).catch(() => {});
+    console.log(`[DailyLossLimit] Paused ${clientId}: ${reason}`);
+    return true;
 }
 
 function haltForPayloadRisk(session, clientId, payload) {
@@ -3697,6 +3720,7 @@ async function tick() {
                             haltForPayloadRisk(session, clientId, session.pendingBetPayload);
                             continue;
                         }
+                        if (haltForDailyLossLimit(session, clientId, session.pendingBetPayload)) continue;
                     }
                 } else {
                     let payloadStakes = { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor2: 0, totalColor1: 0 };
@@ -3829,6 +3853,7 @@ async function tick() {
                             haltForPayloadRisk(session, clientId, session.pendingBetPayload);
                             continue;
                         }
+                        if (haltForDailyLossLimit(session, clientId, session.pendingBetPayload)) continue;
                     }
                 }
             }
