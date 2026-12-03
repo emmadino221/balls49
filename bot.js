@@ -14,6 +14,8 @@ const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet
 const { predictBetZeroFromLab } = require('./betzero');
 const { createBetZeroLab } = require('./betzero-lab');
 const { createTimeHistory } = require('./time-history');
+const { luckChances } = require('./luck-baseline');
+const { createPredictionWatchdog } = require('./prediction-watchdog');
 const { createJobStore } = require('./betzero-jobs');
 const { handleJobApi, smallBacktestRecords } = require('./betzero-job-api');
 ﻿'use strict';
@@ -124,7 +126,7 @@ function rememberTimeHistory(records) {
     try {
         // The first save after a start also stores the history already loaded (today's draws).
         if (!timeHistoryBackfilled) { timeHistoryBackfilled = true; records = [...predictionLog, ...records]; }
-        for (const p of records) if (p?.result && typeof p.result === 'object') timeHistory.remember(p, publicOutcomes(p));
+        for (const p of records) if (p?.result && typeof p.result === 'object') timeHistory.remember(p, publicOutcomes(p), luckChances(p));
     } catch (error) { console.error('[TimeHistory] Could not save draw outcomes:', error.message); }
 }
 const virtualFootball = createVirtualFootball(siteDb);
@@ -228,6 +230,19 @@ const siteAuthRateLimits = new Map();
 const siteMarkets = ['betzero', 'bet49', 'rainbow', 'totalColor', 'totalColor1', 'hilo'];
 // Public hosting should expose only the account and read-only website API routes.
 const SITE_PUBLIC_MODE = process.env.SITE_PUBLIC_MODE === 'true';
+// Website only: message the owner on Telegram when no new prediction arrives from the worker for
+// PREDICTION_STALL_ALERT_MINUTES (default 10), and again when predictions come back.
+const predictionWatchdog = (() => {
+    if (!SITE_PUBLIC_MODE) return null;
+    const chatId = String(process.env.TELEGRAM_ALERT_CHAT_ID || process.env.TELEGRAM_OWNER_CHAT_ID || '').trim();
+    if (!TOKEN || !chatId) console.warn('[PredictionWatchdog] TELEGRAM_BOT_TOKEN or TELEGRAM_OWNER_CHAT_ID is not set; stalls are only logged.');
+    const watchdog = createPredictionWatchdog({
+        minutes: process.env.PREDICTION_STALL_ALERT_MINUTES,
+        send: text => TOKEN && chatId ? sendTelegramToChat(chatId, 'owner alert', text) : false
+    });
+    setInterval(() => watchdog.check(), 60000).unref();
+    return watchdog;
+})();
 const SITE_SERVE_WEB = process.env.SITE_SERVE_WEB === 'true';
 if (SITE_SERVE_WEB && !SITE_PUBLIC_MODE) throw new Error('SITE_SERVE_WEB requires SITE_PUBLIC_MODE=true.');
 const serveWebsite = SITE_SERVE_WEB ? createSiteStaticHandler(path.join(__dirname, 'web', 'dist')) : null;
@@ -4030,6 +4045,7 @@ async function handleHttpRequest(req, res) {
             }
             lastPrediction = snapshot.current;
             publicClock = snapshot.clock;
+            predictionWatchdog?.noteSnapshot(snapshot.current?.drawId);
             if (normalizedHistoryUpdates.length) {
                 const historyByDrawId = new Map(predictionLog.map(record => [String(record.drawId), record]));
                 for (const item of normalizedHistoryUpdates) historyByDrawId.set(item.drawId, betzeroSingle.enrich(item.record));
