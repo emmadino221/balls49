@@ -3,14 +3,16 @@ const gapEntry = require('./automation-gap-entry');
 const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
-const { createAutomationBridge } = require('./automation-bridge');
+const betzeroRollover = require('./betzero-rollover');
 const betzeroSingle = require('./betzero-single');
+const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
 const { createFootballService } = require('./football-service');
 const { createVirtualFootball } = require('./virtual-football');
 const { createDailyStreakArchive } = require('./daily-streak-archive');
 const { historySuggestions, youtubeId } = require('./site-content');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
+const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
 const { predictBetZeroFromLab } = require('./betzero');
 const { createBetZeroLab } = require('./betzero-lab');
 const { createTimeHistory } = require('./time-history');
@@ -527,25 +529,10 @@ let lastDrawId = null, predSentForId = null, lastPrediction = null;
 let lastGlobalDrawId = null; 
 let publicClock = { drawId: null, timeLeftSeconds: null, drawDate: null, observedAt: null };
 let labNumberStatistics = null;
-// Research-only: recent completed results straight from the draw archive, so the Lab can
-// settle and continue across the daily reset. The main High/Low prediction also replays them
-// (it follows the Lab's Minimum/Maximum v2 rule); no other production prediction uses them.
-let labRecentResults = [];
 // The Lab's Minimum/Maximum v2 state, returned by the website after each snapshot. The main
 // High/Low prediction continues from it so both give the same pick.
 let labMinmaxState = null;
 let labBetzeroSingleRecord = null;
-function rememberLabRecentResults(draws) {
-    const byId = new Map(labRecentResults.map(item => [item.drawId, item]));
-    for (const draw of Array.isArray(draws) ? draws : []) {
-        const drawId = Number(draw?.id);
-        const balls = String(draw?.dr || '').split(',').map(Number);
-        if (!Number.isSafeInteger(drawId) || drawId < 1 || balls.length !== 6 || new Set(balls).size !== 6
-            || !balls.every(n => Number.isInteger(n) && n >= 1 && n <= 49)) continue;
-        if (!byId.has(drawId)) byId.set(drawId, { drawId, balls });
-    }
-    labRecentResults = [...byId.values()].sort((a, b) => a.drawId - b.drawId).slice(-40);
-}
 let globalDefaultStakes = { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor2: 0, totalColor1: 0 };
 
 const processedDrawIds = new Set();
@@ -1171,7 +1158,7 @@ function buildPublicFeedCurrent() {
         strategies: getStrategyResults(currentRecord || { adaptiveStrategies: pred.adaptiveStrategies }),
         summaryModel: currentRecord ? getRecordSummaryModel(currentRecord) : buildPublicSummaryModel(lastPrediction.summaryModel),
         pred: {
-            betzeroStatus: pred.betzeroStatus === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
+            betzeroStatus: pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4 ? 'ACTIVE' : 'SKIP',
             unlikely4: Array.isArray(pred.unlikely4) ? pred.unlikely4.map(item => ({ number: Number(item.number) })) : [],
             bet49Pick: bet49Numbers(pred.bet49Pick),
             betzeroSinglePick: betzeroSingle.pick(pred.betzeroSinglePick),
@@ -1233,7 +1220,7 @@ async function publishPredictionSnapshotOnce() {
             current: buildPublicFeedCurrent(),
             clock: publicClock,
             numberStatistics: labNumberStatistics,
-            labResults: labRecentResults,
+            labResults: recentLabResults(),
             historyUpdates
         };
         const body = JSON.stringify(snapshot);
@@ -1702,7 +1689,8 @@ function getBetPayloadExposure(payload) {
         Math.max(0, Number(payload.colorStake) || 0) +
         Math.max(0, Number(payload.sumStake) || 0) +
         (Math.max(0, Number(payload.tcStake) || 0) * 3) +
-        (Math.max(0, Number(payload.tc2Stake) || 0) * 2) + Math.max(0, Number(payload.tc1Stake) || 0);
+        (Math.max(0, Number(payload.tc2Stake) || 0) * 2) + Math.max(0, Number(payload.tc1Stake) || 0) +
+        Math.max(0, Number(payload.rolloverStake) || 0);
 }
 
 function exceedsStopLossWithPayload(session, payload) {
@@ -2139,6 +2127,7 @@ function getMartingaleStake(clientId, key, localStep, mlScore = 0) {
         return { stake: session.martingaleState.totalColor.rolloverStake, odds: walletConfig.odds };
     }
 
+    if (key === 'totalColor1' && session.config.flatBetting) return { stake: initialBaseUnit, odds: 3.8 };
     if (key === 'totalColor1') {
         const state = session.martingaleState.totalColor1;
         const base = state.cycleBase || initialBaseUnit;
@@ -2224,7 +2213,7 @@ function getUnifiedMasterStake(clientId, targetGameKey, mlScore = 0) {
         else if (mlScore >= 0.65) baseUnit = Math.round(baseUnit * 1.5);
     }
 
-    if ((session.config.bzRbRollover && (targetGameKey === 'u4' || targetGameKey === 'color' || targetGameKey === 'sum'))
+    if ((session.config.bzRbRollover && (targetGameKey === 'u4' || targetGameKey === 'color'))
         || (session.config.hiloRollover && targetGameKey === 'sum')) {
         const state = session.martingaleState[targetGameKey];
         if (state && state.isRollover) {
@@ -2370,7 +2359,7 @@ async function sendPrediction(drawId, drawDate, pred) {
         strategy: getSelectedStrategy(pred.adaptiveStrategies, market, unifiedKey),
         summary: getPublicSummaryLabel(mlShadow[summaryKey])
     });
-    const betzeroPickText = pred.betzeroStatus === 'ACTIVE'
+    const betzeroPickText = pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4
         ? pred.unlikely4.map(x => `${getBallEmoji(x.number)} <b>${x.number}</b>`).join(' · ') : '';
     const rainbowPickText = pred.rainbowStatus === 'ACTIVE'
         ? `${cEm[pred.topColor.name] || '⚪'} <b>${pred.topColor.name.toUpperCase()}</b>` : '';
@@ -2386,6 +2375,7 @@ async function sendPrediction(drawId, drawDate, pred) {
         ? pred.totalColor1Pred.top1.map(color => `${cEm[color] || '⚪'} <b>${totalColorName(color)}</b>`).join(' + ') : '');
     const hlFormat = pickBlock('📊 HIGH / LOW', 'hilo', 'sum', hlPickText);
 
+    // Unified prediction is retired: never select a Unified pick.
     pred.unifiedPick = null;
 
     const publicSummaryModel = buildPublicSummaryModel(mlShadow, pred.unifiedPick?.key);
@@ -2404,7 +2394,7 @@ async function sendPrediction(drawId, drawDate, pred) {
     const predictionRecord = {
         drawId, drawDate,
         predicted: {
-            betzero: pred.betzeroStatus === 'ACTIVE' ? pred.unlikely4.map(x => x.number) : [],
+            betzero: pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4 ? pred.unlikely4.map(x => x.number) : [],
             bet49: bet49Numbers(pred.bet49Pick),
             betzeroSingle: betzeroSingle.pick(pred.betzeroSinglePick),
             rainbow: pred.rainbowStatus === 'ACTIVE' ? pred.topColor.name : 'SKIP',
@@ -2449,6 +2439,21 @@ async function sendPrediction(drawId, drawDate, pred) {
 // A collector request that never answers would hold the tick forever (and with it every
 // prediction), so each request gives up after this long.
 const COLLECTOR_TIMEOUT_MS = 20000;
+// The latest results for the Lab: the collector's stored draws (it keeps collecting while the
+// worker is stopped or stuck) plus the worker's own settled records, which win on any overlap.
+// The Lab needs every one of the last 100 draws for BetZero 49, so a few more than that are sent.
+let collectorRecentDraws = [];
+const LAB_RESULTS_SENT = 150;
+function recentLabResults() {
+    const byId = new Map();
+    for (const draw of collectorRecentDraws) {
+        const balls = String(draw?.dr || '').split(',').map(Number).filter(n => n >= 1 && n <= 49);
+        if (Number.isSafeInteger(Number(draw?.id)) && balls.length === 6) byId.set(Number(draw.id), balls);
+    }
+    for (const record of predictionLog) if (record.result?.balls?.length === 6) byId.set(Number(record.drawId), record.result.balls);
+    return [...byId].sort((a, b) => b[0] - a[0]).slice(0, LAB_RESULTS_SENT).map(([drawId, balls]) => ({ drawId, balls }));
+}
+
 function apiPost(path, body) {
     return new Promise((resolve, reject) => {
         const payload = JSON.stringify(Object.assign({ tmp: nowISO() }, body));
@@ -2479,7 +2484,7 @@ function apiGet(path) {
     });
 }
 
-function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, targetDrawId, highLowDraws, labBetzero = null) {
+function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, targetDrawId, labBetzero = null) {
 
     if (getDailyHistoryResetAt()) {
         stats100TC = null;
@@ -2613,7 +2618,7 @@ function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats
     var totalColorPred = totalColor3WayPrediction(colorRanking);
 
     // High/Low follows the Lab's HIGH/LOW rule: Minimum/Maximum v2 on MAX gives LOW, on MIN gives HIGH.
-    const highLow = predictHighLowFromMinmax(highLowDraws || histRaw?.data?.draws, targetDrawId, labMinmaxState);
+    const highLow = predictHighLowFromMinmax(histRaw?.data?.draws, targetDrawId, labMinmaxState);
     var hiloStatus = highLow.status;
     var sumRange = highLow.range || 'SKIP';
     var hlSkipReason = highLow.reason;
@@ -2628,7 +2633,8 @@ function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats
         totalColor: { status: totalColorPred.status }
     };
 
-    const mainBet49 = predictBet49SmallestAdd10(histRaw?.data?.draws, targetDrawId);
+    // Longest-gap number from the last 100 draws, kept until it appears (bet49-tracker.js).
+    const mainBet49 = bet49Tracker.predict(histRaw?.data?.draws, targetDrawId);
     bet49Pick = mainBet49.numbers;
     brainData.bet49 = mainBet49;
 
@@ -2735,7 +2741,7 @@ function processUpdates(pred, actualDraw) {
         }
     };
 
-    if (pred.betzeroStatus === 'ACTIVE') updateMLStreak('u4', savedMl.betzero, u4Win, pred.betzeroStatus);
+    if (pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4) updateMLStreak('u4', savedMl.betzero, u4Win, pred.betzeroStatus);
     if (pred.rainbowStatus === 'ACTIVE') updateMLStreak('color', savedMl.rainbow, colorWin, pred.rainbowStatus);
     if (pred.hiloStatus === 'ACTIVE') updateMLStreak('sum', savedMl.hilo, sumWin, pred.hiloStatus);
     if (pred.totalColorPred.status === 'ACTIVE') updateMLStreak('totalColor', savedMl.totalColor, tcWin, pred.totalColorPred.status);
@@ -2754,7 +2760,7 @@ function processUpdates(pred, actualDraw) {
         if (bet49Win) globalTracker.bet49.step = 1;
         else globalTracker.bet49.step++;
     }
-    if (pred.betzeroStatus === 'ACTIVE') { 
+    if (pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4) {
         updateOneStreakByMode(s, 'u4', 'SAFE', u4Win);
         if (u4Win) globalTracker.u4.step = 1; else globalTracker.u4.step++; 
     }
@@ -2771,7 +2777,6 @@ function processUpdates(pred, actualDraw) {
         globalTracker.totalColor1.step = tc1Win ? 1 : globalTracker.totalColor1.step + 1;
     }
     if (pred.colorRanking.status === 'ACTIVE') {
-        updateOneStreakByMode(s, 'SAFE', tc2Win);
         if (tc2Win) globalTracker.totalColor2.step = 1; else globalTracker.totalColor2.step++; 
     }
     if (pred.hiloStatus === 'ACTIVE') { 
@@ -2779,7 +2784,6 @@ function processUpdates(pred, actualDraw) {
         if (sumWin) globalTracker.sum.step = 1; else globalTracker.sum.step++; 
     } 
     if (unifiedStatus === 'ACTIVE') { 
-        updateOneStreakByMode(s, 'SAFE', unifiedWin);
         if (unifiedWin) globalTracker.unified.step = 1; else globalTracker.unified.step++; 
     }
 
@@ -2915,7 +2919,7 @@ function processUpdates(pred, actualDraw) {
         });
     };
 
-    const betzeroPick = pred.betzeroStatus === 'ACTIVE'
+    const betzeroPick = pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4
         ? pred.unlikely4.map(item => `${getBallEmoji(item.number)} ${item.number}`).join(' ')
         : '';
     const bet49PickText = bet49Active ? bet49Numbers(pred.bet49Pick).map(n => `${getBallEmoji(n)} ${n}`).join(' ') : '';
@@ -2952,7 +2956,7 @@ function processUpdates(pred, actualDraw) {
         '',
         '<b>MARKET RESULTS</b>',
         '',
-        resultLine('🔵 BetZero', pred.betzeroStatus === 'ACTIVE', u4Win, betzeroPick, 'u4'),
+        resultLine('🔵 BetZero', pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4, u4Win, betzeroPick, 'u4'),
         '',
         resultLine('🎯 Bet49', bet49Active, bet49Win, bet49PickText, 'bet49'),
         '',
@@ -2960,11 +2964,9 @@ function processUpdates(pred, actualDraw) {
         '',
         resultLine('🎨 Total Color · 3-way', pred.totalColorPred.status === 'ACTIVE', tcWin, tcPick, 'totalColor'),
         '',
-        '',
         resultLine('🎨 Winning Color', pred.totalColor1Pred?.status === 'ACTIVE', tc1Win, tc1Pick, 'totalColor1'),
         '',
-        resultLine('📊 High / Low', pred.hiloStatus === 'ACTIVE', sumWin, hiloPick, 'sum'),
-        '',
+        resultLine('📊 High / Low', pred.hiloStatus === 'ACTIVE', sumWin, hiloPick, 'sum')
     ];
     const strategyMarkets = ['betzero', 'rainbow'].filter(market =>
         getSelectedStrategy(targetItem?.adaptiveStrategies, market));
@@ -3038,7 +3040,9 @@ function evaluateSessionBets(clientId, session, pLogItem) {
         session.stats.virtualBalance = Math.round(session.stats.virtualBalance + payout);
     };
 
-    if (details.games && details.games.length > 0) {
+    const rolloverWin = !!details.rollover && !(r.balls || []).map(Number).includes(details.rollover.number);
+    if ((details.games && details.games.length > 0) || details.rollover) {
+        if (rolloverWin) { creditVirtual('rollover', details.rollover.stake, betzeroRollover.ODDS); userHadWin = true; }
         if (details.games.includes('u4') && u4Win) { creditVirtual('u4', details.stakes.u4, details.odds.u4 || 1.65); userHadWin = true; }
         if (details.games.includes('bet49') && bet49Win) { creditVirtual('bet49', details.stakes.bet49 * bet49Hits, details.odds.bet49 || 7.8); userHadWin = true; }
         if (details.games.includes('color') && colorWin) { creditVirtual('color', details.stakes.color, details.odds.color || 1.50); userHadWin = true; }
@@ -3098,7 +3102,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
 
             const state = session.martingaleState[playedKey];
             
-            if (isWin && ((session.config.bzRbRollover && (playedKey === 'u4' || playedKey === 'color' || playedKey === 'sum')) || (session.config.hiloRollover && playedKey === 'sum')) && state && !state.isRollover) {
+            if (isWin && ((session.config.bzRbRollover && (playedKey === 'u4' || playedKey === 'color')) || (session.config.hiloRollover && playedKey === 'sum')) && state && !state.isRollover) {
                 state.isRollover = true;
                 state.rolloverStake = Math.round(currentStake * playedOdds);
                 
@@ -3219,7 +3223,8 @@ function evaluateSessionBets(clientId, session, pLogItem) {
                     }
                 }
                 if (activeWin) {
-                    if (((key === 'u4' || key === 'color' || key === 'sum') && session.config.bzRbRollover || key === 'sum' && session.config.hiloRollover) && !state.isRollover) {
+                    // BetZero / Rainbow rollover covers those two; High / Low has its own setting.
+                    if (((key === 'u4' || key === 'color') && session.config.bzRbRollover || key === 'sum' && session.config.hiloRollover) && !state.isRollover) {
                         state.isRollover = true;
                         state.rolloverStake = Math.round(calc.stake * calc.odds);
                         
@@ -3422,7 +3427,8 @@ async function tick() {
         var drawsData = await apiGet('/draws?settle=' + encodeURIComponent(settlementIds));
         checkDailyHistoryReset();
         var draws = [...(drawsData.draws || []), ...(drawsData.settlementDraws || [])];
-        try { rememberLabRecentResults(draws); } catch { /* research-only side channel */ }
+        if (draws.length) collectorRecentDraws = draws;
+        bet49Tracker.observe(draws);
 
         if (lastPrediction && lastPrediction.telegramPredictionQueued !== true) {
             const hasLegacyPredictionRecord = lastPrediction.telegramPredictionQueued === undefined
@@ -3515,7 +3521,7 @@ async function tick() {
             }
         }
 
-        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); }
+        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); betzeroRollover.observe(session, predictionLog); }
 
         if (lastPrediction && nextId && Number(nextId) >= Number(lastPrediction.drawId) + 2) { lastPrediction = null; try { fs.unlinkSync(LAST_PRED_FILE); } catch (e) {} }
 
@@ -3531,17 +3537,12 @@ async function tick() {
             var stats24Num = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_NUM, period: '24HRS' }).catch(() => null);
             const statisticsRequestedAt = Date.now();
             var stats100Num = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_NUM, period: '100' }).catch(() => null);
-            // Observational snapshot shared by main BetZero Streak 1 and Lab research.
+            // Statistics supplied to the Lab before copying its saved BetZero prediction.
             labNumberStatistics = null;
             const statisticsReceivedAt = Date.now();
             const sourceResult = predictionLog.find(r => Number(r.drawId) === Number(nextId)-1 && r.result?.balls?.length === 6);
-            // After the daily reset the prediction log no longer holds the source draw; the
-            // archive result fetched earlier in this tick proves it completed before the request.
-            const sourceCompleted = sourceResult
-                ? Date.parse(sourceResult.settledAt) <= statisticsRequestedAt
-                : labRecentResults.some(item => item.drawId === Number(nextId)-1);
             const statisticsDeadline = Number(publicClock.observedAt) + Number(publicClock.timeLeftSeconds)*1000;
-            if (sourceCompleted
+            if (sourceResult && Date.parse(sourceResult.settledAt) <= statisticsRequestedAt
                 && String(publicClock.drawId) === String(nextId) && statisticsRequestedAt - publicClock.observedAt <= 30000
                 && statisticsReceivedAt < statisticsDeadline) {
                 labNumberStatistics = { btc:11090,period:'100',sourceDrawId:Number(nextId)-1,targetDrawId:Number(nextId),
@@ -3555,11 +3556,9 @@ async function tick() {
             if (getDailyHistoryResetAt() && Number(drawsForPred.resetAt) !== getDailyHistoryResetAt()) return;
             if (!(drawsForPred.draws || []).length) return;
 
-            // Finish an older publication, then send this snapshot and await the saved Lab pick.
             if (predictionPublishPromise) await predictionPublishPromise;
             const labBetzero = await publishPredictionSnapshot();
-            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, nextId,
-                [...(drawsForPred.draws || []), ...labRecentResults.map(item => ({ id: item.drawId, balls: item.balls }))], labBetzero);
+            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, nextId, labBetzero);
             for (const market of ['betzero', 'rainbow']) {
                 const strategy = pred.adaptiveStrategies?.[market];
                 if (strategy?.switched) console.log(`[Strategy] ${market}: ${strategy.selected} selected for draw ${nextId}; paired samples ${strategy.comparison.pairedDraws}.`);
@@ -3607,9 +3606,24 @@ async function tick() {
                 if (session.failedBetRecovery && String(session.failedBetRecovery.payload?.drawId) === String(nextId)) continue;
                 if (timeLeft <= 15) continue;
 
-                if (isTimeUp(session.config.schedule)) continue;
 
-                if (gapEntry.enabled(session) && (session.config.unifiedMode || automationControl.state(session).controller !== "website")) continue;
+                // Retired markets: pause instead of switching legacy settings to other games.
+                // The old settings are switched off once, so the session can be started again after review;
+                // otherwise nothing could clear them and every start would be paused again.
+                if (session.config.unifiedMode || session.config.enabledGames?.totalColor2) {
+                    session.config.unifiedMode = false;
+                    session.config.enabledGames.totalColor2 = false;
+                    session.config.initialStakes.totalColor2 = 0;
+                    session.stats.isHalted = true;
+                    session.stats.haltReason = 'A saved market has been removed. Review supported games and save settings before restarting.';
+                    session.pendingBetPayload = session.betExecutionClaim ? session.pendingBetPayload : null;
+                    persistSessions();
+                    // sendSessionDM sends nothing once a session is halted, so message directly.
+                    sendPersonalDM(session.config.telegramChatId, '⏸ <b>Automation paused.</b>\nTotal Color 2-way and Unified have been removed. Review your games and settings, then press Start.').catch(() => {});
+                    continue;
+                }
+
+                if (gapEntry.enabled(session) && session.config.unifiedMode) continue;
                 if (session.config.unifiedMode) {
                     if (session.masterState.inShadowMode) continue;
 
@@ -3748,6 +3762,10 @@ async function tick() {
                     });
 
                     if (session.stats.isHalted) continue; 
+                    // BetZero Single Number Rollover: its own run, independent of the other markets.
+                    betzeroRollover.observe(session, predictionLog);
+                    const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, pred, predictionLog) : null;
+                    if (rolloverBet) payloadGenerated = true;
 
                     if (payloadGenerated && String(session.lastBetDrawId) !== String(nextId)) {
                         const bzStake = Math.max(0, Number(payloadStakes.u4) || 0);
@@ -3763,7 +3781,7 @@ async function tick() {
                         const hasRainbow = session.config.enabledGames.color && pred.rainbowStatus === 'ACTIVE' && rbStake > 0;
                         const hasHiLo = session.config.enabledGames.sum && pred.hiloStatus === 'ACTIVE' && hlStake > 0;
                         const hasTotalColor = session.config.enabledGames.totalColor && pred.totalColorPred.status === 'ACTIVE' && tcStake > 0;
-                        const hasTotalColor2 = session.config.enabledGames.totalColor2 && pred.colorRanking.status === 'ACTIVE' && tc2Stake > 0;
+                        const hasTotalColor2 = false; // Total Color 2-way is retired.
                         const hasTotalColor1 = session.config.enabledGames.totalColor1 && pred.totalColor1Pred?.status === 'ACTIVE' && tc1Stake > 0;
 
                         session.pendingBetPayload = {
@@ -3794,6 +3812,8 @@ async function tick() {
                             bet49CycleMode: session.martingaleState.bet49.cycleMode || session.config.bet49ProfitMode,
                             tc1CycleBase: session.martingaleState.totalColor1.cycleBase || tc1Stake,
                             tc1CycleMode: session.martingaleState.totalColor1.cycleMode || session.config.tc1ProfitMode,
+                            rollover: rolloverBet ? rolloverBet.number : null,
+                            rolloverStake: rolloverBet ? rolloverBet.stake : 0,
                             
                             steps: {
                                 betzero: session.martingaleState.u4.isRollover ? 'ROLLOVER' : session.martingaleState.u4.localStep,
@@ -5298,14 +5318,14 @@ async function handleHttpRequest(req, res) {
                         const incomplete = report.bet49Numbers.length !== bet49Numbers(payload.bet49).length
                             || report.colorSelections.totalColor.length !== (payload.totalColor || []).length
                             || report.colorSelections.totalColor2.length !== (payload.totalColor2 || []).length
-                            || Object.entries({ u4:'stake', color:'colorStake', sum:'sumStake', totalColor1:'tc1Stake' }).some(([game, field]) => payload[field] > 0 && !report.games.includes(game));
+                            || Object.entries({ u4:'stake', color:'colorStake', sum:'sumStake', totalColor1:'tc1Stake', rollover:'rolloverStake' }).some(([game, field]) => payload[field] > 0 && !report.games.includes(game));
                         // The betting window closed before every selection could be placed. Nothing
                         // is uncertain, so only the placed selections are counted and the run goes on.
                         const cutShort = report.windowClosed === true && !report.unconfirmedBet49?.length;
                         if (!cutShort && (data.status !== 'SUCCESS' || incomplete || report.unconfirmedBet49?.length)) automationControl.stop(session, 'Execution interrupted. Check the bet slip before starting again.');
                         payload.bet49 = report.bet49Numbers;
                         payload.unconfirmedBet49 = bet49Numbers(report.unconfirmedBet49).filter(n => payload.bet49.includes(n));
-                        for (const [game, field] of Object.entries({ u4:'stake', color:'colorStake', sum:'sumStake', totalColor1:'tc1Stake' })) if (!report.games.includes(game)) payload[field] = 0;
+                        for (const [game, field] of Object.entries({ u4:'stake', color:'colorStake', sum:'sumStake', totalColor1:'tc1Stake', rollover:'rolloverStake' })) if (!report.games.includes(game)) payload[field] = 0;
                         payload.totalColor = report.colorSelections.totalColor;
                         payload.totalColor2 = report.colorSelections.totalColor2;
                         if (!payload.totalColor.length) payload.tcStake = 0;
@@ -5326,7 +5346,7 @@ async function handleHttpRequest(req, res) {
                         // Receipt describes confirmed placements; never re-submit the batch.
                         payload.bet49 = report.bet49Numbers;
                         payload.unconfirmedBet49 = bet49Numbers(report.unconfirmedBet49).filter(n => payload.bet49.includes(n));
-                        for (const [game, field] of Object.entries({ u4: 'stake', color: 'colorStake', sum: 'sumStake', totalColor: 'tcStake', totalColor2: 'tc2Stake', totalColor1: 'tc1Stake' })) {
+                        for (const [game, field] of Object.entries({ u4: 'stake', color: 'colorStake', sum: 'sumStake', totalColor: 'tcStake', totalColor2: 'tc2Stake', totalColor1: 'tc1Stake', rollover: 'rolloverStake' })) {
                             if (!report.games.includes(game)) payload[field] = 0;
                         }
                         data.status = 'SUCCESS';
@@ -5392,6 +5412,12 @@ async function handleHttpRequest(req, res) {
                             }
                         }
 
+                        if (payload && payload.action === 'EXECUTE_BET' && payload.rollover && payload.rolloverStake > 0) {
+                            details.rollover = { number: Number(payload.rollover), stake: payload.rolloverStake };
+                            totalStake += payload.rolloverStake;
+                            betzeroRollover.placed(session, drawId, details.rollover.number, details.rollover.stake);
+                        }
+
                         if (totalStake > 0) {
                             if (session.stats.initialVirtualBalance == null) {
                                 session.stats.initialVirtualBalance = session.stats.liveAccountBalance || 0;
@@ -5401,11 +5427,11 @@ async function handleHttpRequest(req, res) {
                             session.stats.totalReturned = Math.round(session.stats.virtualBalance - session.stats.initialVirtualBalance);
                         }
 
-                        if (details.games.length) automationControl.record(session, data.drawId, details, {
+                        if (details.games.length || details.rollover) automationControl.record(session, data.drawId, details, {
                             betzero: payload.numbers, rainbow: payload.color, hilo: payload.sumRange,
                             totalColor: payload.totalColor, totalColor2: payload.totalColor2, totalColor1: payload.totalColor1
                         });
-                        session.lastBetDetails = details.games.length ? details : null;
+                        session.lastBetDetails = details.games.length || details.rollover ? details : null;
                         session.lastBetDrawId = String(data.drawId);
                         session.pendingBetPayload = null;
                         session.failedBetRecovery = null;
@@ -5426,6 +5452,7 @@ async function handleHttpRequest(req, res) {
         }
         if (session.config.suggestionStrategy) session.config.suggestionStrategy.needsReview = true;
         automationControl.state(session).resetAt = Date.now();
+        betzeroRollover.reset(session);
         session.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         session.martingaleState.bet49 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         session.martingaleState.color = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
@@ -5488,6 +5515,9 @@ async function handleHttpRequest(req, res) {
                     return num;
                 };
 
+                if (cfg.unifiedMode === true || cfg.enabledGames?.totalColor2 === true) {
+                    return sendJson(res, 400, { error: 'Total Color 2-way and Unified have been removed. Reload the updated extension and choose a supported game.' });
+                }
                 if ((cfg.unifiedMode ?? session.config.unifiedMode)
                     && (cfg.enabledGames?.totalColor1 ?? session.config.enabledGames.totalColor1)) {
                     return sendJson(res, 400, { error: 'Use individual mode for Winning Color.' });
@@ -5512,6 +5542,35 @@ async function handleHttpRequest(req, res) {
                 const requestedChatId = cfg.telegramChatId === undefined ? undefined : String(cfg.telegramChatId).trim();
                 if (requestedChatId !== undefined && !/^-?\d+$/.test(requestedChatId) && requestedChatId !== '' && requestedChatId !== 'null') {
                     return sendJson(res, 400, { error: 'Invalid Telegram Chat ID format' });
+                }
+                // BZ Single Rollover from the extension popup (the dashboard applies it in its own save).
+                // Gap playing windows from the extension popup (the website applies them in its own save).
+                if (!controlResult && cfg.gapEntry !== undefined) {
+                    let nextGap;
+                    try { nextGap = gapEntry.normalize(cfg.gapEntry); }
+                    catch (error) { return sendJson(res, 400, { error: error.message }); }
+                    if (Object.values(nextGap).some(v => v.enabled && v.policy !== 'CONTINUOUS_GAP_WINDOWS_V2')) {
+                        return sendJson(res, 400, { error: 'Update the extension to use gap playing windows.' });
+                    }
+                    if (JSON.stringify(nextGap) !== JSON.stringify(gapEntry.normalize(session.config.gapEntry || {}))) {
+                        if (!session.stats.isHalted || session.pendingBetPayload || session.betExecutionClaim || session.lastBetDetails) {
+                            return sendJson(res, 409, { error: 'Stop automation and let the last placed bet settle before changing gap windows.' });
+                        }
+                        gapEntry.configure(session, nextGap, predictionLog);
+                    }
+                }
+                if (cfg.rollover !== undefined) {
+                    let rolloverSettings;
+                    try { rolloverSettings = betzeroRollover.normalize(cfg.rollover); }
+                    catch (error) { return sendJson(res, 400, { error: error.message }); }
+                    const current = betzeroRollover.config(session);
+                    const changed = ['enabled', 'baseStake', 'lossSteps'].some(key => current[key] !== rolloverSettings[key]);
+                    // A change restarts the rollover, so not mid-run while it is playing or a bet is unsettled.
+                    const midRun = betzeroRollover.state(session).phase === 'PLAYING' && !session.stats.isHalted && cfg.running !== false;
+                    if (changed && (midRun || session.betExecutionClaim || session.lastBetDetails)) {
+                        return sendJson(res, 409, { error: 'A rollover run is in progress. Stop automation and let the last bet settle before changing the BZ Single Rollover.' });
+                    }
+                    betzeroRollover.configure(session, rolloverSettings);
                 }
                 // Only an explicit start or stop changes the running state. Saving settings from the
                 // popup and the settings sync on every Bet9ja page load send no "running" field;
@@ -5617,14 +5676,23 @@ async function handleHttpRequest(req, res) {
                         }
                     }
                 }
-                if (cfg.unifiedMode || cfg.enabledGames?.totalColor2) throw new Error('Removed market: reload the updated extension.');
-                session.config.unifiedMode = false;
+                if (cfg.unifiedMode !== undefined) session.config.unifiedMode = false; // retired; true is rejected above
                 if (cfg.bzRbRollover !== undefined) session.config.bzRbRollover = Boolean(cfg.bzRbRollover);
                 if (cfg.hiloRollover !== undefined) session.config.hiloRollover = Boolean(cfg.hiloRollover);
                 if (cfg.tc3Rollover !== undefined) session.config.tc3Rollover = Boolean(cfg.tc3Rollover);
                 if (cfg.tc3RolloverTarget !== undefined) session.config.tc3RolloverTarget = validateNumber(cfg.tc3RolloverTarget, 2, 10, 3);
                 if (cfg.shadowMode !== undefined) session.config.shadowMode = Boolean(cfg.shadowMode);
                 if (cfg.weightedStaking !== undefined) session.config.weightedStaking = Boolean(cfg.weightedStaking);
+                // A rollover switched off while one is waiting: bank that win and go back to step 1,
+                // so the next bet is not the rolled-over stake of a setting that is now off.
+                const rolloverOn = { u4: session.config.bzRbRollover, color: session.config.bzRbRollover, sum: session.config.hiloRollover, totalColor: session.config.tc3Rollover };
+                for (const [key, on] of Object.entries(rolloverOn)) {
+                    const st = session.martingaleState[key];
+                    if (!on && st?.isRollover) { st.isRollover = false; st.active = false; st.localStep = 1; st.rolloverStage = 0; if (session.userTracker[key]) session.userTracker[key].step = 1; }
+                }
+                // A manual save from the extension replaces a suggested plan, as a website save does;
+                // otherwise the plan kept overriding the stakes just saved.
+                if (!controlResult && cfg.manualSave === true && session.config.suggestionStrategy) delete session.config.suggestionStrategy;
                 automationControl.state(session).revision++;
                 enforceSessionLimits(session);
                 persistSessions();
@@ -6018,8 +6086,9 @@ function handleTelegramCommand(chatId, text) {
         config.stopLoss = amount > 0 ? -Math.abs(amount) : 0;
         sendPersonalDM(chatId, `✅ <b>Stop Loss Boundary Updated:</b> ${config.stopLoss < 0 ? `-₦${Math.abs(config.stopLoss).toLocaleString()}` : 'Disabled'}`).catch(() => {});
     }
-    else if (cmd === '/unified') { sendPersonalDM(chatId, 'Unified has been removed. Choose a supported individual game.').catch(() => {}); }
-
+    else if (cmd === '/unified') {
+        sendPersonalDM(chatId, 'Unified has been removed. Choose a supported individual game.').catch(() => {});
+    }
     else if (cmd === '/enable' || cmd === '/disable') {
         const gameKey = parseGameKey(parts[1]);
         if (!gameKey) {

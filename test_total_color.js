@@ -54,7 +54,8 @@ test('three-way skips when the source two-way pick is inactive or invalid', () =
     }
 });
 
-test('Winning Color predicts the first ranked color selected by Total Color 2-way', () => {
+// Since ac1f22c Winning Color plays the top-ranked of the two ranked colours.
+test('Winning Color predicts the top-ranked color of the ranked pair', () => {
     assert.deepEqual(singleColorPrediction(twoWay), { status: 'ACTIVE', top1: ['red'] });
     assert.deepEqual(singleColorPrediction({ ...twoWay, top2: ['blue', 'green'] }), { status: 'ACTIVE', top1: ['blue'] });
 });
@@ -111,7 +112,10 @@ test('actual generator builds three-way from the active two-way prediction', () 
         singleColorPrediction,
         labMinmaxState: null,
         predictBetZeroFromLab: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }),
-        predictBet49SmallestAdd10: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' })
+        predictBet49SmallestAdd10: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }),
+        bet49Tracker: { predict: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }) },
+        betzeroSingle: require('./betzero-single'),
+        labBetzeroSingleRecord: null
     });
     vm.runInContext(source.slice(start, end), context);
     const predict = numbers => {

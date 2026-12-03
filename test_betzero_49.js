@@ -79,55 +79,16 @@ function openLab(t, now) {
     return lab;
 }
 
-test('the Lab predicts BetZero 49 live from its stored draws and grades it as BetZero', t => {
+// BetZero 49 was retired from the Lab in 14cafce (main BetZero now copies Streak 1). The number
+// rule above is kept as a module; the Lab must no longer list it, predict it or hand it to main BetZero.
+test('BetZero 49 is retired: the Lab no longer lists, predicts or hands it on', t => {
     const lab = openLab(t, 1000);
-    assert.equal(lab.strategies().find(s => s.id === bz49.ID).enabled, true);
-    const history = draws(150, 3, 1001);
-    const records = history.map((d, i) => ({ drawId: String(d.id), settledAt: new Date(1001 + i).toISOString(), result: { balls: d.balls } }));
-    const at = 1200;
-    lab.ingestSnapshot({ current: { drawId: '1151' }, clock: { drawId: '1151', timeLeftSeconds: 100, observedAt: at }, historyUpdates: records, snapshotAt: at });
-    const row = lab.listForwardPredictions({ strategyId: bz49.ID })[0];
-    const expected = bz49.predict(history, 1151);
-    assert.equal(row.targetDrawId, '1151');
-    assert.equal(row.status, expected.status);
-    assert.deepEqual(row.selections, expected.selections);
-    if (expected.status === 'PENDING') {
-        const drawn = [...new Set([...expected.selections.slice(0, 1), 40, 41, 42, 43, 44, 45])].slice(0, 6);
-        while (drawn.length < 6) drawn.push([46, 47, 48, 49].find(n => !drawn.includes(n)));
-        const result = { drawId: '1151', settledAt: new Date(1301).toISOString(), result: { balls: drawn } };
-        lab.ingestSnapshot({ current: { drawId: '1152' }, clock: { drawId: '1152', timeLeftSeconds: 100, observedAt: 1302 }, historyUpdates: [result], snapshotAt: 1302 });
-        assert.equal(lab.listForwardPredictions({ strategyId: bz49.ID }).find(p => p.targetDrawId === '1151').status, 'LOSS');
-    }
-});
-
-test('a Lab test run replays BetZero 49 over the history', t => {
-    const lab = openLab(t, 1000);
-    const history = draws(400, 5, 1);
-    const records = history.map(d => ({ drawId: String(d.id), settledAt: new Date(d.id * 1000).toISOString(), result: { balls: d.balls } }));
-    const run = lab.runBacktest(records, { window: 'all', seed: 'bz49', strategyId: bz49.ID, strategyVersion: bz49.VERSION });
-    const rows = run.results.filter(r => r.strategyId === bz49.ID);
-    assert.equal(rows.length, 3);
-    const predictions = rows.reduce((sum, r) => sum + r.result.predictions, 0);
-    const expected = [...bz49.simulate(history).entries()].filter(([id, p]) => id <= 400 && p.status === 'PENDING').length;
-    assert.equal(predictions, expected);
-    assert.ok(predictions > 100);
-});
-
-test('the main BetZero prediction gets exactly the Lab BetZero 49 numbers', t => {
-    const { predictBetZeroFromLab } = require('./betzero');
-    const lab = openLab(t, 1000);
+    assert.equal(lab.strategies().some(s => s.id === bz49.ID), false);
+    assert.equal(Object.keys(lab.overview().strategyVersions).some(key => key.startsWith(bz49.ID + '@')), false);
     const history = draws(150, 3, 1001);
     const records = history.map((d, i) => ({ drawId: String(d.id), settledAt: new Date(1001 + i).toISOString(), result: { balls: d.balls } }));
     lab.ingestSnapshot({ current: { drawId: '1151' }, clock: { drawId: '1151', timeLeftSeconds: 100, observedAt: 1200 }, historyUpdates: records, snapshotAt: 1200 });
-    const labRow = lab.listForwardPredictions({ strategyId: bz49.ID })[0];
-    const handed = lab.mainBetzeroPrediction(1151);
-    assert.equal(handed.strategyId, bz49.ID);
-    assert.deepEqual(handed.selections, labRow.selections);
-    const main = predictBetZeroFromLab(handed, 1151, Date.parse(handed.predictedAt) + 1);
-    if (labRow.status === 'PENDING') {
-        assert.equal(main.status, 'ACTIVE');
-        assert.deepEqual(main.numbers, labRow.selections);
-        assert.equal(main.strategy, 'LAB_BETZERO_49_V1');
-    } else assert.equal(main.status, 'SKIP');
-    assert.equal(lab.mainBetzeroPrediction(1152), null);                          // nothing for a later draw yet
+    assert.throws(() => lab.listForwardPredictions({ strategyId: bz49.ID }), /Unknown lab strategy/);
+    assert.equal(lab.listForwardPredictions().some(row => row.strategyId === bz49.ID), false);
+    assert.notEqual(lab.mainBetzeroPrediction(1151)?.strategyId, bz49.ID);
 });

@@ -14,15 +14,15 @@ assert.match(check({ shadowMode: true }), /Shadow mode needs/);
 assert.equal(check({ shadowMode: true, cbMaxLosses: 3 }), null, 'shadow with circuit-breaker losses');
 assert.match(check({ cbMaxLosses: 3 }), /Cooldown draws/);
 assert.equal(check({ cbMaxLosses: 3, cbCooldown: 5 }), null);
-assert.match(check({ enabledGames: { bet49: true }, rollover: { enabled: true } }), /opposite ways/);
+// Since 7cb3e3a the rollover plays the BetZero Single pick, not the Bet49 number, so the two can run together.
+assert.equal(check({ enabledGames: { bet49: true }, rollover: { enabled: true } }), null, 'Bet49 with the BZ Single Rollover');
 assert.equal(check({ enabledGames: { bet49: true } }), null);
 assert.equal(check({ rollover: { enabled: true } }), null);
 
 // The extension's save path runs the same check, merged with what is already saved.
-const session = () => ({ stats: { isHalted: true }, config: { enabledGames: { bet49: true }, rollover: { enabled: false, baseStake: 0, lossSteps: 4 } }, automationControl: { revision: 3 } });
+const session = () => ({ stats: { isHalted: true }, martingaleState: {}, config: { enabledGames: { bet49: true }, rollover: { enabled: false, baseStake: 0, lossSteps: 4 } }, automationControl: { revision: 3 } });
 let s = session();
-assert.throws(() => control.command(s, { revision: 3, rollover: { enabled: true, baseStake: 100, lossSteps: 4 } }), /opposite ways/, 'popup turns on BZ Single while Bet49 is saved on');
-assert.equal(control.command(s, { revision: 3, enabledGames: { bet49: false }, rollover: { enabled: true, baseStake: 100, lossSteps: 4 } }), null, 'turning Bet49 off in the same save is fine');
+assert.equal(control.command(s, { revision: 3, rollover: { enabled: true, baseStake: 100, lossSteps: 4 } }), null, 'popup turns on BZ Single while Bet49 is saved on');
 s = session(); s.config.gapEntry = { betzero: { enabled: true } };
 assert.throws(() => control.command(s, { revision: 3, bzRbRollover: true }), /Gap playing windows/, 'popup cannot add a rollover under gap windows');
 assert.throws(() => control.command(s, { revision: 3, shadowMode: true }), /Gap playing windows|Shadow mode needs/);
