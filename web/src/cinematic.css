@@ -1166,7 +1166,7 @@
 .site.cinematic-site:not(.dark-theme) .about-next-actions .cinematic-text-link { color: #10231b; }
 .site.cinematic-site:not(.dark-theme) .about-next-actions .cinematic-text-link span { color: #0f5f43; }
 .site .account-page .account-markets + .account-markets { margin-top: 24px; }
-/* Light theme: the footer stays dark, so its brand and column titles must stay light */
+/* Light theme: the footer is light, so its brand and column titles use the dark ink. */
 .site:not(.dark-theme) .app-site-footer .footer-brand,
 .site:not(.dark-theme) .app-site-footer .footer-brand > span:not(.brand-mark),
-.site:not(.dark-theme) .app-site-footer .footer-col h2:not(#_) { color: #f1f8f2; }
+.site:not(.dark-theme) .app-site-footer .footer-col h2:not(#_) { color: var(--ink); }

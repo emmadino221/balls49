@@ -3,11 +3,12 @@
 /* Virtual automation: a floodlit night match. The stadium is the one bold element;
    panels below stay flat and quiet. */
 .va-page {
-  --va-night: #0c1a2b;
-  --va-night-2: #11243a;
+  /* Site theme colours: a dark emerald night (no navy), matching the rest of the site. */
+  --va-night: #0b1a12;
+  --va-night-2: #11261b;
   --va-line: rgba(238, 243, 234, .12);
   --va-chalk: #eef3ea;
-  --va-dim: #a9b8c6;
+  --va-dim: #a9bcae;
   --va-pitch: #14573b;
   --va-flood: #ffc857;
   --va-win: #3cc47c;
@@ -18,6 +19,24 @@
   color: var(--va-chalk);
   font-family: Manrope, 'Segoe UI', sans-serif;
 }
+/* Light theme: white panels with dark text; the stadium stays a night scene in both themes. */
+.site:not(.dark-theme) .va-page {
+  --va-night: #ffffff;
+  --va-night-2: #f4f7f5;
+  --va-line: #dde4df;
+  --va-chalk: #10231b;
+  --va-dim: #4c6156;
+}
+.site:not(.dark-theme) .va-page .va-stadium {
+  --va-night: #0b1a12;
+  --va-night-2: #11261b;
+  --va-line: rgba(238, 243, 234, .12);
+  --va-chalk: #eef3ea;
+  --va-dim: #a9bcae;
+}
+.va-stadium { color: var(--va-chalk); }
+/* Floodlight yellow is too pale as text on white: use a deep gold outside the stadium. */
+.site:not(.dark-theme) .va-page :is(.va-alert a, .va-licence-state, .va-pick-label, .va-mode.is-selected) { color: #8a6417; }
 .va-page :is(a, button, input, summary, label):focus-visible,
 .va-page .va-mode:focus-within { outline: 3px solid var(--va-flood); outline-offset: 3px; }
 .va-page h1, .va-page h2, .va-page h3 { font-family: var(--va-board); font-weight: 700; letter-spacing: .01em; margin: 0; }
@@ -37,7 +56,7 @@
   overflow: hidden;
   isolation: isolate;
   border-radius: 22px;
-  background: radial-gradient(ellipse 70% 55% at 50% -10%, #20405f 0%, var(--va-night) 62%);
+  background: radial-gradient(ellipse 70% 55% at 50% -10%, #1d4a35 0%, var(--va-night) 62%);
 }
 .va-pitch { position: absolute; inset: auto 0 0 0; width: 100%; height: 72%; z-index: -2; }
 .va-beam {
@@ -63,12 +82,12 @@
   align-items: stretch;
   border-radius: 6px;
   overflow: hidden;
-  background: rgba(7, 15, 25, .9);
+  background: rgba(3, 12, 8, .9);
   box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
   font-family: var(--va-board);
 }
 .va-onair, .va-board-cell { display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; }
-.va-onair { flex-direction: row; align-items: center; gap: 8px; background: #2a3a4d; font-size: 18px; font-weight: 700; }
+.va-onair { flex-direction: row; align-items: center; gap: 8px; background: #1d3a2b; font-size: 18px; font-weight: 700; }
 .va-onair i { width: 10px; height: 10px; border-radius: 50%; background: var(--va-dim); }
 .va-onair.is-on { background: var(--va-flood); color: #241a00; }
 .va-onair.is-on i { background: #c0261b; box-shadow: 0 0 0 3px rgba(192, 38, 27, .25); }

@@ -1,31 +1,33 @@
 /* 49ja automation: a live draw studio. The glass draw tube with the game's own ball
-   colours is the one bold element; the existing sections are re-tinted to match. */
+   colours is the one bold element. The page itself uses the site theme (dark emerald and
+   gold, or dark text on white); only the studio and the rollover stage are a dark emerald
+   stage in both themes, like the home page hero. */
 .ba-page {
-  --ba-studio: #14132e;
-  --ba-stage: #251d4f;
-  --ba-panel: #191838;
-  --ba-chalk: #f1f2fa;
-  --ba-dim: #b2b1d0;
   --ba-red: #e5484d;
-  --ba-blue: #3e7bfa;
+  --ba-blue: #3e7bfa;   /* the game's blue balls only */
   --ba-green: #2fb36e;
-  --ba-gold: #f5c542;
+  --ba-gold: #e9bd5b;
   --ba-noir: #2a2a33;
-  /* Re-tint the shared site variables the settings, strategies and reports sections use. */
-  --surface: var(--ba-panel);
-  --surface-soft: #201f45;
-  --surface-elevated: #232150;
-  --line: rgba(241, 242, 250, .12);
-  --ink: var(--ba-chalk);
-  --text-secondary: #d6d5ee;
-  --muted: var(--ba-dim);
+  --ba-gold-text: #e9bd5b;   /* gold that is readable on the page background */
   width: min(1180px, calc(100% - 32px));
+  color: var(--ink);
+}
+.site:not(.dark-theme) .ba-page { --ba-gold-text: #8a6417; }
+/* The stage looks the same in both themes, so its light text always sits on a dark background. */
+.ba-studio, .ro-stage {
+  --ba-studio: #06130d;
+  --ba-stage: #123526;
+  --ba-chalk: #f3f7f1;
+  --ba-dim: #b4c6b8;
+  /* Shared text colours used inside the stage follow the stage, not the page theme. */
+  --ink: var(--ba-chalk);
+  --text-secondary: #dce7de;
+  --muted: var(--ba-dim);
   color: var(--ba-chalk);
 }
 .ba-page :is(a, button, input, select, summary):focus-visible { outline: 3px solid var(--ba-gold); outline-offset: 3px; }
-.ba-page .content-card { background: var(--ba-panel); border-color: var(--line); box-shadow: none; }
 .ba-page :is(h1, h2, h3) { font-family: Sora, Manrope, sans-serif; letter-spacing: -.02em; }
-.ba-page .overline { color: var(--ba-gold); }
+.ba-page .overline { color: var(--ba-gold-text); }
 
 /* ---------- Studio ---------- */
 .ba-studio {
@@ -40,21 +42,21 @@
   isolation: isolate;
   border-radius: 22px;
   background:
-    radial-gradient(ellipse 60% 70% at 78% 18%, rgba(110, 86, 220, .35), transparent 60%),
-    radial-gradient(ellipse 50% 60% at 10% 100%, rgba(229, 72, 77, .14), transparent 65%),
+    radial-gradient(ellipse 60% 70% at 78% 18%, rgba(233, 189, 91, .2), transparent 60%),
+    radial-gradient(ellipse 50% 60% at 10% 100%, rgba(47, 179, 110, .16), transparent 65%),
     linear-gradient(160deg, var(--ba-stage), var(--ba-studio) 70%);
 }
 /* Studio floor and stage light */
 .ba-studio::before {
   content: ''; position: absolute; inset: auto -10% -40% -10%; height: 70%; z-index: -1;
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 64px),
-              radial-gradient(ellipse at 50% 0%, rgba(150, 130, 255, .18), transparent 70%);
+              radial-gradient(ellipse at 50% 0%, rgba(233, 189, 91, .12), transparent 70%);
   transform: perspective(500px) rotateX(58deg);
 }
 .ba-studio > * { min-width: 0; }
 .ba-studio-copy { grid-area: copy; align-self: center; }
 .ba-studio-copy h1 { margin: 0; font-size: clamp(40px, 6.4vw, 76px); line-height: .95; font-weight: 800; }
-.ba-studio-copy p { margin: 14px 0 0; max-width: 34rem; color: #dcdbf2; font-size: 16px; line-height: 1.55; }
+.ba-studio-copy p { margin: 14px 0 0; max-width: 34rem; color: #dce7de; font-size: 16px; line-height: 1.55; }
 .ba-studio-copy small { display: block; margin-top: 10px; color: var(--ba-dim); }
 .ba-studio-copy a { color: var(--ba-gold); text-decoration: underline; }
 
@@ -97,7 +99,7 @@
 .ba-ball.is-lg { width: 62px; height: 62px; font-size: 24px; }
 
 /* Session board */
-.ba-board { grid-area: board; display: flex; flex-wrap: wrap; overflow: hidden; border-radius: 14px; background: rgba(10, 9, 28, .75); border: 1px solid rgba(255, 255, 255, .1); }
+.ba-board { grid-area: board; display: flex; flex-wrap: wrap; overflow: hidden; border-radius: 14px; background: rgba(2, 10, 6, .62); border: 1px solid rgba(255, 255, 255, .1); }
 .ba-board-state, .ba-board-cell { display: grid; align-content: center; padding: 12px 20px; min-height: 70px; }
 .ba-board-state { grid-auto-flow: column; align-items: center; gap: 10px; background: rgba(255, 255, 255, .06); font: 700 18px Sora, sans-serif; }
 .ba-board-state i { width: 11px; height: 11px; border-radius: 50%; background: var(--ba-dim); }
@@ -109,6 +111,11 @@
 .ba-board-cell.is-profit b { font-size: 26px; }
 .ba-pos { color: #5fdc98; }
 .ba-neg { color: #ff8a8d; }
+/* On the white page, win and loss amounts need deeper colours; the stage keeps the bright ones. */
+.site:not(.dark-theme) .ba-page .ba-pos { color: #15803d; }
+.site:not(.dark-theme) .ba-page .ba-neg { color: #b91c1c; }
+.site:not(.dark-theme) .ba-page :is(.ba-studio, .ro-stage) .ba-pos { color: #5fdc98; }
+.site:not(.dark-theme) .ba-page :is(.ba-studio, .ro-stage) .ba-neg { color: #ff8a8d; }
 .ba-controls { grid-area: controls; display: flex; flex-wrap: wrap; gap: 10px; }
 .ba-controls .btn { min-height: 46px; }
 
@@ -116,11 +123,11 @@
 .ba-tabs { display: flex; gap: 4px; margin: 22px 0 18px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .ba-tabs [role='tab'] {
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px;
-  border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ba-dim);
+  border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted);
   font: 700 16px Sora, sans-serif; cursor: pointer; white-space: nowrap;
 }
-.ba-tabs [role='tab'][aria-selected='true'] { color: var(--ba-chalk); border-bottom-color: var(--ba-gold); }
-.ba-count { padding: 1px 8px; border-radius: 99px; background: var(--surface-soft); font-size: 12.5px; color: var(--ba-chalk); }
+.ba-tabs [role='tab'][aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ba-gold); }
+.ba-count { padding: 1px 8px; border-radius: 99px; background: var(--surface-soft); font-size: 12.5px; color: var(--ink); }
 
 /* ---------- Selections in the activity table ---------- */
 .ba-selection { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -131,7 +138,7 @@
 .ba-chip.is-black i { background: var(--ba-noir); border: 1px solid rgba(255, 255, 255, .35); }
 .ba-chip.is-yellow i { background: var(--ba-gold); }
 .ba-tag { padding: 3px 10px; border-radius: 6px; background: var(--surface-soft); font: 800 13px Sora, sans-serif; letter-spacing: .02em; }
-.ba-muted { color: var(--ba-dim); }
+.ba-muted { color: var(--muted); }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 860px) {
@@ -161,7 +168,7 @@
 }
 .ro-head { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: flex-start; }
 .ro-head h2 { margin: 4px 0 8px; font-size: clamp(24px, 3.4vw, 36px); line-height: 1.05; }
-.ro-head p { margin: 0; max-width: 40rem; color: #dcdbf2; line-height: 1.55; }
+.ro-head p { margin: 0; max-width: 40rem; color: #dce7de; line-height: 1.55; }
 .ro-phase { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 99px; background: rgba(255, 255, 255, .08); font: 700 15px Sora, sans-serif; white-space: nowrap; }
 .ro-phase i { width: 10px; height: 10px; border-radius: 50%; background: var(--ba-dim); }
 .ro-phase.is-playing { background: var(--ba-gold); color: #2b2100; }
@@ -187,7 +194,7 @@
 .ro-rung.is-collect b { color: var(--ba-gold); font-size: 15px; }
 .ro-idle { padding: 22px; border-radius: 14px; border: 1px dashed rgba(255, 255, 255, .2); }
 .ro-idle p { margin: 0; font-size: 16px; }
-.ro-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-radius: 14px; overflow: hidden; background: rgba(10, 9, 28, .7); border: 1px solid rgba(255, 255, 255, .1); }
+.ro-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-radius: 14px; overflow: hidden; background: rgba(2, 10, 6, .55); border: 1px solid rgba(255, 255, 255, .1); }
 .ro-facts div { padding: 12px 16px; border-left: 1px solid rgba(255, 255, 255, .08); }
 .ro-facts div:first-child { border-left: 0; }
 .ro-facts dt { color: var(--ba-dim); font-size: 12.5px; }

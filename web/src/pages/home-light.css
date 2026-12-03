@@ -4,28 +4,24 @@
  * animated draw has a stage to play on.
  */
 .site.home-site:not(.dark-theme) {
-  --page: #ece6d6;
-  --surface: #f8f3e7;
-  --surface-soft: #e6dfcc;
-  --surface-elevated: #f8f3e7;
-  --sidebar-surface: #f3eee0;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --surface-soft: #eef2ef;
+  --surface-elevated: #ffffff;
+  --sidebar-surface: #ffffff;
   --ink: #10231b;
   --text-secondary: #33473c;
   --muted: #4c6156;
-  --line: #d9d0b9;
+  --line: #dde4df;
   --green: #0f5f43;
   --green-hover: #0a4a34;
   --green-bright: #14805a;
   --green-soft: #e3efe6;
   --lime: #a9781c;
   --light-gold: #8a6417;
-  --shadow: 0 18px 44px rgba(46, 38, 16, .09);
+  --shadow: 0 10px 30px rgba(16, 35, 27, .08);
   color: var(--ink);
-  background:
-    radial-gradient(900px 520px at 92% -6%, rgba(233, 189, 91, .2), transparent 62%),
-    radial-gradient(820px 520px at -8% 34%, rgba(20, 128, 90, .08), transparent 62%),
-    var(--page);
-  background-attachment: fixed;
+  background: var(--page);   /* plain white in the light theme */
 }
 .site.home-site:not(.dark-theme) ::selection { color: #10231b; background: #f2d994; }
 
@@ -57,7 +53,7 @@
 .site.home-site:not(.dark-theme) .home-page .welcome-shortcuts > a {
   background:
     radial-gradient(ellipse at 100% 0, rgba(233, 189, 91, .13), transparent 46%),
-    #f8f3e7;
+    #ffffff;
   box-shadow: 0 10px 26px rgba(46, 38, 16, .06);
 }
 .site.home-site:not(.dark-theme) .home-page .welcome-shortcuts > a:hover {
@@ -72,11 +68,11 @@
 .site.home-site:not(.dark-theme) .home-page .home-destination-arrow { background: var(--page); }
 
 /* Highlights strip. */
-.site.home-site:not(.dark-theme) .home-page .home-proof-strip { border-color: var(--line); color: var(--ink); background: #e4dcc7; }
+.site.home-site:not(.dark-theme) .home-page .home-proof-strip { border-color: var(--line); color: var(--ink); background: #f4f7f5; }
 .site.home-site:not(.dark-theme) .home-page .proof-brand { color: #6a6650; }
 .site.home-site:not(.dark-theme) .home-page .proof-item strong { color: var(--green); font-family: var(--font-display); font-size: 19px; }
 .site.home-site:not(.dark-theme) .home-page .proof-item span { color: var(--muted); }
-.site.home-site:not(.dark-theme) .home-page .proof-separator { background: #cdc3a8; }
+.site.home-site:not(.dark-theme) .home-page .proof-separator { background: #c9d3cc; }
 
 /* Value section. */
 .site.home-site:not(.dark-theme) .home-page .cinematic-value-section { color: var(--ink); background: transparent; }
@@ -92,7 +88,7 @@
 .site.home-site:not(.dark-theme) .home-page .cinematic-feature-card {
   border-color: var(--line);
   border-radius: var(--radius-md);
-  background: linear-gradient(160deg, #f9f5ea, #f4eee0);
+  background: #ffffff;
   box-shadow: 0 10px 26px rgba(46, 38, 16, .06);
   transition: transform .3s var(--ease-cine), border-color .3s ease, box-shadow .3s ease;
 }
