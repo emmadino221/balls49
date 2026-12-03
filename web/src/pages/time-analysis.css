@@ -6,7 +6,7 @@
 .time-best-controls select{background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
 .time-best-help,.time-best-note,.time-best-empty{margin:10px 0 0;font-size:13.5px;color:var(--muted)}
 .time-best-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 0;padding:0;list-style:none}
-.time-best-list button{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"rank hour" "rank rate" "meta meta";align-items:center;gap:4px 14px;width:100%;padding:16px 18px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.time-best-list button{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"rank hour" "rank rate" "worst worst" "meta meta";align-items:center;gap:4px 14px;width:100%;padding:16px 18px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
 .time-best-list button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--green-bright)}
 .time-best-rank{grid-area:rank;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--green-soft);color:var(--ink);font-weight:800;font-size:17px}
 .time-best-list li:first-child .time-best-rank{background:var(--green-bright);color:#fff}
@@ -14,3 +14,5 @@
 .time-best-rate{grid-area:rate;font-size:28px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .time-best-list small{grid-area:meta;color:var(--muted);font-size:12px}
 @media(max-width:760px){.time-best-list{grid-template-columns:1fr}}
+.time-best-worst{grid-area:worst;margin-top:4px;padding:6px 10px;border-radius:8px;background:var(--surface-soft);font-size:13px;color:var(--ink)}
+.time-best-worst b{color:var(--loss,#dc2626);font-variant-numeric:tabular-nums}
