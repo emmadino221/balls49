@@ -13,6 +13,7 @@ const { historySuggestions, youtubeId } = require('./site-content');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
 const { predictBetZeroFromLab } = require('./betzero');
 const { createBetZeroLab } = require('./betzero-lab');
+const { createTimeHistory } = require('./time-history');
 const { createJobStore } = require('./betzero-jobs');
 const { handleJobApi, smallBacktestRecords } = require('./betzero-job-api');
 ﻿'use strict';
@@ -110,6 +111,22 @@ siteDb.exec(`
     );
 `);
 const footballService = createFootballService(siteDb);
+// Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
+const timeHistory = createTimeHistory(siteDb);
+let timeHistoryBackfilled = false;
+function publicOutcomes(p) {
+    return { betzero: p.result?.betzero || 'SKIP', bet49: p.result?.bet49 || 'SKIP',
+        betzeroSingle: betzeroSingle.outcome(betzeroSingle.recordPick(p), p.result),
+        rainbow: p.result?.rainbow || 'SKIP', totalColor: p.result?.totalColor || 'SKIP',
+        totalColor1: p.result?.totalColor1 || 'SKIP', hilo: p.result?.hilo || 'SKIP' };
+}
+function rememberTimeHistory(records) {
+    try {
+        // The first save after a start also stores the history already loaded (today's draws).
+        if (!timeHistoryBackfilled) { timeHistoryBackfilled = true; records = [...predictionLog, ...records]; }
+        for (const p of records) if (p?.result && typeof p.result === 'object') timeHistory.remember(p, publicOutcomes(p));
+    } catch (error) { console.error('[TimeHistory] Could not save draw outcomes:', error.message); }
+}
 const virtualFootball = createVirtualFootball(siteDb);
 const { createVirtualAutomation } = require('./virtual-automation');
 let betzeroLab = null;
@@ -254,7 +271,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-current-prediction', 'GET /public-clock',
+    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-clock',
     'GET /admin/betzero-lab', 'GET /admin/betzero-lab/predictions', 'GET /admin/betzero-lab/backtests',
     'POST /admin/betzero-lab/backtests', 'POST /admin/betzero-lab/strategy-config', 'POST /admin/betzero-lab/minmax-cutover',
     'POST /admin/betzero-lab/minmax-review', 'POST /admin/betzero-lab/reset-history',
@@ -4017,6 +4034,7 @@ async function handleHttpRequest(req, res) {
                 const historyByDrawId = new Map(predictionLog.map(record => [String(record.drawId), record]));
                 for (const item of normalizedHistoryUpdates) historyByDrawId.set(item.drawId, betzeroSingle.enrich(item.record));
                 predictionLog = [...historyByDrawId.values()].sort((left, right) => Number(right.drawId) - Number(left.drawId));
+                rememberTimeHistory(normalizedHistoryUpdates.map(item => historyByDrawId.get(item.drawId)));
             }
             if (betzeroLab) {
                 try {
@@ -4688,6 +4706,11 @@ async function handleHttpRequest(req, res) {
         const dates = dailyStreakArchive.dates();
         const day = parsedUrl.searchParams.get('day') || dates[0];
         return sendJson(res, 200, { dates, selected: dates.includes(day) ? dailyStreakArchive.read(day) : null });
+    }
+
+    // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].
+    if (parsedUrl.pathname === '/public-time-history' && req.method === 'GET') {
+        return sendJson(res, 200, timeHistory.read({ days: parsedUrl.searchParams.get('days'), afterDrawId: parsedUrl.searchParams.get('after') }));
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
