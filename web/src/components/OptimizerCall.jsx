@@ -34,7 +34,7 @@ export function OptimizerRecord({ markets }) {
   }, []);
   return <section className="content-card optimizer-record" aria-labelledby="optimizer-record-title">
     <h2 id="optimizer-record-title">AI Optimize record</h2>
-    <p>AI Optimize says PLAY when at least two signals agree: the Summary model, the market’s recent form, the current hour’s record, and its losing run. Draws are random, so this table shows whether PLAY draws really win more often than WAIT draws and luck. Last 30 days.</p>
+    <p>AI Optimize says PLAY when the signals add up to at least one point in favour: the Summary model, the market’s recent form, the current hour’s record, and its losing run. A signal against cancels one in favour. Draws are random, so this table shows whether PLAY draws really win more often than WAIT draws and luck. Last 30 days.</p>
     {failed && !board ? <p role="status">The record is not available right now.</p> : !board ? <p role="status">Loading the record…</p> :
       <div className="optimizer-table-wrap"><table className="optimizer-table">
         <thead><tr><th scope="col">Market</th><th scope="col">PLAY draws won</th><th scope="col">WAIT draws won</th><th scope="col">Luck</th><th scope="col">Verdict</th></tr></thead>

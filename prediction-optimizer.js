@@ -7,7 +7,7 @@
 //   form     - the market's last 50 settled results against luck (z >= 1 / <= -1)
 //   hour     - this Nigeria hour's results over the last 30 days against luck (z >= 1.96 / <= -1.96)
 //   run      - the current losing run has reached the market's average losing run (+1)
-// PLAY needs a total of 2 or more; anything less is WAIT. No active pick is SKIP.
+// PLAY needs a total of 1 or more (owner's choice, 4 Dec 2026); 0 or less is WAIT. No active pick is SKIP.
 //
 // Balls49 draws are random. Whether these signals help is an open question: the scoreboard
 // below compares PLAY draws, WAIT draws and luck, and is shown to members.
@@ -17,7 +17,7 @@ const MARKETS = ['betzero', 'bet49', 'betzeroSingle', 'rainbow', 'totalColor', '
 const CALLS = ['PLAY', 'WAIT', 'SKIP'];
 const FORM_DRAWS = 50, FORM_MIN = 20, FORM_Z = 1;
 const HOUR_DAYS = 30, HOUR_MIN = 30, HOUR_Z = 1.96;
-const RUN_HISTORY = 500, PLAY_SCORE = 2;
+const RUN_HISTORY = 500, PLAY_SCORE = 1;
 const DAY = 86400000;
 
 const nigeriaHour = time => new Date(time + 3600000).getUTCHours();

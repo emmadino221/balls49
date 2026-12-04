@@ -17,8 +17,12 @@ test('no active pick is SKIP; every market gets a call', () => {
     assert.ok(Object.values(calls).every(c => c.call === 'SKIP'));
 });
 
-test('one signal alone is WAIT; two agreeing signals make PLAY', () => {
-    assert.equal(opt.optimize(current({ hilo: 'ENTER' }), [], NOW).hilo.call, 'WAIT');
+test('one point makes PLAY; no signal is WAIT; a signal against cancels one for', () => {
+    assert.equal(opt.optimize(current(), [], NOW).hilo.call, 'WAIT');
+    assert.deepEqual([opt.optimize(current({ hilo: 'ENTER' }), [], NOW).hilo.call, opt.optimize(current({ hilo: 'ENTER' }), [], NOW).hilo.score], ['PLAY', 1]);
+    // ENTER but out of form: 10 wins of the last 50 → 0 points → WAIT.
+    const poor = Array.from({ length: 50 }, (_, i) => hilo(i, i % 5 === 0, 120 + i * 30));
+    assert.equal(opt.optimize(current({ hilo: 'ENTER' }), poor, NOW).hilo.call, 'WAIT');
     // In form: 40 wins of the last 50 (luck gives about 24), spread over earlier hours.
     const history = Array.from({ length: 50 }, (_, i) => hilo(i, i % 5 !== 0, 120 + i * 30));
     const c = opt.optimize(current({ hilo: 'ENTER' }), history, NOW).hilo;
