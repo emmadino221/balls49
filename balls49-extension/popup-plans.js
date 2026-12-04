@@ -98,6 +98,31 @@ function strategyInput() {
     };
 }
 
+// The plan form is remembered between popup openings: the last choices typed (a draft in Chrome),
+// or, when a plan was saved after them, the choices of that saved plan.
+const STRATEGY_DRAFT_KEY = 'balls49_strategyDraft';
+function fillStrategyInputs(r) {
+    const set = (id, apply) => { const el = document.getElementById(id); if (el) apply(el); };
+    for (const [id] of PLAN_MARKETS) set(`strategy-game-${id}`, el => { el.checked = Array.isArray(r.games) && r.games.includes(id); });
+    set('strategy-window', el => { if ([...el.options].some(o => o.value === String(r.window))) el.value = String(r.window); });
+    set('strategy-stake-mode', el => { el.value = r.capitalMode === false ? 'base' : 'capital'; });
+    const amount = r.capitalMode === false ? r.base : r.capital;
+    set('strategy-amount', el => { el.value = Number(amount) > 0 ? amount : ''; });
+    set('strategy-risk', el => { if (r.riskLevel && [...el.options].some(o => o.value === r.riskLevel)) el.value = r.riskLevel; });
+    set('strategy-bet49-profit', el => { if (r.bet49ProfitMode) el.value = r.bet49ProfitMode; });
+    set('strategy-auto', el => { el.checked = r.autoUpdate === true; });
+    set('strategy-warn-only', el => { el.checked = r.riskWarningOnly === true; });
+    document.getElementById('strategy-stake-mode')?.dispatchEvent(new Event('change'));   // placeholder and risk box
+}
+function saveStrategyDraft() {
+    chrome.storage.local.set({ [STRATEGY_DRAFT_KEY]: { ...strategyInput(), savedAt: Date.now() } });
+}
+async function restoreStrategyInputs(plan) {
+    const { [STRATEGY_DRAFT_KEY]: draft } = await chrome.storage.local.get(STRATEGY_DRAFT_KEY);
+    const pick = draft && (!plan || (draft.savedAt || 0) >= (plan.appliedAt || 0)) ? draft : plan?.request;
+    if (pick) fillStrategyInputs(pick);
+}
+
 function showStrategyError(message) {
     const error = document.getElementById('strategy-error');
     error.dataset.kind = message ? 'request' : '';
@@ -141,6 +166,7 @@ async function applyStrategy() {
     try {
         await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token });
         planPreview = null;
+        saveStrategyDraft();
         document.getElementById('strategy-preview').textContent = 'Plan saved. Press Start when ready.';
         await refreshPlans(true);
         // Copy the plan's games and stakes into Chrome, so the form and the page-load sync match it.
@@ -153,9 +179,12 @@ async function applyStrategy() {
 async function refreshPlans(fillInputs = false) {
     try {
         planControl = await fetchControl();
-        if (fillInputs) fillGapInputs(planControl.settings);
+        if (fillInputs) { fillGapInputs(planControl.settings); await restoreStrategyInputs(planControl.suggestionStrategy); }
         showPlanStatus();
-    } catch (error) { /* the bot status line already reports connection problems */ }
+    } catch (error) {
+        // The bot status line already reports connection problems; still show the last choices.
+        if (fillInputs) restoreStrategyInputs(null).catch(() => {});
+    }
 }
 
 function initPlans() {
@@ -171,6 +200,10 @@ function initPlans() {
     document.getElementById('strategy-section')?.addEventListener('input', e => {
         if (e.target.closest('button')) return;
         planPreview = null; showPlanStatus();
+    });
+    // Remember the plan form as it is typed, so closing the popup does not lose it.
+    for (const type of ['input', 'change']) document.getElementById('strategy-section')?.addEventListener(type, e => {
+        if (!e.target.closest('button') && e.isTrusted) saveStrategyDraft();
     });
     document.getElementById('strategy-preview-btn')?.addEventListener('click', previewStrategy);
     document.getElementById('strategy-apply-btn')?.addEventListener('click', applyStrategy);
