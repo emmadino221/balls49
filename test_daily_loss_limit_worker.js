@@ -25,7 +25,7 @@ function worker() {
     return { context, sent };
 }
 const session = (balance, extra = {}) => ({
-    config: { takeProfit: 0, stopLoss: 0, telegramChatId: '1' },
+    config: { takeProfit: 0, stopLoss: 0, telegramChatId: '1', dailyLossLimit: true },
     stats: { isHalted: false, liveAccountBalance: balance, totalReturned: 0 },
     balanceVerification: {}, pendingBetPayload: null, betExecutionClaim: null, lastBetDetails: null, ...extra
 });
@@ -68,6 +68,23 @@ test('a bet that could pass the limit is blocked before placement, rollover stak
     assert.equal(s.stats.isHalted, true);
     assert.match(s.stats.haltReason, /could take today's loss past N3,000/);
     assert.equal(sent.length, 1);
+});
+
+test('unticked (the default) the worker never pauses or blocks for the daily limit', () => {
+    const { context, sent } = worker();
+    for (const setting of [false, undefined]) {
+        const s = session(10000);
+        s.config.dailyLossLimit = setting;
+        context.enforceSessionLimits(s);
+        s.stats.liveAccountBalance = 1000;                          // down 90%
+        assert.equal(context.enforceSessionLimits(s), false);
+        assert.equal(context.haltForDailyLossLimit(s, 'c1', { action: 'EXECUTE_BET', stake: 5000 }), false);
+        assert.equal(s.stats.isHalted, false);
+    }
+    assert.equal(sent.length, 0);
+    // New sessions start with it off; the extension's tick box sets it.
+    assert.match(source, /dailyLossLimit: false,/);
+    assert.ok(source.includes('if (cfg.dailyLossLimit !== undefined) session.config.dailyLossLimit = cfg.dailyLossLimit === true;'));
 });
 
 test('the rollover state is saved with the session', () => {

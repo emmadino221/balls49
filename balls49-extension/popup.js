@@ -201,7 +201,8 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const takeProfit = parseFloat(document.getElementById('take-profit').value) || 0;
     const slInput = parseFloat(document.getElementById('stop-loss').value) || 0;
     const stopLoss = slInput !== 0 ? -Math.abs(slInput) : 0;
-    
+    const dailyLossLimit = document.getElementById('daily-loss-limit')?.checked === true;
+
     const currentGames = {
         betzero: document.getElementById('btn-betzero').classList.contains('active'),
         bet49: document.getElementById('btn-bet49').classList.contains('active'),
@@ -291,7 +292,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     }
 
     const payload = { 
-        stakes, gameSteps, takeProfit, stopLoss, enabledGames: currentGames, 
+        stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
         unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, strategyFilters,
         shadowMode, weightedStaking, rollover, gapEntry, manualSave: true
@@ -384,7 +385,7 @@ document.getElementById('reset-btn')?.addEventListener('click', async () => {
 function loadParameters() {
     chrome.storage.sync.get([
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
-        'stopLoss', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
+        'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
         'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'strategyFilters', 'shadowMode', 'weightedStaking', 'rollover'
     ], (data) => {
@@ -424,6 +425,7 @@ function loadParameters() {
         
         if (document.getElementById('take-profit')) document.getElementById('take-profit').value   = data.takeProfit || '';
         if (document.getElementById('stop-loss')) document.getElementById('stop-loss').value     = data.stopLoss ? Math.abs(data.stopLoss) : '';
+        if (document.getElementById('daily-loss-limit')) document.getElementById('daily-loss-limit').checked = data.dailyLossLimit === true; // off unless the member ticks it
         if (document.getElementById('telegram-chat-id')) document.getElementById('telegram-chat-id').value = data.telegramChatId || '';
         
         const setCheckState = (id, val) => {

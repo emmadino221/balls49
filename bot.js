@@ -594,6 +594,7 @@ function getSession(clientId) {
                 summaryModelTargets: normalizeSummaryModelTargets(),
                 strategyFilters: { u4: 'follow', color: 'follow' },
                 dynamicStakePercent: 0, cbMaxLosses: 0, cbCooldown: 0,
+                dailyLossLimit: false,
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1717,9 +1718,9 @@ function enforceSessionLimits(session) {
             session.stats.haltReason = `Stop Loss Hit (N${session.config.stopLoss})`;
         }
     }
-    // Daily loss limit: owner-set, applies in every mode and cannot be switched off by members.
+    // Daily loss limit: only when the member ticked it in the extension (off by default).
     // Not while a placed bet is unsettled: its stake has left the balance before the result.
-    if (!session.stats.isHalted && !session.lastBetDetails) {
+    if (session.config.dailyLossLimit === true && !session.stats.isHalted && !session.lastBetDetails) {
         const dailyStop = dailyLossLimit.reached(session);
         if (dailyStop) { session.stats.isHalted = true; session.stats.haltReason = dailyStop; }
     }
@@ -1740,6 +1741,7 @@ function sendSessionDM(session, text) {
 
 // Daily loss limit: blocks a bet before placement when it could take today's loss past the limit.
 function haltForDailyLossLimit(session, clientId, payload) {
+    if (session.config.dailyLossLimit !== true) return false;
     const reason = dailyLossLimit.blocks(session, getBetPayloadExposure(payload));
     if (!reason) return false;
     session.pendingBetPayload = null;
@@ -5690,6 +5692,7 @@ async function handleHttpRequest(req, res) {
                     };
                     session.config.sniperSettings = Object.fromEntries(SNIPER_SETTING_MARKETS.map(market => [market, market === 'bet49' ? { enabled: false, step: 0, resetLosses: 0 } : { ...legacy }]));
                 }
+                if (cfg.dailyLossLimit !== undefined) session.config.dailyLossLimit = cfg.dailyLossLimit === true;
                 if (cfg.cbMaxLosses !== undefined) session.config.cbMaxLosses = validateNumber(cfg.cbMaxLosses, 0, 50, 0);
                 if (cfg.cbCooldown !== undefined) session.config.cbCooldown = validateNumber(cfg.cbCooldown, 0, 300, 0); 
                 applySummaryGateConfig(session.config, cfg);

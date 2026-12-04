@@ -79,7 +79,7 @@ export default function PricingPage() {
           <div className="section-kicker">ELITE + EXTENSION · ALL ACCESS</div>
           <div className="price">{naira(120000)}<small>/ 30 days</small></div>
           <p className="plan-card-summary">All predictions plus browser extension automation in one monthly plan.</p>
-          <ul><li>All six prediction markets included</li><li>Browser extension and connected automation dashboard</li><li>Game, stake, progression and session controls</li><li>Owner approval and extension key included</li><li>A daily loss limit that pauses automation for the day; it cannot be switched off</li></ul>
+          <ul><li>All six prediction markets included</li><li>Browser extension and connected automation dashboard</li><li>Game, stake, progression and session controls</li><li>Owner approval and extension key included</li><li>An optional daily loss limit you can tick in the extension to pause automation for the day</li></ul>
           <a className="btn btn-primary" href="signup.html">Create account to request All Access</a>
         </article>
       </section>

@@ -1,9 +1,10 @@
 'use strict';
-// Daily loss limit for automation. Members cannot switch it off: only the owner sets the share,
-// with DAILY_LOSS_LIMIT_PERCENT (default 30, allowed 1-100).
+// Daily loss limit for automation. Off by default: a member turns it on with the tick box in the
+// extension (session.config.dailyLossLimit). The owner sets the share with DAILY_LOSS_LIMIT_PERCENT
+// (default 30, allowed 1-100).
 //
 // It works from the real Bet9ja balance the extension reports, not from the session's
-// statistics, so resetting statistics or changing settings cannot clear it. The day's starting
+// statistics, so resetting statistics cannot clear it. The day's starting
 // balance is the first balance seen each Nigeria day; the day's loss is how far the balance has
 // fallen below it. A withdrawal therefore also counts as a loss (the safe direction) and a deposit
 // adds room.
@@ -41,7 +42,7 @@ function status(session, now = Date.now(), percent = configuredPercent()) {
 }
 
 function reason(s) {
-    return `Daily loss limit reached: down ${money(s.loss)} today, limit ${money(s.limit)} (${s.percent}% of today's starting balance ${money(s.startBalance)}). Automation is paused for today; press Start again tomorrow (Nigeria time).`;
+    return `Daily loss limit reached: down ${money(s.loss)} today, limit ${money(s.limit)} (${s.percent}% of today's starting balance ${money(s.startBalance)}). Automation is paused for today; press Start again tomorrow (Nigeria time), or untick the daily loss limit in the extension.`;
 }
 
 // The limit is already used up. Only meaningful when no placed bet is waiting to settle, because a
@@ -57,7 +58,7 @@ function blocks(session, exposure, now = Date.now(), percent = configuredPercent
     if (!s || !(exposure > 0)) return null;
     if (s.loss >= s.limit) return reason(s);
     return s.loss + exposure > s.limit
-        ? `Daily loss limit: this bet (${money(exposure)}) could take today's loss past ${money(s.limit)} (${s.percent}% of today's starting balance; ${money(s.remaining)} left today). Automation is paused for today; press Start again tomorrow (Nigeria time).`
+        ? `Daily loss limit: this bet (${money(exposure)}) could take today's loss past ${money(s.limit)} (${s.percent}% of today's starting balance; ${money(s.remaining)} left today). Automation is paused for today; press Start again tomorrow (Nigeria time), or untick the daily loss limit in the extension.`
         : null;
 }
 
