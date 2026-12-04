@@ -5,6 +5,7 @@ const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
 const betzeroRollover = require('./betzero-rollover');
 const dailyLossLimit = require('./daily-loss-limit');
+const trialMarkets = require('./trial-market').createTrialMarkets();
 const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
@@ -4964,6 +4965,13 @@ async function handleHttpRequest(req, res) {
         if (!clockFresh || !predictionMatchesClock || (!fullAccess && (secondsRemaining === null || secondsRemaining > 10 || secondsRemaining === 0))) {
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: secondsRemaining === null ? null : Math.max(0, secondsRemaining - 10), access: { tier: planTier || 'trial', games: planGames || [] } }));
+        }
+        // Free trial: a signed-in account sees one market per draw (the first it asks for in the
+        // reveal window). Guests are asked to sign in. Plan holders and the owner are not limited.
+        const trialBlock = !fullAccess && !session?.admin ? trialMarkets.claim(account?.email, lastPrediction.drawId, planMarket) : null;
+        if (trialBlock) {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: 0, trial: trialBlock, access: { tier: planTier || 'trial', games: planGames || [] } }));
         }
         const suppliedMarketStats = lastPrediction.marketStats?.[market] || {};
         const calculatedMarketStats = buildPublicMarketStats(logged);

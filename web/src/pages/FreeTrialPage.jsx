@@ -52,6 +52,8 @@ export default function FreeTrialPage() {
   const [clock, setClock] = useState(null);
   const [prediction, setPrediction] = useState(null);
   const [previous, setPrevious] = useState(null);
+  // Why the server held back the pick: { signIn: true } for guests, { market } when another market was already chosen this draw.
+  const [trialBlock, setTrialBlock] = useState(null);
   const [now, setNow] = useState(Date.now());
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const revealOpen = secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 10;
@@ -87,11 +89,11 @@ export default function FreeTrialPage() {
       try {
         const url = new URL(PREDICTION_API, window.location.href);
         url.searchParams.set('market', selectedMarket);
-        const response = await fetch(url, { cache: 'no-store' });
+        const response = await fetch(url, { cache: 'no-store', credentials: 'include' });
         if (!response.ok) throw new Error('prediction unavailable');
         const value = await response.json();
-        if (active) { setPrediction(value.prediction || null); setPrevious(value.previous || null); }
-      } catch { if (active) { setPrediction(null); setPrevious(null); } }
+        if (active) { setPrediction(value.prediction || null); setPrevious(value.previous || null); setTrialBlock(value.trial || null); }
+      } catch { if (active) { setPrediction(null); setPrevious(null); setTrialBlock(null); } }
     }
     refreshPrediction();
     const poll = window.setInterval(refreshPrediction, 2000);
@@ -104,10 +106,10 @@ export default function FreeTrialPage() {
   }
 
   return <main className="page-wrap prediction-page free-trial-page">
-    <section className="page-intro prediction-intro"><span className="overline">BALLS49 · FREE TRIAL</span><h1>Try one market before the draw.</h1><p>Choose a market and see its prediction during the final 10 seconds. Your choice locks when that reveal window begins.</p></section>
+    <section className="page-intro prediction-intro"><span className="overline">BALLS49 · FREE TRIAL</span><h1>Try one market before the draw.</h1><p>Sign in with a free account, choose a market, and see its prediction during the final 10 seconds. Your choice locks when that reveal window begins.</p></section>
     <section className="prediction-countdown" aria-label="Time remaining until the next draw"><div className="countdown-copy"><span className="overline">LIVE DRAW CLOCK</span><strong>Free Trial reveal countdown</strong><span>{clock ? `Draw #${clock.drawId}` : 'Waiting for the live clock from the bot…'}</span></div><div className="countdown-display" aria-live="off">{countdown(secondsLeft)}</div><span className={`countdown-live${clock && now - clock.receivedAt < 15000 ? ' is-live' : ''}`}><i />{clock && now - clock.receivedAt < 15000 ? 'LIVE' : 'CONNECTING'}</span></section>
     <section className="content-card free-trial-panel"><div className="prediction-section-heading"><div><span className="overline">ONE MARKET PER DRAW</span><h2>Choose your trial market</h2></div><a className="text-link" href="predictions.html#plans">Compare paid plans →</a></div><label className="free-trial-select-label" htmlFor="free-trial-market">Market</label><select id="free-trial-market" value={selectedMarket} onChange={event => changeMarket(event.target.value)} disabled={revealOpen}>{markets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><p className="free-trial-help">{markets.find(item => item.id === selectedMarket)?.help} {revealOpen ? 'Your selection is locked for this draw.' : 'Selection locks at 00:10.'}</p>
-      <article className="prediction-game-card free-trial-result-card"><div className="prediction-game-heading"><span className="prediction-game-icon" aria-hidden="true">✦</span><span className={`locked-label${activePrediction && revealOpen ? ' prediction-active-label' : ''}`}>{activePrediction && revealOpen ? 'FREE PICK REVEALED' : 'YOUR FREE TRIAL PICK'}</span></div><h3>{markets.find(item => item.id === selectedMarket)?.name}</h3><div className={`live-prediction-value${activePrediction && revealOpen ? ' is-revealed' : ' is-hidden'}`}>{activePrediction && revealOpen ? <Pick key={activePredictionKey} record={activePrediction} market={selectedMarket} /> : <span className="trial-pick-message">{secondsLeft === null ? 'Waiting for the live countdown' : secondsLeft === 0 ? 'Draw closing · waiting for the next prediction' : `Prediction appears at 00:10 · ${countdown(secondsLeft)} remaining`}</span>}</div>{activePrediction && revealOpen && <SummaryModelBadge label={activePrediction.summaryLabel} />}<div className="game-last-result"><div className="game-last-result-label"><span>LAST DRAW{previous ? ` · #${previous.drawId}` : ''}</span><small>Previous pick</small></div><div className="game-last-pick"><Pick record={previous} market={selectedMarket} /></div><span className={`outcome-badge ${String(previous?.result?.[selectedMarket] || 'pending').toLowerCase()}`}>{previous?.result?.[selectedMarket] || 'WAITING'}</span></div></article>
+      <article className="prediction-game-card free-trial-result-card"><div className="prediction-game-heading"><span className="prediction-game-icon" aria-hidden="true">✦</span><span className={`locked-label${activePrediction && revealOpen ? ' prediction-active-label' : ''}`}>{activePrediction && revealOpen ? 'FREE PICK REVEALED' : 'YOUR FREE TRIAL PICK'}</span></div><h3>{markets.find(item => item.id === selectedMarket)?.name}</h3><div className={`live-prediction-value${activePrediction && revealOpen ? ' is-revealed' : ' is-hidden'}`}>{activePrediction && revealOpen ? <Pick key={activePredictionKey} record={activePrediction} market={selectedMarket} /> : <span className="trial-pick-message">{revealOpen && trialBlock?.signIn ? <>Sign in to see your free pick. <a href="login.html">Log in</a> or <a href="signup.html">create a free account</a>.</> : revealOpen && trialBlock?.market ? `Your free pick for this draw is ${markets.find(item => item.id === trialBlock.market)?.name || trialBlock.market}. You can choose another market from the next draw.` : secondsLeft === null ? 'Waiting for the live countdown' : secondsLeft === 0 ? 'Draw closing · waiting for the next prediction' : `Prediction appears at 00:10 · ${countdown(secondsLeft)} remaining`}</span>}</div>{activePrediction && revealOpen && <SummaryModelBadge label={activePrediction.summaryLabel} />}<div className="game-last-result"><div className="game-last-result-label"><span>LAST DRAW{previous ? ` · #${previous.drawId}` : ''}</span><small>Previous pick</small></div><div className="game-last-pick"><Pick record={previous} market={selectedMarket} /></div><span className={`outcome-badge ${String(previous?.result?.[selectedMarket] || 'pending').toLowerCase()}`}>{previous?.result?.[selectedMarket] || 'WAITING'}</span></div></article>
     </section>
     <section className="free-trial-upgrade"><div><span className="overline">WANT EARLIER PICKS?</span><h2>Unlock predictions before the reveal window.</h2><p>Premium covers selected games. Elite includes all six markets and Telegram access.</p></div><a className="btn btn-primary" href="predictions.html#plans">View plans</a></section>
   </main>;
