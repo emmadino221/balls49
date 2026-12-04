@@ -242,6 +242,8 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const summaryModelTargets = Object.fromEntries(SUMMARY_MODEL_MARKETS.map(({ id, key }) => ([
         key, document.getElementById(`summary-model-${id}`)?.value === 'HOLD' ? 'HOLD' : 'ENTER'
     ])));
+    const optimizerGate = Object.fromEntries(['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1']
+        .map(key => [key, document.getElementById(`optimizer-gate-${key}`)?.checked === true]));
     const shadowMode = getToggleValue('shadowMode');
     const weightedStaking = false;
     
@@ -294,7 +296,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, strategyFilters,
         shadowMode, weightedStaking, rollover, gapEntry, manualSave: true
     };
 
@@ -387,7 +389,7 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'strategyFilters', 'shadowMode', 'weightedStaking', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'strategyFilters', 'shadowMode', 'weightedStaking', 'rollover'
     ], (data) => {
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);
@@ -444,6 +446,10 @@ function loadParameters() {
             if (select) select.value = data.summaryModelMarkets?.[key]
                 ? (data.summaryModelTargets?.[key] === 'HOLD' ? 'HOLD' : 'ENTER') : 'OFF';
         });
+        for (const key of ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1']) {
+            const box = document.getElementById(`optimizer-gate-${key}`);
+            if (box) box.checked = data.optimizerGate?.[key] === true;      // off unless ticked
+        }
         setCheckState('shadowMode', data.shadowMode);
         setCheckState('weightedStaking', data.weightedStaking);
         setCheckState('tc3-rollover', data.tc3Rollover);

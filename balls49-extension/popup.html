@@ -199,6 +199,20 @@
                 <label class="summary-market-select">Total Color (3-Way)<select id="summary-model-totalColor"><option value="OFF">Off</option><option value="ENTER">Summary ENTER</option><option value="HOLD">Summary HOLD</option></select></label>
             </div>
             <p class="sniper-help">Choose which saved summary label permits each market to trade. Summary HOLD trades the prediction when its label is HOLD; Summary ENTER requires ENTER. LEARNING or missing summary data pauses either gate. Sniper, stake and stop rules still apply. Individual games do not require a confidence score to enter. Save settings to apply; a bet already queued is not recalled.</p>
+
+            <div class="sniper-settings-heading">
+                <span>AI Optimize entry (PLAY only)</span>
+                <span>Off by default</span>
+            </div>
+            <div class="grid-2" style="margin-bottom: 4px;">
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-u4"> BetZero</label>
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-bet49"> Bet49</label>
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-color"> Rainbow</label>
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-sum"> High/Low</label>
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-totalColor"> Total Color (3-Way)</label>
+                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-totalColor1"> Winning Color</label>
+            </div>
+            <p class="sniper-help">A ticked market bets only on draws AI Optimize calls PLAY; on WAIT draws it places no bet and its step stays where it is. Draws are random: check the AI Optimize record on the Predictions page before relying on it. Save settings to apply.</p>
             
             <div class="grid-2" style="margin-bottom: 8px;">
                 <select id="hilo-multiplier" title="High/Low Multiplier">

@@ -597,6 +597,7 @@ function getSession(clientId) {
                 strategyFilters: { u4: 'follow', color: 'follow' },
                 dynamicStakePercent: 0, cbMaxLosses: 0, cbCooldown: 0,
                 dailyLossLimit: false,
+                optimizerGate: predictionOptimizer.normalizeGate(),
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1557,6 +1558,13 @@ function getShadowModelDecision(key, pred, score, currentStep) {
 function passesSummaryModelGate(session, key, prediction = lastPrediction) {
     if (getSummaryGateTarget(session.config, key) === null) return true;
     return summaryGateAllows(session.config, key, getIssuedSummaryLabels(prediction, predictionLog));
+}
+
+// AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
+function passesOptimizerGate(session, key, prediction = lastPrediction) {
+    if (session.config.optimizerGate?.[key] !== true) return true;
+    const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
+    return predictionOptimizer.gateAllows(session.config, key, record);
 }
 
 function passesStrategyFilter(session, key, prediction = lastPrediction) {
@@ -3779,6 +3787,9 @@ async function tick() {
                             if (isActivePrediction && !passesSummaryModelGate(session, key)) {
                                 isActivePrediction = false;
                             }
+                            if (isActivePrediction && !passesOptimizerGate(session, key)) {
+                                isActivePrediction = false;
+                            }
 
                             if (isActivePrediction && !isCoolingDown) {
                                 if (!state.active) {
@@ -5267,9 +5278,12 @@ async function handleHttpRequest(req, res) {
                 && !passesSummaryModelGate(session, key, lastPredData));
             const strategyBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesStrategyFilter(session, key, lastPredData));
+            const optimizerBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
+                && !passesOptimizerGate(session, key, lastPredData));
             const readyKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && passesSummaryModelGate(session, key, lastPredData)
                 && passesStrategyFilter(session, key, lastPredData)
+                && passesOptimizerGate(session, key, lastPredData)
                 && !gapEntry.reason(session, key, lastPrediction?.drawId));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
@@ -5282,6 +5296,8 @@ async function handleHttpRequest(req, res) {
                 decisionReason = `${decisionLabels[strategyBlockedKey]} is waiting for the ${session.config.strategyFilters[strategyBlockedKey]} strategy. Progression is held.${readyKey ? ` ${decisionLabels[readyKey]} meets its prediction gates.` : ''}`;
             } else if (summaryBlockedKey) {
                 decisionReason = `${decisionLabels[summaryBlockedKey]} is waiting for Summary ${getSummaryGateTarget(session.config, summaryBlockedKey)} on this draw.`;
+            } else if (optimizerBlockedKey && !readyKey) {
+                decisionReason = `${decisionLabels[optimizerBlockedKey]} is waiting for AI Optimize PLAY. Progression is held.`;
 
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
@@ -5717,6 +5733,9 @@ async function handleHttpRequest(req, res) {
                     session.config.sniperSettings = Object.fromEntries(SNIPER_SETTING_MARKETS.map(market => [market, market === 'bet49' ? { enabled: false, step: 0, resetLosses: 0 } : { ...legacy }]));
                 }
                 if (cfg.dailyLossLimit !== undefined) session.config.dailyLossLimit = cfg.dailyLossLimit === true;
+                if (cfg.optimizerGate && typeof cfg.optimizerGate === 'object' && !Array.isArray(cfg.optimizerGate)) {
+                    session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });
+                }
                 if (cfg.cbMaxLosses !== undefined) session.config.cbMaxLosses = validateNumber(cfg.cbMaxLosses, 0, 50, 0);
                 if (cfg.cbCooldown !== undefined) session.config.cbCooldown = validateNumber(cfg.cbCooldown, 0, 300, 0); 
                 applySummaryGateConfig(session.config, cfg);

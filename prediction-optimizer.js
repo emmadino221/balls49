@@ -137,4 +137,16 @@ function scoreboard(history, now = Date.now(), days = 30) {
     return { days, markets };
 }
 
-module.exports = { MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour };
+// Automation gate: a member can let a market bet only on draws AI Optimize calls PLAY. Off by
+// default for every market. Keys are the worker's automation keys.
+const GATE_MARKETS = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
+function normalizeGate(input) {
+    return Object.fromEntries(Object.keys(GATE_MARKETS).map(key => [key, input?.[key] === true]));
+}
+// record: the issued prediction record for this draw (or undefined). No saved call means WAIT.
+function gateAllows(config, key, record) {
+    if (config?.optimizerGate?.[key] !== true) return true;
+    return record?.optimizer?.[GATE_MARKETS[key]]?.call === 'PLAY';
+}
+
+module.exports = { MARKETS, GATE_MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour, normalizeGate, gateAllows };

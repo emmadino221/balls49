@@ -23,7 +23,7 @@ function heartbeat(s, token, runtimeStartedAt = null) {
 function settings(s) {
  const out = { stakes: {}, gameSteps: {}, enabledGames: {} };
  for (const [key, name] of Object.entries(aliases)) { out.stakes[name] = s.config.initialStakes[key]; out.gameSteps[name] = s.config.maxSteps[key]; out.enabledGames[name] = !!s.config.enabledGames[key]; }
- for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking']) out[key] = s.config[key];
+ for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking']) out[key] = s.config[key];
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
  out.rollover = { ...rollover.config(s) };
  return out;
@@ -63,6 +63,7 @@ function normalize(input) {
  const problem = conflict(out); if (problem) throw fail(problem);
  out.summaryModelMarkets = {}; out.summaryModelTargets = {};
  for (const key of ['u4','color','sum','totalColor']) { out.summaryModelMarkets[key] = input.summaryModelMarkets?.[key] === true; out.summaryModelTargets[key] = input.summaryModelTargets?.[key] === 'HOLD' ? 'HOLD' : 'ENTER'; }
+ out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
  return out;
 }
 // A placed bet the bot is still waiting on (or a bet slip being confirmed).

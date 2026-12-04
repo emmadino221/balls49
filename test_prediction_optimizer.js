@@ -81,3 +81,33 @@ test('scoreboard: PLAY and WAIT draws against luck, last 30 days only', () => {
     assert.equal(b.verdict, 'PLAY draws beat luck');
     assert.equal(opt.scoreboard([], NOW).markets.hilo.verdict, 'Not enough PLAY draws yet');
 });
+
+test('automation gate: off by default; when ticked, only PLAY draws may bet', () => {
+    assert.deepEqual(opt.normalizeGate(), { u4: false, bet49: false, color: false, sum: false, totalColor: false, totalColor1: false });
+    assert.deepEqual(opt.normalizeGate({ sum: true, color: 'yes', junk: true }).sum, true);
+    assert.equal(opt.normalizeGate({ color: 'yes' }).color, false);
+    const record = { optimizer: { hilo: { call: 'PLAY' }, rainbow: { call: 'WAIT' } } };
+    const config = { optimizerGate: opt.normalizeGate({ sum: true, color: true }) };
+    assert.equal(opt.gateAllows({}, 'sum', record), true);                    // not ticked: always allowed
+    assert.equal(opt.gateAllows(config, 'sum', record), true);                // PLAY
+    assert.equal(opt.gateAllows(config, 'color', record), false);             // WAIT
+    assert.equal(opt.gateAllows(config, 'sum', undefined), false);            // no saved call counts as WAIT
+    assert.equal(opt.gateAllows(config, 'u4', record), true);                 // BetZero not ticked
+});
+
+test('the worker holds a ticked market on WAIT draws; website and extension saves keep the setting', () => {
+    const fs = require('fs'), path = require('path');
+    const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
+    assert.ok(source.includes('if (isActivePrediction && !passesOptimizerGate(session, key)) {'));
+    assert.ok(source.includes('optimizerGate: predictionOptimizer.normalizeGate(),'));
+    assert.ok(source.includes('session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });'));
+    const control = require('./automation-control');
+    const games = ['betzero', 'bet49', 'rainbow', 'hilo', 'totalColor', 'totalColor1'];
+    const s = { config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, gapEntry: {}, optimizerGate: opt.normalizeGate({ sum: true }) },
+        stats: { isHalted: true }, martingaleState: {}, masterState: { step: 1 }, automationControl: { controller: 'website', revision: 1, executorAt: Date.now(), executorToken: '' } };
+    assert.equal(control.settings(s).optimizerGate.sum, true);
+    const settings = { stakes: Object.fromEntries(games.map(g => [g, 0])), gameSteps: Object.fromEntries(games.map(g => [g, 0])), enabledGames: {},
+        takeProfit: 0, stopLoss: 0, hiloMultiplier: 2, sniperSettings: {}, gapEntry: {}, rollover: { enabled: false, baseStake: 100 }, optimizerGate: { color: true } };
+    const saved = control.command(s, { dashboardAction: 'save', revision: 1, settings }, false, []);
+    assert.deepEqual(saved.config.optimizerGate, opt.normalizeGate({ color: true }));
+});
