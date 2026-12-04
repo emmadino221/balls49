@@ -6,6 +6,7 @@ const automationControl = require('./automation-control');
 const betzeroRollover = require('./betzero-rollover');
 const dailyLossLimit = require('./daily-loss-limit');
 const trialMarkets = require('./trial-market').createTrialMarkets();
+const predictionOptimizer = require('./prediction-optimizer');
 const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
@@ -290,7 +291,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-clock',
+    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-clock',
     'GET /admin/betzero-lab', 'GET /admin/betzero-lab/predictions', 'GET /admin/betzero-lab/backtests',
     'POST /admin/betzero-lab/backtests', 'POST /admin/betzero-lab/strategy-config', 'POST /admin/betzero-lab/minmax-cutover',
     'POST /admin/betzero-lab/minmax-review', 'POST /admin/betzero-lab/reset-history',
@@ -915,6 +916,7 @@ if (!SITE_PUBLIC_MODE && !(persistedState.globalTracker && persistedState.global
 }
 
 const lastPublishedHistoryHashes = new Map();
+let optimizerBoardCache = null;     // the AI Optimize scoreboard, rebuilt at most once a minute
 let predictionPublishInFlight = false;
 let predictionPublishPromise = null;
 let lastHistoryReconciliationAt = 0;
@@ -927,6 +929,7 @@ function buildPublicFeedHistory() {
         timestamp: record.timestamp || null,
         settledAt: record.settledAt || null,
         summaryModel: getRecordSummaryModel(record),
+        optimizer: predictionOptimizer.clean(record.optimizer),
         strategyResults: getStrategyResults(record),
         steps: record.steps && typeof record.steps === 'object' ? {
             bet49: safePublicCount(record.steps.bet49)
@@ -2443,6 +2446,8 @@ async function sendPrediction(drawId, drawDate, pred) {
         adaptiveStrategies: pred.adaptiveStrategies || null,
         result: null, timestamp: new Date().toISOString()
     };
+    // AI Optimize: PLAY / WAIT per market, decided now from earlier draws only, and kept with the record.
+    predictionRecord.optimizer = predictionOptimizer.optimize(predictionRecord, predictionLog);
     const existingRecord = predictionLog.find(record => String(record.drawId) === String(drawId));
     if (existingRecord) {
         const existingResult = existingRecord.result;
@@ -4045,6 +4050,7 @@ async function handleHttpRequest(req, res) {
                     timestamp: safeText(record.timestamp, 64),
                     settledAt: safeText(record.settledAt, 64),
                     summaryModel: buildPublicSummaryModel(record.summaryModel),
+                    optimizer: predictionOptimizer.clean(record.optimizer),
                     strategyResults: getStrategyResults({ strategyResults: record.strategyResults }),
                     steps: {
                         bet49: safePublicCount(record.steps?.bet49)
@@ -4875,6 +4881,15 @@ async function handleHttpRequest(req, res) {
             status: ready ? 'LIVE' : 'WAITING' });
     }
 
+    // AI Optimize record: how PLAY and WAIT draws did against luck over the last 30 days.
+    if (parsedUrl.pathname === '/public-optimizer' && req.method === 'GET') {
+        if (!optimizerBoardCache || Date.now() - optimizerBoardCache.at > 60000) {
+            optimizerBoardCache = { at: Date.now(), body: JSON.stringify(predictionOptimizer.scoreboard(predictionLog)) };
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(optimizerBoardCache.body);
+    }
+
     if (parsedUrl.pathname === '/public-current-prediction' && req.method === 'GET') {
         const live = lastPrediction && lastPrediction.pred;
         if (!live || lastPrediction.drawId === undefined || lastPrediction.drawId === null) {
@@ -4948,6 +4963,7 @@ async function handleHttpRequest(req, res) {
         const currentSummaryModel = logged ? getRecordSummaryModel(logged)
             : buildPublicSummaryModel(lastPrediction.summaryModel);
         publicPrediction.summaryLabel = getPublicSummaryLabelForMarket(currentSummaryModel, market);
+        publicPrediction.optimizer = predictionOptimizer.clean(logged?.optimizer)?.[market] || null;
         const clockFresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
         const secondsRemaining = clockFresh
             ? Math.max(0, publicClock.timeLeftSeconds - Math.floor((Date.now() - publicClock.observedAt) / 1000))

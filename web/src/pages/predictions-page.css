@@ -443,3 +443,14 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* AI Optimize: the call on a prediction card, and its record against luck */
+.optimizer-call { display: grid; gap: 4px; }
+.optimizer-reasons { color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 60ch; }
+.site .content-card.optimizer-record { display: grid; gap: 10px; margin-top: 22px; }
+.optimizer-record p { color: var(--muted); max-width: 75ch; margin: 0; }
+.optimizer-table-wrap { overflow-x: auto; }
+.optimizer-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.optimizer-table th, .optimizer-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.optimizer-table thead th { color: var(--muted); font-size: 12px; font-weight: 700; }
+.optimizer-table small { color: var(--muted); }

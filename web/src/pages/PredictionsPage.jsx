@@ -8,6 +8,7 @@ import PredictionMarketStats from '../components/PredictionMarketStats.jsx';
 import PredictionAnalysisPanel from '../components/PredictionAnalysisPanel.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import './predictions-page.css';
+import { OptimizerCall, OptimizerRecord } from '../components/OptimizerCall.jsx';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const CLOCK_API = import.meta.env.VITE_CLOCK_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-clock');
@@ -441,6 +442,7 @@ export default function PredictionsPage() {
             </section>}
             <div className="prediction-card-meta">
             {activeMarketReveal && <SummaryModelBadge label={activeMarketPrediction.summaryLabel} />}
+            {activeMarketReveal && <OptimizerCall optimizer={activeMarketPrediction.optimizer} />}
             
             {activeMarketReveal && activeMarketPrediction.marketStats?.step > 0 && <span className="prediction-tracking-step">Tracking step {activeMarketPrediction.marketStats.step}</span>}
             </div>
@@ -458,6 +460,8 @@ export default function PredictionsPage() {
           </article>
         </div>
       </section>
+
+      <OptimizerRecord markets={games} />
 
       <aside className="prediction-responsibility"><strong>Predictions are uncertain.</strong> Review the public track record, make your own decisions, and bet responsibly.</aside>
     </main>
