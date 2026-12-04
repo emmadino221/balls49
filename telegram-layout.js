@@ -8,9 +8,17 @@ function labels(summary) {
     return parts.join(' | ');
 }
 
-function predictionBlock({ name, step, pick, summary, currentWinStreak = 0 }) {
+// AI Optimize call for this draw: PLAY or WAIT (nothing for SKIP or no call).
+function optimizerLine(call) {
+    if (call === 'PLAY') return '🤖 AI Optimize: 🟢 <b>PLAY</b>';
+    if (call === 'WAIT') return '🤖 AI Optimize: ⏸ <b>WAIT</b>';
+    return '';
+}
+
+function predictionBlock({ name, step, pick, summary, optimizer, currentWinStreak = 0 }) {
     return [`<b>${name} · STEP ${step}</b>`, pick || '⏳ No pick this draw',
-        `Current wins: <b>${currentWinStreak}</b>`, labels(pick ? summary : null)].filter(Boolean).join('\n');
+        `Current wins: <b>${currentWinStreak}</b>`, labels(pick ? summary : null),
+        pick ? optimizerLine(optimizer) : ''].filter(Boolean).join('\n');
 }
 
 function resultBlock({ name, active, won, pick, step, maxLosses, summary, summaryStats, currentWinStreak = 0 }) {
@@ -35,4 +43,4 @@ function resultLegend(_strategyMarkets, hasSummary) {
     return lines.join('\n');
 }
 
-module.exports = { predictionBlock, resultBlock, resultLegend };
+module.exports = { optimizerLine, predictionBlock, resultBlock, resultLegend };

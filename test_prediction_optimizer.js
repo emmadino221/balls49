@@ -111,3 +111,15 @@ test('the worker holds a ticked market on WAIT draws; website and extension save
     const saved = control.command(s, { dashboardAction: 'save', revision: 1, settings }, false, []);
     assert.deepEqual(saved.config.optimizerGate, opt.normalizeGate({ color: true }));
 });
+
+test('Telegram picks show the AI Optimize call under each active pick', () => {
+    const { predictionBlock, optimizerLine } = require('./telegram-layout');
+    assert.equal(optimizerLine('PLAY'), '🤖 AI Optimize: 🟢 <b>PLAY</b>');
+    assert.equal(optimizerLine('WAIT'), '🤖 AI Optimize: ⏸ <b>WAIT</b>');
+    assert.equal(optimizerLine('SKIP'), '');
+    assert.match(predictionBlock({ name: 'HIGH / LOW', step: 1, pick: 'HIGH', optimizer: 'PLAY' }), /AI Optimize: 🟢 <b>PLAY<\/b>$/);
+    assert.ok(!predictionBlock({ name: 'HIGH / LOW', step: 1, pick: '', optimizer: 'WAIT' }).includes('AI Optimize'));
+    const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8');
+    assert.ok(source.includes('optimizer: predictionRecord.optimizer?.[market]?.call'));
+    assert.ok(source.indexOf('predictionRecord.optimizer = predictionOptimizer.optimize(') < source.indexOf("const u4Format = pickBlock("));
+});

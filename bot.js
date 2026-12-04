@@ -2394,24 +2394,9 @@ async function sendPrediction(drawId, drawDate, pred) {
         name, step: getTrackingStep(market, globalTracker[tracker].step), pick,
         currentWinStreak: predictionWinStreaks[market],
         strategy: getSelectedStrategy(pred.adaptiveStrategies, market, unifiedKey),
-        summary: getPublicSummaryLabel(mlShadow[summaryKey])
+        summary: getPublicSummaryLabel(mlShadow[summaryKey]),
+        optimizer: predictionRecord.optimizer?.[market]?.call
     });
-    const betzeroPickText = pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4
-        ? pred.unlikely4.map(x => `${getBallEmoji(x.number)} <b>${x.number}</b>`).join(' · ') : '';
-    const rainbowPickText = pred.rainbowStatus === 'ACTIVE'
-        ? `${cEm[pred.topColor.name] || '⚪'} <b>${pred.topColor.name.toUpperCase()}</b>` : '';
-    const tcPickText = pred.totalColorPred.status === 'ACTIVE'
-        ? getTotalColorTargets(pred.totalColorPred).map(color => `${cEm[color]} <b>${totalColorName(color)}</b>`).join(' + ') : '';
-    const hlPickText = pred.hiloStatus === 'ACTIVE'
-        ? `${pred.sumRange === 'HIGH' ? '📈' : '📉'} <b>${pred.sumRange}</b>` : '';
-    const u4Format = pickBlock('🔵 BETZERO', 'betzero', 'u4', betzeroPickText);
-    const bet49Format = pickBlock('🎯 BET49', 'bet49', 'bet49', bet49Numbers(pred.bet49Pick).map(n => `${getBallEmoji(n)} <b>${n}</b>`).join(' '));
-    const rainbowFormat = pickBlock('🌈 RAINBOW', 'rainbow', 'color', rainbowPickText);
-    const tcFormat = pickBlock('🎨 TOTAL COLOR · 3-WAY', 'totalColor', 'totalColor', tcPickText);
-    const tc1Format = pickBlock('🎨 WINNING COLOR', 'totalColor1', 'totalColor1', pred.totalColor1Pred?.status === 'ACTIVE'
-        ? pred.totalColor1Pred.top1.map(color => `${cEm[color] || '⚪'} <b>${totalColorName(color)}</b>`).join(' + ') : '');
-    const hlFormat = pickBlock('📊 HIGH / LOW', 'hilo', 'sum', hlPickText);
-
     // Unified prediction is retired: never select a Unified pick.
     pred.unifiedPick = null;
 
@@ -2420,13 +2405,6 @@ async function sendPrediction(drawId, drawDate, pred) {
         lastPrediction.summaryModel = publicSummaryModel;
         saveJSON(LAST_PRED_FILE, lastPrediction);
     }
-
-    var lines = [
-        `🎯 <b>PICKS · DRAW #${drawId}</b>`,
-        `<i>${String(drawDate).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</i>`,
-        '', u4Format, '', bet49Format, '', rainbowFormat, '', tcFormat,
-        '', tc1Format, '', hlFormat
-    ];
 
     const predictionRecord = {
         drawId, drawDate,
@@ -2456,6 +2434,29 @@ async function sendPrediction(drawId, drawDate, pred) {
     };
     // AI Optimize: PLAY / WAIT per market, decided now from earlier draws only, and kept with the record.
     predictionRecord.optimizer = predictionOptimizer.optimize(predictionRecord, predictionLog);
+    const betzeroPickText = pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4
+        ? pred.unlikely4.map(x => `${getBallEmoji(x.number)} <b>${x.number}</b>`).join(' · ') : '';
+    const rainbowPickText = pred.rainbowStatus === 'ACTIVE'
+        ? `${cEm[pred.topColor.name] || '⚪'} <b>${pred.topColor.name.toUpperCase()}</b>` : '';
+    const tcPickText = pred.totalColorPred.status === 'ACTIVE'
+        ? getTotalColorTargets(pred.totalColorPred).map(color => `${cEm[color]} <b>${totalColorName(color)}</b>`).join(' + ') : '';
+    const hlPickText = pred.hiloStatus === 'ACTIVE'
+        ? `${pred.sumRange === 'HIGH' ? '📈' : '📉'} <b>${pred.sumRange}</b>` : '';
+    const u4Format = pickBlock('🔵 BETZERO', 'betzero', 'u4', betzeroPickText);
+    const bet49Format = pickBlock('🎯 BET49', 'bet49', 'bet49', bet49Numbers(pred.bet49Pick).map(n => `${getBallEmoji(n)} <b>${n}</b>`).join(' '));
+    const rainbowFormat = pickBlock('🌈 RAINBOW', 'rainbow', 'color', rainbowPickText);
+    const tcFormat = pickBlock('🎨 TOTAL COLOR · 3-WAY', 'totalColor', 'totalColor', tcPickText);
+    const tc1Format = pickBlock('🎨 WINNING COLOR', 'totalColor1', 'totalColor1', pred.totalColor1Pred?.status === 'ACTIVE'
+        ? pred.totalColor1Pred.top1.map(color => `${cEm[color] || '⚪'} <b>${totalColorName(color)}</b>`).join(' + ') : '');
+    const hlFormat = pickBlock('📊 HIGH / LOW', 'hilo', 'sum', hlPickText);
+
+    var lines = [
+        `🎯 <b>PICKS · DRAW #${drawId}</b>`,
+        `<i>${String(drawDate).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</i>`,
+        '', u4Format, '', bet49Format, '', rainbowFormat, '', tcFormat,
+        '', tc1Format, '', hlFormat
+    ];
+
     const existingRecord = predictionLog.find(record => String(record.drawId) === String(drawId));
     if (existingRecord) {
         const existingResult = existingRecord.result;
