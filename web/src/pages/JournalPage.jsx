@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
+import { strategies, buildSequence } from './CalculatorPage.jsx';
 import './journal.css';
 
 // Betting journal: each member records their own sessions. Stored on the server under their account.
@@ -29,11 +30,36 @@ const dateLabel = time => new Date(time).toLocaleString(undefined, { day: 'numer
 const toLocalInput = time => { const d = new Date(time - new Date(time).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 const sum = list => list.reduce((a, b) => a + b, 0);
 
-// Stake at each martingale step when every loss doubles the stake.
-const ladder = (base, steps) => Array.from({ length: steps }, (_, i) => base * 2 ** i);
+// Staking plans, using the Martingale Calculator's own formulas so the numbers always match it.
+const STAKING = [['martingale', 'Normal martingale'], ['accumulating', 'Accumulating profit']];
+const STAKING_NAME = Object.fromEntries(STAKING);
+const STAKING_HELP = {
+  martingale: 'A win recovers your losses plus the first stake’s profit.',
+  accumulating: 'Each loss adds one base stake to the profit you win back.',
+};
+// For each market: the calculator strategy for normal martingale, and for accumulating profit
+// ([strategy, use the accumulating formula]). Markets without a fixed price use 2.0 odds.
+const MARKET_PLANS = {
+  betzero: { martingale: 'betzero', accumulating: ['betzero', true] },
+  bet49: { martingale: 'bet49', accumulating: ['bet49Accumulating', false] },
+  rainbow: { martingale: 'rainbow', accumulating: ['rainbow', true] },
+  hilo: { martingale: 'hilo', accumulating: ['hilo', true] },
+  totalColor: { martingale: 'totalColor', accumulating: null },
+  totalColor1: { martingale: 'totalColor1', accumulating: ['totalColor1Accumulating', false] },
+};
+const planFor = market => MARKET_PLANS[market] || { martingale: 'custom', accumulating: ['custom', true] };
+const supportsAccumulating = market => !!planFor(market).accumulating && market !== 'mixed';
+const effectiveStaking = (market, staking) => staking === 'accumulating' && supportsAccumulating(market) ? 'accumulating' : 'martingale';
+function stakeSequence(market, staking, base, steps) {
+  const plan = planFor(market);
+  const [id, accumulating] = effectiveStaking(market, staking) === 'accumulating' ? plan.accumulating : [plan.martingale, false];
+  const strategy = strategies.find(item => item.id === id);
+  const result = buildSequence(strategy, base, steps, 2, accumulating);
+  return { odds: result.odds, bets: result.bets.filter(row => !row.gap), total: result.total, overflow: result.overflow || result.invalidStake };
+}
 
 function blankForm() {
-  return { id: null, playedAt: toLocalInput(Date.now()), market: 'hilo', startCapital: '', endCapital: '', baseStake: '', maxStep: '1', bets: '', wins: '', mood: '', followedPlan: '', note: '' };
+  return { id: null, playedAt: toLocalInput(Date.now()), market: 'hilo', startCapital: '', endCapital: '', baseStake: '', staking: 'martingale', maxStep: '1', bets: '', wins: '', mood: '', followedPlan: '', note: '' };
 }
 
 function summarize(entries) {
@@ -82,6 +108,11 @@ function insights(entries) {
   if (byMarket.length >= 2) {
     const ranked = byMarket.map(m => ({ ...m, net: sum(m.list.map(e => e.profit)) })).sort((a, b) => b.net - a.net);
     out.push({ title: 'Markets', text: `${ranked[0].name} is your strongest market (${naira(ranked[0].net, { sign: true })}); ${ranked.at(-1).name} is your weakest (${naira(ranked.at(-1).net, { sign: true })}).`, value: ranked[0].net });
+  }
+  const plans = STAKING.map(([id, name]) => ({ name, list: entries.filter(e => (e.staking || 'martingale') === id) })).filter(p => p.list.length >= 2);
+  if (plans.length === 2) {
+    const [a, b] = plans.map(p => ({ ...p, avg: avg(p.list) }));
+    out.push({ title: 'Staking plan', text: `${a.name} sessions averaged ${naira(a.avg, { sign: true })}; ${b.name.toLowerCase()} sessions averaged ${naira(b.avg, { sign: true })}.`, value: Math.max(a.avg, b.avg) });
   }
   const moods = MOODS.map(([id, name]) => ({ name, list: entries.filter(e => e.mood === id) })).filter(m => m.list.length >= 2);
   if (moods.length >= 2) {
@@ -242,8 +273,10 @@ function EntryDialog({ open, form, setForm, onClose, onSave, saving, error }) {
   const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
   const start = Number(form.startCapital), end = Number(form.endCapital), base = Number(form.baseStake), step = Number(form.maxStep);
   const profit = form.startCapital !== '' && form.endCapital !== '' ? end - start : null;
-  const stakes = base > 0 && step > 0 ? ladder(base, step) : [];
-  const atRisk = sum(stakes);
+  const staking = effectiveStaking(form.market, form.staking);
+  const sequence = base > 0 && step > 0 ? stakeSequence(form.market, staking, base, step) : null;
+  const stakes = sequence && !sequence.overflow ? sequence.bets.map(row => row.bet) : [];
+  const atRisk = stakes.length ? sequence.total : 0;
   return <dialog ref={ref} className="journal-dialog" onClose={onClose} aria-labelledby="journal-form-title">
     <form method="dialog" onSubmit={event => { event.preventDefault(); onSave(); }}>
       <header><h2 id="journal-form-title">{form.id ? 'Edit session' : 'Add a session'}</h2><button type="button" className="journal-icon-button" onClick={onClose} aria-label="Close">×</button></header>
@@ -254,15 +287,22 @@ function EntryDialog({ open, form, setForm, onClose, onSave, saving, error }) {
         <label>Ending capital (₦)<input type="number" inputMode="decimal" min="0" step="any" required value={form.endCapital} onChange={set('endCapital')} /></label>
         <label>Base stake (₦)<input type="number" inputMode="decimal" min="1" step="any" required value={form.baseStake} onChange={set('baseStake')} /></label>
         <label>Highest martingale step reached<select value={form.maxStep} onChange={set('maxStep')}>{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>Step {i + 1}</option>)}</select></label>
-        <label>Bets placed <small>optional</small><input type="number" inputMode="numeric" min="0" step="1" value={form.bets} onChange={set('bets')} /></label>
-        <label>Winning bets <small>optional</small><input type="number" inputMode="numeric" min="0" step="1" value={form.wins} onChange={set('wins')} /></label>
-        <label>How you felt <small>optional</small><select value={form.mood} onChange={set('mood')}><option value="">Not recorded</option>{MOODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-        <label>Did you keep to your plan? <small>optional</small><select value={form.followedPlan} onChange={set('followedPlan')}><option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-        <label className="journal-wide">Notes <small>optional</small><textarea rows="3" maxLength="1000" value={form.note} onChange={set('note')} placeholder="What went well, what you’d change next time" /></label>
+        <fieldset className="journal-wide journal-plan-choice">
+          <legend>Staking plan{!supportsAccumulating(form.market) && <small> · {MARKET_NAME[form.market]} uses normal martingale only</small>}</legend>
+          {STAKING.map(([id, name]) => <label key={id} className={staking === id ? 'is-selected' : ''}>
+            <input type="radio" name="journal-staking" value={id} checked={staking === id} onChange={set('staking')} disabled={id === 'accumulating' && !supportsAccumulating(form.market)} />
+            <span><b>{name}</b><small>{STAKING_HELP[id]}</small></span>
+          </label>)}
+        </fieldset>
+        <label><span>Bets placed <small>optional</small></span><input type="number" inputMode="numeric" min="0" step="1" value={form.bets} onChange={set('bets')} /></label>
+        <label><span>Winning bets <small>optional</small></span><input type="number" inputMode="numeric" min="0" step="1" value={form.wins} onChange={set('wins')} /></label>
+        <label><span>How you felt <small>optional</small></span><select value={form.mood} onChange={set('mood')}><option value="">Not recorded</option>{MOODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label><span>Did you keep to your plan? <small>optional</small></span><select value={form.followedPlan} onChange={set('followedPlan')}><option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+        <label className="journal-wide"><span>Notes <small>optional</small></span><textarea rows="3" maxLength="1000" value={form.note} onChange={set('note')} placeholder="What went well, what you’d change next time" /></label>
       </div>
       <section className="journal-preview" aria-live="polite">
         <div><span>Session result</span><b className={tone(profit)}>{profit === null ? '–' : naira(profit, { sign: true })}</b>{profit !== null && start > 0 && <small>{pct(profit / start)} of starting capital</small>}</div>
-        <div><span>Stake at step {step || '–'}</span><b>{stakes.length ? naira(stakes.at(-1)) : '–'}</b><small>if each loss doubles the stake</small></div>
+        <div><span>Stake at step {step || '–'}</span><b>{stakes.length ? naira(stakes.at(-1)) : '–'}</b><small>{STAKING_NAME[staking]} at {sequence?.odds ?? '–'}× odds</small></div>
         <div className={start > 0 && atRisk > start ? 'is-warning' : ''}><span>Total staked to reach it</span><b>{stakes.length ? naira(atRisk) : '–'}</b>{start > 0 && atRisk > 0 && <small>{atRisk > start ? 'More than your starting capital' : `${Math.round(atRisk / start * 100)}% of starting capital`}</small>}</div>
       </section>
       {error && <p className="journal-error" role="alert">{error}</p>}
@@ -292,9 +332,9 @@ function ClearDialog({ open, count, onClose, onConfirm, busy, error }) {
 }
 
 function exportCsv(entries) {
-  const head = ['Played at', 'Market', 'Starting capital', 'Ending capital', 'Profit', 'Base stake', 'Highest step', 'Bets', 'Wins', 'Mood', 'Kept to plan', 'Notes'];
+  const head = ['Played at', 'Market', 'Starting capital', 'Ending capital', 'Profit', 'Base stake', 'Staking plan', 'Highest step', 'Bets', 'Wins', 'Mood', 'Kept to plan', 'Notes'];
   const cell = value => { const text = value === null || value === undefined ? '' : String(value); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
-  const rows = entries.map(e => [new Date(e.playedAt).toISOString(), MARKET_NAME[e.market], e.startCapital, e.endCapital, e.profit, e.baseStake, e.maxStep, e.bets, e.wins,
+  const rows = entries.map(e => [new Date(e.playedAt).toISOString(), MARKET_NAME[e.market], e.startCapital, e.endCapital, e.profit, e.baseStake, STAKING_NAME[e.staking || 'martingale'], e.maxStep, e.bets, e.wins,
     MOOD_NAME[e.mood] || '', e.followedPlan === null ? '' : e.followedPlan ? 'Yes' : 'No', e.note]);
   const blob = new Blob([[head, ...rows].map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' });
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `betting-journal-${new Date().toISOString().slice(0, 10)}.csv` });
@@ -307,6 +347,7 @@ export default function JournalPage() {
   const [state, setState] = useState({ loading: true });
   const [market, setMarket] = useState('all');
   const [period, setPeriod] = useState('30');
+  const [stakingFilter, setStakingFilter] = useState('all');
   const [form, setForm] = useState(blankForm);
   const [dialog, setDialog] = useState(null);       // 'entry' | 'clear' | null
   const [busy, setBusy] = useState(false);
@@ -324,22 +365,22 @@ export default function JournalPage() {
   const entries = state.entries || [];
   const filtered = useMemo(() => {
     const since = period === 'all' ? 0 : Date.now() - Number(period) * DAY;
-    return entries.filter(e => (market === 'all' || e.market === market) && e.playedAt >= since);
-  }, [entries, market, period]);
+    return entries.filter(e => (market === 'all' || e.market === market) && (stakingFilter === 'all' || (e.staking || 'martingale') === stakingFilter) && e.playedAt >= since);
+  }, [entries, market, period, stakingFilter]);
   const stats = useMemo(() => summarize(filtered), [filtered]);
   const notes = useMemo(() => insights(filtered), [filtered]);
 
   const openNew = () => { setForm(blankForm()); setDialogError(''); setDialog('entry'); };
   const openEdit = entry => {
     setForm({ id: entry.id, playedAt: toLocalInput(entry.playedAt), market: entry.market, startCapital: String(entry.startCapital), endCapital: String(entry.endCapital),
-      baseStake: String(entry.baseStake), maxStep: String(entry.maxStep), bets: entry.bets ?? '', wins: entry.wins ?? '', mood: entry.mood || '',
+      baseStake: String(entry.baseStake), staking: entry.staking || 'martingale', maxStep: String(entry.maxStep), bets: entry.bets ?? '', wins: entry.wins ?? '', mood: entry.mood || '',
       followedPlan: entry.followedPlan === null ? '' : entry.followedPlan ? 'yes' : 'no', note: entry.note || '' });
     setDialogError(''); setDialog('entry');
   };
   async function save() {
     setBusy(true); setDialogError('');
     try {
-      const payload = { ...form, playedAt: new Date(form.playedAt).getTime(), maxStep: Number(form.maxStep),
+      const payload = { ...form, staking: effectiveStaking(form.market, form.staking), playedAt: new Date(form.playedAt).getTime(), maxStep: Number(form.maxStep),
         followedPlan: form.followedPlan === 'yes' ? true : form.followedPlan === 'no' ? false : null };
       if (!payload.id) delete payload.id;
       const { entry } = await apiRequest('/account/journal', { method: 'POST', body: JSON.stringify({ entry: payload }) });
@@ -393,6 +434,7 @@ export default function JournalPage() {
     {entries.length > 0 && <>
       <section className="journal-toolbar" aria-label="Journal filters">
         <label>Market<select value={market} onChange={event => setMarket(event.target.value)}><option value="all">All markets</option>{MARKETS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label>Staking plan<select value={stakingFilter} onChange={event => setStakingFilter(event.target.value)}><option value="all">All plans</option>{STAKING.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label>Period<select value={period} onChange={event => setPeriod(event.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         <span className="journal-count">{filtered.length} of {entries.length} session{entries.length === 1 ? '' : 's'}</span>
         <div className="journal-toolbar-end">
@@ -401,7 +443,7 @@ export default function JournalPage() {
         </div>
       </section>
 
-      {!filtered.length ? <section className="content-card journal-empty"><h2>No sessions match these filters</h2><p>Nothing was recorded for this market in the {periodName}.</p><button type="button" className="btn btn-secondary" onClick={() => { setMarket('all'); setPeriod('all'); }}>Show all sessions</button></section> : <>
+      {!filtered.length ? <section className="content-card journal-empty"><h2>No sessions match these filters</h2><p>Nothing was recorded for this market and staking plan in the {periodName}.</p><button type="button" className="btn btn-secondary" onClick={() => { setMarket('all'); setStakingFilter('all'); setPeriod('all'); }}>Show all sessions</button></section> : <>
         <section className="journal-hero content-card" aria-label="Running profit">
           <div className="journal-hero-figure">
             <span>Net result, {periodName}</span>
@@ -436,7 +478,7 @@ export default function JournalPage() {
             <thead><tr><th scope="col">Played</th><th scope="col">Market</th><th scope="col" className="num">Start</th><th scope="col" className="num">Base stake</th><th scope="col" className="num">Top step</th><th scope="col" className="num">End</th><th scope="col" className="num">Result</th><th scope="col">Notes</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{filtered.map(e => <tr key={e.id}>
               <td>{dateLabel(e.playedAt)}</td>
-              <td>{MARKET_NAME[e.market]}{e.mood && <small className="journal-tag">{MOOD_NAME[e.mood]}</small>}{e.followedPlan === false && <small className="journal-tag is-warning">Off plan</small>}</td>
+              <td>{MARKET_NAME[e.market]}{e.staking === 'accumulating' && <small className="journal-tag is-plan">Accumulating</small>}{e.mood && <small className="journal-tag">{MOOD_NAME[e.mood]}</small>}{e.followedPlan === false && <small className="journal-tag is-warning">Off plan</small>}</td>
               <td className="num">{naira(e.startCapital)}</td><td className="num">{naira(e.baseStake)}</td>
               <td className="num"><span className={`journal-step-pill${e.maxStep >= 6 ? ' is-deep' : ''}`}>{e.maxStep}</span></td>
               <td className="num">{naira(e.endCapital)}</td>

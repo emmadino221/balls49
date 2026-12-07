@@ -12,7 +12,9 @@ test('a valid session is cleaned and its profit worked out', () => {
     const { entry, error } = normalizeEntry(valid(), NOW);
     assert.equal(error, undefined);
     assert.deepEqual(entry, { playedAt: NOW - 3600000, market: 'hilo', startCapital: 10000, endCapital: 12500.56, profit: 2500.56,
-        baseStake: 100, maxStep: 4, bets: 20, wins: 11, mood: 'calm', followedPlan: true, note: 'steady' });
+        baseStake: 100, staking: 'martingale', maxStep: 4, bets: 20, wins: 11, mood: 'calm', followedPlan: true, note: 'steady' });
+    assert.equal(normalizeEntry(valid({ staking: 'accumulating' }), NOW).entry.staking, 'accumulating');
+    assert.equal(normalizeEntry(valid({ staking: 'fibonacci' }), NOW).entry.staking, 'martingale');
     assert.equal(normalizeEntry(valid({ endCapital: 4000 }), NOW).entry.profit, -6000);
     const optional = normalizeEntry(valid({ bets: '', wins: undefined, mood: 'angry', followedPlan: 'yes' }), NOW).entry;
     assert.deepEqual([optional.bets, optional.wins, optional.mood, optional.followedPlan], [null, null, null, null]);

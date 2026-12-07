@@ -2,7 +2,7 @@ import '../../../balls49-extension/tc1-staking.js';
 import '../../../balls49-extension/bet49-staking.js';
 import React, { useMemo, useState } from 'react';
 
-const strategies = [
+export const strategies = [
   { id: 'betzero', label: 'BetZero', odds: 1.65, type: 'odds' },
   { id: 'bet49', label: 'Bet49 - same profit', odds: 7.8, type: 'bet49', mode: 'fixed' },
   { id: 'bet49Accumulating', label: 'Bet49 - accumulating profit', odds: 7.8, type: 'bet49', mode: 'accumulating' },
@@ -20,7 +20,7 @@ const naira = value => `₦${Number(value).toLocaleString('en-NG', { minimumFrac
 const FIRST_DETAIL_ROWS = 100;
 const LAST_DETAIL_ROWS = 20;
 
-function buildSequence(strategy, baseStake, steps, customOdds, accumulating = false) {
+export function buildSequence(strategy, baseStake, steps, customOdds, accumulating = false) {
   const firstBets = [];
   const lastBets = [];
   let totalCost = 0;

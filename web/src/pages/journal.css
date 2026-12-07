@@ -145,6 +145,7 @@
 .journal-table .num { text-align: right; white-space: nowrap; }
 .journal-table td.num small { display: block; color: var(--muted); font-size: 11px; }
 .journal-tag { display: inline-block; margin: 4px 0 0 6px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 11px; }
+.journal-tag.is-plan { border-color: var(--journal-accent); color: var(--journal-accent); }
 .journal-tag.is-warning { border-color: var(--journal-warn); color: var(--journal-warn); }
 .journal-step-pill { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--surface-soft); font-weight: 700; }
 .journal-step-pill.is-deep { color: var(--journal-down); box-shadow: inset 0 0 0 1px var(--journal-down); }
@@ -170,6 +171,17 @@
 .journal-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
 .journal-dialog label small { color: var(--muted); font-weight: 500; }
 .journal-dialog input, .journal-dialog select { width: 100%; }
+.journal-dialog select:disabled { opacity: .6; }
+.journal-plan-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.journal-plan-choice legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 700; }
+.journal-plan-choice legend small { color: var(--muted); font-weight: 500; }
+.journal-dialog .journal-plan-choice label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.journal-dialog .journal-plan-choice label.is-selected { border-color: var(--journal-accent); background: color-mix(in srgb, var(--journal-accent) 9%, transparent); }
+.journal-dialog .journal-plan-choice label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.journal-dialog .journal-plan-choice input { width: auto; min-height: 0; margin: 2px 0 0; accent-color: var(--journal-accent); }
+.journal-plan-choice span { display: grid; gap: 2px; }
+.journal-plan-choice b { font-size: 14px; }
+.journal-plan-choice small { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.45; }
 .journal-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .journal-wide { grid-column: 1 / -1; }
 .journal-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--line); }
@@ -189,7 +201,7 @@
   .journal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .journal-toolbar-end { width: 100%; margin-left: 0; }
   .journal-toolbar-end .btn { flex: 1; }
-  .journal-form-grid, .journal-preview { grid-template-columns: 1fr; }
+  .journal-form-grid, .journal-preview, .journal-plan-choice { grid-template-columns: 1fr; }
   .journal-bars li { grid-template-columns: 96px 1fr 70px; }
   .journal-dialog form { padding: 18px; }
   /* Chart text is in drawing units, so it shrinks with the chart: enlarge it on phones. */

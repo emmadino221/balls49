@@ -6,6 +6,8 @@ const crypto = require('crypto');
 
 const MARKETS = ['betzero', 'bet49', 'betzeroSingle', 'rainbow', 'totalColor', 'totalColor1', 'hilo', 'mixed', 'other'];
 const MOODS = ['calm', 'confident', 'tired', 'frustrated', 'chasing'];
+// Normal martingale, or accumulating profit (adds one base stake of profit per loss).
+const STAKING = ['martingale', 'accumulating'];
 const MAX_ENTRIES = 2000;
 const MAX_AMOUNT = 1_000_000_000;
 const MAX_NOTE = 1000;
@@ -44,10 +46,11 @@ function normalizeEntry(input, now = Date.now()) {
         const wins = count('wins', 'the winning bets', 10000);
         if (bets !== null && wins !== null && wins > bets) return { error: 'Winning bets cannot be more than bets placed.' };
         const mood = MOODS.includes(input.mood) ? input.mood : null;
+        const staking = input.staking === 'accumulating' ? 'accumulating' : 'martingale';
         const followedPlan = input.followedPlan === true ? true : input.followedPlan === false ? false : null;
         const note = String(input.note || '').trim().slice(0, MAX_NOTE);
         return { entry: { playedAt: Math.round(playedAt), market, startCapital, endCapital, profit: money(endCapital - startCapital),
-            baseStake, maxStep, bets, wins, mood, followedPlan, note } };
+            baseStake, staking, maxStep, bets, wins, mood, followedPlan, note } };
     } catch (error) { return { error: error.message }; }
 }
 
@@ -95,4 +98,4 @@ function createTradeJournal(db) {
     };
 }
 
-module.exports = { MARKETS, MOODS, MAX_ENTRIES, normalizeEntry, createTradeJournal };
+module.exports = { MARKETS, MOODS, STAKING, MAX_ENTRIES, normalizeEntry, createTradeJournal };
