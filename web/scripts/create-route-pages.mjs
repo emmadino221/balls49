@@ -8,7 +8,7 @@ const pageFiles = [
   'privacy.html',
   'terms.html',
   'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html',
-  'account.html',
+  'account.html', 'journal.html',
   'analysis.html',
   'betzero-lab.html',
   'about.html',

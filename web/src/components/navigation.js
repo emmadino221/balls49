@@ -8,6 +8,7 @@ export const primaryNavigation = [
   { path: 'history.html', page: 'history', label: 'Prediction History', icon: 'history' },
   { path: 'virtual-results.html', page: 'virtual-results', label: 'Virtual Results', icon: 'history' },
   { path: 'predictions.html#analysis', page: 'predictions', hash: 'analysis', label: 'Performance Analytics', icon: 'analytics' },
+  { path: 'journal.html', page: 'journal', label: 'Betting Journal', icon: 'journal' },
   { path: 'account.html', page: 'account', label: 'Account', icon: 'account' },
   { path: 'automation.html', page: 'automation', label: 'Automation & Settings', icon: 'settings' },
 ];
@@ -41,6 +42,7 @@ const pageTitles = {
   'free-trial': '49ja Free Trial',
   guide: 'Prediction Guide',
   history: 'Prediction History',
+  journal: 'Betting Journal',
   'gap-analysis': 'Gap Analysis',
   'time-analysis': 'Historical Time Analysis',
   home: 'Dashboard',

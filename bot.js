@@ -19,6 +19,7 @@ const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path
 const { predictBetZeroFromLab } = require('./betzero');
 const { createBetZeroLab } = require('./betzero-lab');
 const { createTimeHistory } = require('./time-history');
+const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
 const { createPredictionWatchdog } = require('./prediction-watchdog');
 const { createJobStore } = require('./betzero-jobs');
@@ -120,6 +121,8 @@ siteDb.exec(`
 const footballService = createFootballService(siteDb);
 // Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
 const timeHistory = createTimeHistory(siteDb);
+// Each member's own betting journal.
+const tradeJournal = createTradeJournal(siteDb);
 let timeHistoryBackfilled = false;
 function publicOutcomes(p) {
     return { betzero: p.result?.betzero || 'SKIP', bet49: p.result?.bet49 || 'SKIP',
@@ -301,6 +304,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
+    'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
@@ -4273,6 +4277,32 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { account: publicAccount(session) });
     }
 
+    if (parsedUrl.pathname === '/account/journal' || parsedUrl.pathname.startsWith('/account/journal/')) {
+        const session = siteSession(req);
+        const user = session && !session.admin ? getSiteUser(session.email) : null;
+        if (!user) return sendJson(res, 401, { error: 'Sign in to open your betting journal.' });
+        const account = session.email;
+        if (parsedUrl.pathname === '/account/journal' && req.method === 'GET') {
+            return sendJson(res, 200, { entries: tradeJournal.list(account) });
+        }
+        if (req.method === 'POST') {
+            let data;
+            try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The journal request could not be read. Please try again.' }); }
+            if (parsedUrl.pathname === '/account/journal') {
+                const saved = tradeJournal.save(account, data?.entry);
+                return saved.error ? sendJson(res, saved.status || 400, { error: saved.error }) : sendJson(res, 200, { entry: saved.entry });
+            }
+            if (parsedUrl.pathname === '/account/journal/delete') {
+                const removed = tradeJournal.remove(account, data?.id);
+                return removed ? sendJson(res, 200, { ok: true }) : sendJson(res, 404, { error: 'That journal entry no longer exists.' });
+            }
+            if (parsedUrl.pathname === '/account/journal/clear') {
+                if (data?.confirm !== 'DELETE') return sendJson(res, 400, { error: 'Type DELETE to confirm clearing your journal.' });
+                return sendJson(res, 200, { ok: true, deleted: tradeJournal.clear(account) });
+            }
+        }
+    }
+
     if (parsedUrl.pathname === '/account/stake-plans' && req.method === 'GET') {
         const session = siteSession(req);
         if (!session || session.admin) return sendJson(res, 401, { error: 'Sign in to manage your personal stake plans.' });
@@ -4575,6 +4605,7 @@ async function handleHttpRequest(req, res) {
                 siteDb.prepare('DELETE FROM site_automation_links WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_virtual_automation_links WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_virtual_licences WHERE account = ?').run(email);
+                tradeJournal.clear(email);
                 siteDb.prepare('DELETE FROM site_users WHERE email = ?').run(email);
                 setSiteSettingStatement.run('legacy_users_migrated', 'true');
                 siteDb.exec('COMMIT');
