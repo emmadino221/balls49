@@ -27,6 +27,7 @@ export const moreNavigation = [
 ];
 
 export const adminNavigation = [
+  { path: 'automation-monitor.html', page: 'automation-monitor', label: 'Automation Monitor', icon: 'monitor' },
   { path: 'betzero-lab.html', page: 'betzero-lab', label: 'BetZero Testing Lab', icon: 'analytics' },
 ];
 
@@ -35,6 +36,7 @@ const pageTitles = {
   account: 'Account',
   analysis: 'Performance Analytics',
   automation: 'Automation & Settings',
+  'automation-monitor': 'Automation Monitor',
   'betzero-lab': 'BetZero Strategy Lab',
   calculator: 'Martingale Calculator',
   contact: 'Contact',

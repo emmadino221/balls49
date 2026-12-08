@@ -1,0 +1,74 @@
+'use strict';
+// Owner dashboard: read-only summary of every member's automation session.
+const test = require('node:test'), assert = require('node:assert/strict');
+const { buildOverview } = require('./automation-overview');
+
+const NOW = Date.UTC(2026, 11, 9, 12);
+const id = n => `user_ext_${String(n).repeat(32).slice(0, 32)}`;
+const session = ({ halted = true, seen = 0, balance = null, profit = 0, games = {}, steps = {}, controller = 'extension' } = {}) => ({
+    stats: { isHalted: halted, haltReason: halted ? 'Stopped by user' : '', liveAccountBalance: balance ?? 0, balanceAt: balance === null ? 0 : NOW - 60000,
+        totalReturned: profit, wins: 3, losses: 2, currentLossStreak: 1 },
+    config: { enabledGames: Object.fromEntries(Object.keys(games).map(k => [k, true])), initialStakes: games, maxSteps: { sum: 8 }, dailyLossLimit: false },
+    martingaleState: Object.fromEntries(Object.entries(steps).map(([k, step]) => [k, { localStep: step }])),
+    masterState: { step: 1 },
+    automationControl: { controller, executorAt: seen }
+});
+
+test('each member gets one row with status, balance, profit and the markets they automate', () => {
+    const storeUsers = [
+        { clientId: id(1), accountEmail: 'run@x.com', revokedAt: null, expiresAt: NOW + 86400000 },
+        { clientId: id(2), accountEmail: 'idle@x.com', revokedAt: null, expiresAt: NOW + 86400000 },
+        { clientId: id(3), accountEmail: 'new@x.com', revokedAt: null, expiresAt: NOW + 86400000 },
+        { clientId: id(4), accountEmail: 'gone@x.com', revokedAt: '2026-12-01', expiresAt: 0 },
+        { clientId: id(5), accountEmail: 'away@x.com', revokedAt: null, expiresAt: NOW + 86400000 }
+    ];
+    const live = {
+        [id(1)]: session({ halted: false, seen: NOW - 3000, balance: 52000, profit: 2000, games: { sum: 200, color: 100, u4: 0 }, steps: { sum: 3, color: 1 } }),
+        [id(2)]: session({ seen: NOW - 5000, balance: 10000.5 }),
+        [id(5)]: session({ halted: false, seen: NOW - 60000, balance: 7000, profit: -500 }),
+        user_owner_main: session({ halted: false, seen: NOW - 1000, balance: 90000 })
+    };
+    const saved = { [id(4)]: session({ balance: 100 }) };
+    const view = buildOverview({ storeUsers, live, saved, ownerClientId: 'user_owner_main', now: NOW });
+    const byMember = Object.fromEntries(view.rows.map(r => [r.member, r]));
+
+    assert.equal(byMember['run@x.com'].status, 'running');
+    assert.deepEqual(byMember['run@x.com'].markets.map(m => [m.name, m.stake, m.step]), [['Rainbow', 100, 1], ['High / Low', 200, 3]]);
+    assert.equal(byMember['run@x.com'].balance, 52000);
+    assert.equal(byMember['idle@x.com'].status, 'connected');
+    assert.equal(byMember['away@x.com'].status, 'running-offline');      // switched on, but Bet9ja tab not checking in
+    assert.equal(byMember['new@x.com'].status, 'never');
+    assert.equal(byMember['new@x.com'].balance, null);
+    assert.equal(byMember['gone@x.com'].access, 'revoked');                // revoked but a saved session: still listed
+    assert.equal(byMember['gone@x.com'].online, false);                    // saved sessions are never "online"
+    assert.equal(byMember['You (owner)'].access, 'owner');
+
+    // Running and connected first; never-connected last.
+    assert.deepEqual(view.rows.map(r => r.status), ['running', 'running', 'running-offline', 'connected', 'offline', 'never']);
+    // Totals leave out the owner's own session.
+    assert.deepEqual(view.totals, { members: 4, connected: 2, running: 1, connectedBalance: 62000.5, profit: 1500 });
+});
+
+test('revoked or expired members without a session are left out', () => {
+    const view = buildOverview({ storeUsers: [
+        { clientId: id(6), accountEmail: 'old@x.com', revokedAt: '2026-01-01', expiresAt: 0 },
+        { clientId: id(7), accountEmail: 'lapsed@x.com', revokedAt: null, expiresAt: NOW - 1 }
+    ], now: NOW });
+    assert.equal(view.rows.length, 0);
+});
+
+test('building the overview never changes a session', () => {
+    const s = session({ halted: false, seen: NOW - 999999, balance: 5 });
+    const before = JSON.stringify(s);
+    buildOverview({ storeUsers: [], live: { [id(8)]: s }, now: NOW });
+    assert.equal(JSON.stringify(s), before);
+});
+
+test('the worker and website expose the overview only to the owner', () => {
+    const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8');
+    assert.ok(source.includes("if (data.action === 'automation-overview') {"));
+    assert.ok(source.includes("'GET /admin/automation-overview'"));
+    const route = source.slice(source.indexOf("if (parsedUrl.pathname === '/admin/automation-overview'"));
+    assert.ok(route.startsWith("if (parsedUrl.pathname === '/admin/automation-overview' && req.method === 'GET') {\n        if (!siteSession(req)?.admin) return sendJson(res, 401")
+        || route.replace(/\r\n/g, '\n').startsWith("if (parsedUrl.pathname === '/admin/automation-overview' && req.method === 'GET') {\n        if (!siteSession(req)?.admin) return sendJson(res, 401"));
+});

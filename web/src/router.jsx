@@ -24,6 +24,7 @@ import CalculatorPage from './pages/CalculatorPage.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import AnalysisPage from './pages/AnalysisPage.jsx';
 import JournalPage from './pages/JournalPage.jsx';
+import AutomationMonitorPage from './pages/AutomationMonitorPage.jsx';
 const BetZeroLabPage = React.lazy(() => import('./pages/BetZeroLabPage.jsx'));
 
 export function getPageName() {
@@ -54,6 +55,7 @@ export function getPageName() {
   if (route === 'account.html') return 'account';
   if (route === 'analysis.html') return 'analysis';
   if (route === 'journal.html') return 'journal';
+  if (route === 'automation-monitor.html') return 'automation-monitor';
   if (route === 'betzero-lab.html') return 'betzero-lab';
   return 'home';
 }
@@ -70,6 +72,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'betzero-lab') return <React.Suspense fallback={<main className="page-wrap"><section className="content-card" role="status">Loading the strategy lab…</section></main>}><BetZeroLabPage session={session} /></React.Suspense>;
   if (page === 'account') return <AccountPage />;
   if (page === 'journal') return <JournalPage />;
+  if (page === 'automation-monitor') return <AutomationMonitorPage />;
   if (page === 'about') return <AboutPage />;
   if (page === 'pricing') return <PricingPage />;
   if (page === 'suggestions') return <SuggestionsPage />;

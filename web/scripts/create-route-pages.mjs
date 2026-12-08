@@ -10,7 +10,7 @@ const pageFiles = [
   'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html',
   'account.html', 'journal.html',
   'analysis.html',
-  'betzero-lab.html',
+  'betzero-lab.html', 'automation-monitor.html',
   'about.html',
   'pricing.html',
   'predictions.html',

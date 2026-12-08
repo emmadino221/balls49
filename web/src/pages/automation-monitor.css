@@ -1,0 +1,78 @@
+/* Owner automation monitor. Site tokens only, so it follows the light and dark themes. */
+.monitor-page {
+  --monitor-accent: var(--gold, #a9781c);
+  --monitor-up: var(--win, #15803d);
+  --monitor-down: var(--loss, #dc2626);
+  --monitor-warn: #b45309;
+  font-variant-numeric: tabular-nums;
+}
+.site.dark-theme .monitor-page { --monitor-warn: #fbbf24; }
+.monitor-page .is-up { color: var(--monitor-up); }
+.monitor-page .is-down { color: var(--monitor-down); }
+.monitor-page > *, .monitor-table-card { min-width: 0; max-width: 100%; }
+.monitor-muted { color: var(--muted); }
+
+.monitor-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md, 16px); background: var(--line); }
+.monitor-totals article { display: grid; gap: 4px; align-content: start; padding: 18px; background: var(--surface); }
+.monitor-totals span { color: var(--muted); font-size: 12px; font-weight: 700; }
+.monitor-totals strong { font-family: var(--font-display, inherit); font-size: 26px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.monitor-totals .is-lead strong { color: var(--monitor-accent); font-size: 38px; line-height: 1; }
+.monitor-totals small { color: var(--muted); font-size: 12px; }
+
+.monitor-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 18px; }
+.monitor-toolbar label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.monitor-page select, .monitor-page input {
+  min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); background: var(--surface); font: inherit; font-size: 14px; font-weight: 500;
+}
+.monitor-page input[type=search] { width: min(280px, 70vw); }
+.monitor-page select:focus-visible, .monitor-page input:focus-visible, .monitor-page button:focus-visible { outline: 2px solid var(--monitor-accent); outline-offset: 2px; }
+.monitor-updated { margin: 0 0 11px auto; color: var(--muted); font-size: 13px; }
+
+.monitor-table-wrap { position: relative; max-width: 100%; overflow-x: auto; }
+.monitor-table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 13px; }
+.monitor-table th { padding: 10px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: left; white-space: nowrap; }
+.monitor-table td { padding: 14px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.monitor-table tbody tr:last-child td { border-bottom: 0; }
+.monitor-table .num { text-align: right; white-space: nowrap; }
+.monitor-member { display: grid; gap: 3px; min-width: 190px; }
+.monitor-member > .monitor-access { justify-self: start; }
+.monitor-member small { color: var(--muted); overflow-wrap: anywhere; }
+.monitor-sub { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.monitor-sub.is-down { color: var(--monitor-down); }
+
+.monitor-access { justify-self: start; margin-top: 3px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 11px; }
+.monitor-access.is-owner { border-color: var(--monitor-accent); color: var(--monitor-accent); }
+.monitor-access.is-expired, .monitor-access.is-revoked { border-color: var(--monitor-down); color: var(--monitor-down); }
+
+/* Status: a dot and a word, never colour alone. */
+.monitor-status { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; white-space: nowrap; }
+.monitor-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.monitor-status.is-running i { background: var(--monitor-up); box-shadow: 0 0 0 4px color-mix(in srgb, var(--monitor-up) 22%, transparent); }
+.monitor-status.is-running-offline { color: var(--monitor-warn); }
+.monitor-status.is-running-offline i { background: var(--monitor-warn); }
+.monitor-status.is-connected i { background: var(--monitor-accent); }
+.monitor-status.is-offline, .monitor-status.is-never { color: var(--muted); }
+.monitor-status.is-never i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .monitor-status.is-running i { animation: monitor-pulse 2.4s ease-in-out infinite; }
+  @keyframes monitor-pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--monitor-up) 0%, transparent); } }
+}
+
+.monitor-markets { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.monitor-markets li { white-space: nowrap; color: var(--text-secondary, var(--muted)); }
+.monitor-markets b { color: var(--ink); }
+.monitor-markets li.is-deep, .monitor-markets li.is-deep b { color: var(--monitor-down); }
+.monitor-notes { display: grid; gap: 5px; justify-items: start; max-width: 230px; }
+.monitor-notes small { color: var(--muted); line-height: 1.45; }
+.monitor-flag { padding: 1px 8px; border: 1px solid var(--monitor-warn); border-radius: 99px; color: var(--monitor-warn); font-size: 11px; white-space: nowrap; }
+.monitor-flag.is-quiet { border-color: var(--line); color: var(--muted); }
+
+.monitor-footnote { max-width: 720px; margin: 22px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+@media (max-width: 980px) { .monitor-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .monitor-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-totals .is-lead { grid-column: 1 / -1; }
+  .monitor-updated { width: 100%; margin: 0; }
+}

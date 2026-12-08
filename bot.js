@@ -305,7 +305,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
-    'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
+    'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
 
@@ -3897,6 +3897,14 @@ async function handleHttpRequest(req, res) {
             const data = await readRequestJson(req);
             const subscriptions = require('./extension-subscriptions');
             if (!subscriptions.validRequest(req, data, PREDICTION_INGEST_SECRET)) return sendJson(res, 403, { error: 'Unauthorized.' });
+            // Owner dashboard: read-only summary of every member's automation session.
+            if (data.action === 'automation-overview') {
+                return sendJson(res, 200, require('./automation-overview').buildOverview({
+                    storeUsers: require('./extension-key-store').readStore().users,
+                    live: userSessions, saved: persistedSessions,
+                    ownerClientId: process.env.EXTENSION_CLIENT_ID || ''
+                }));
+            }
             const result = subscriptions.manage(data);
             for (const id of result.revokedClientIds || []) {
                 if (userSessions[id]) automationControl.stop(userSessions[id], 'Account deleted by owner');
@@ -4555,6 +4563,19 @@ async function handleHttpRequest(req, res) {
         } catch (error) {
             return sendJson(res, 400, { error: /UNIQUE/.test(error.message) ? 'This video is already in your library.' : 'Could not save the change. Use a valid HTTPS YouTube video link and try again.' });
         }
+    }
+
+    if (parsedUrl.pathname === '/admin/automation-overview' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        try {
+            const overview = await require('./extension-subscriptions').request({ action: 'automation-overview' }, PREDICTION_INGEST_SECRET);
+            // Add each member's name from their website account.
+            for (const row of overview.rows || []) {
+                const user = row.member.includes('@') ? getSiteUser(row.member) : null;
+                row.name = user?.name || null;
+            }
+            return sendJson(res, 200, overview);
+        } catch { return sendJson(res, 503, { error: 'The betting worker did not answer. Check that it is running, then refresh.' }); }
     }
 
     if (parsedUrl.pathname === '/admin/users' && req.method === 'GET') {
