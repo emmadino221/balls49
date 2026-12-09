@@ -124,6 +124,15 @@ GAMES.forEach(g => {
     btn.addEventListener('click', () => { btn.classList.toggle('active'); });
 });
 
+// The multiplier only applies to the multiplier recovery; martingale and accumulating size the stake from the losses.
+function syncRolloverRecovery() {
+    const mode = document.getElementById('rollover-recovery-mode')?.value || 'multiplier';
+    const input = document.getElementById('rollover-recovery-multiplier');
+    if (input) input.disabled = mode !== 'multiplier';
+    const wrap = document.getElementById('rollover-multiplier-wrap');
+    if (wrap) wrap.style.opacity = mode === 'multiplier' ? '' : '0.45';
+}
+document.getElementById('rollover-recovery-mode')?.addEventListener('change', syncRolloverRecovery);
 document.getElementById('btn-rollover')?.addEventListener('click', () => { document.getElementById('btn-rollover').classList.toggle('active'); });
 
 document.getElementById('toggle-btn')?.addEventListener('click', async () => {
@@ -283,6 +292,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         baseStake: Math.min(50000, Math.max(0, parseInt(document.getElementById('stake-rollover')?.value, 10) || 0)),
         lossSteps: Math.min(20, Math.max(1, parseInt(document.getElementById('rollover-steps')?.value, 10) || 4)),
         recoveryMultiplier: Number(document.getElementById('rollover-recovery-multiplier').value),
+        recoveryMode: document.getElementById('rollover-recovery-mode')?.value || 'multiplier',
         windowMode: document.getElementById('rollover-window-mode').value,
         manualDraws: Number(document.getElementById('rollover-manual-draws').value),
         gapLosses: Math.min(100, Math.max(1, parseInt(document.getElementById('rollover-gap-level')?.value, 10) || 1))
@@ -395,6 +405,8 @@ function loadParameters() {
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);
         if (document.getElementById('stake-rollover')) document.getElementById('stake-rollover').value = rollover.baseStake || '';
         document.getElementById('rollover-recovery-multiplier').value = rollover.recoveryMultiplier ?? 2;
+        if (document.getElementById('rollover-recovery-mode')) document.getElementById('rollover-recovery-mode').value = rollover.recoveryMode ?? 'multiplier';
+        syncRolloverRecovery();
         document.getElementById('rollover-window-mode').value = rollover.windowMode ?? 'automatic';
         document.getElementById('rollover-manual-draws').value = rollover.manualDraws ?? 10;
         if (document.getElementById('rollover-gap-level')) document.getElementById('rollover-gap-level').value = rollover.gapLosses ?? 1;
@@ -564,6 +576,7 @@ async function showRolloverStatus() {
         const r = (await response.json()).control?.rollover;
         if (!r) return;
         const windowText = r.run ? `draw ${Math.min(r.run.played + 1, r.run.length)} of ${r.run.length}` : r.estimate ? `next window ${r.estimate.length} draws (BetZero Single average gap ${r.estimate.mode === 'manual' ? 'manual draw count' : r.estimate.average.toFixed(1)})` : 'needs two BetZero Single gaps';
-        line.textContent = r.settings.enabled ? `${r.reason} · ${windowText} · profit ₦${Number(r.profit || 0).toLocaleString()}` : `Off · ${windowText}`;
+        const nextText = !r.run && r.phase !== 'PAUSED' && r.nextStartStake ? ` · next start ₦${Number(r.nextStartStake).toLocaleString()}` : '';
+        line.textContent = r.settings.enabled ? `${r.reason} · ${windowText}${nextText} · profit ₦${Number(r.profit || 0).toLocaleString()}` : `Off · ${windowText}`;
     } catch { /* status is optional */ }
 }

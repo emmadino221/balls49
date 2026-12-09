@@ -9,6 +9,7 @@ const { bet49Numbers } = require('./bet49');
 
 const SOURCE_POLICY = 'SINGLE_CONTINUOUS_WIN_GAPS_V3';
 const ODDS = 1.1, LEVEL = 1, STALE_ARM = 3, MAX_BASE = 50000, MAX_STEPS = 20, DEFAULT_STEPS = 4;
+const RECOVERY_MODES = ['multiplier', 'martingale', 'accumulating'];
 const fail = message => Object.assign(new Error(message), { status: 409 });
 
 function normalize(input = {}) {
@@ -26,8 +27,10 @@ function normalize(input = {}) {
     if (!Number.isSafeInteger(manualDraws) || manualDraws < 1 || manualDraws > 100) throw fail('Manual rollover window must be 1 to 100 draws.');
     const recoveryMultiplier = Number(input.recoveryMultiplier ?? 2);
     if (!Number.isFinite(recoveryMultiplier) || recoveryMultiplier <= 1) throw fail('Recovery multiplier must be a finite number greater than 1.');
-    if (!Number.isSafeInteger(Math.ceil(Math.max(1, baseStake) * recoveryMultiplier ** (lossSteps - 1)))) throw fail('Recovery progression exceeds the supported stake range. Reduce the multiplier or loss steps.');
-    return { enabled, baseStake, lossSteps, gapLosses, windowMode, manualDraws, recoveryMultiplier };
+    const recoveryMode = input.recoveryMode ?? 'multiplier';
+    if (!RECOVERY_MODES.includes(recoveryMode)) throw fail('Unknown rollover recovery mode.');
+    if (recoveryMode === 'multiplier' && !Number.isSafeInteger(Math.ceil(Math.max(1, baseStake) * recoveryMultiplier ** (lossSteps - 1)))) throw fail('Recovery progression exceeds the supported stake range. Reduce the multiplier or loss steps.');
+    return { enabled, baseStake, lossSteps, gapLosses, windowMode, manualDraws, recoveryMultiplier, recoveryMode };
 }
 function config(s) {
     const c = s.config.rollover ||= { enabled: false, baseStake: 0, lossSteps: DEFAULT_STEPS };
@@ -36,9 +39,10 @@ function config(s) {
     c.windowMode ??= 'automatic';
     c.manualDraws ??= 10;
     c.recoveryMultiplier ??= 2;
+    c.recoveryMode ??= 'multiplier';
     return c;
 }
-function fresh() { return { sourcePolicy: SOURCE_POLICY, phase: 'WAITING', armedAt: null, run: null, doublings: 0, plan: null, placed: null, lastObserved: 0, history: [], profit: 0, completed: 0, lost: 0, reason: 'Waiting for an eligible BetZero Single prediction' }; }
+function fresh() { return { sourcePolicy: SOURCE_POLICY, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, plan: null, placed: null, lastObserved: 0, history: [], profit: 0, completed: 0, lost: 0, reason: 'Waiting for an eligible BetZero Single prediction' }; }
 function state(s) {
     const st = s.rollover ||= fresh();
     // Finish an already planned run without rewriting its window or its placed bet.
@@ -54,13 +58,37 @@ function reset(s) { s.rollover = fresh(); }
 function configure(s, next) {
     const before = config(s), st = state(s);
     s.config.rollover = next;
-    if (st.phase === 'PAUSED' || before.enabled !== next.enabled || before.baseStake !== next.baseStake || before.lossSteps !== next.lossSteps || before.gapLosses !== next.gapLosses || before.windowMode !== next.windowMode || before.manualDraws !== next.manualDraws || before.recoveryMultiplier !== next.recoveryMultiplier) {
-        Object.assign(st, { sourcePolicy: SOURCE_POLICY, lastObserved: 0, estimate: null, phase: 'WAITING', armedAt: null, run: null, doublings: 0, plan: null, placed: null, reason: 'Waiting for an eligible BetZero Single prediction' });
+    if (st.phase === 'PAUSED' || before.enabled !== next.enabled || before.baseStake !== next.baseStake || before.lossSteps !== next.lossSteps || before.gapLosses !== next.gapLosses || before.windowMode !== next.windowMode || before.manualDraws !== next.manualDraws || before.recoveryMultiplier !== next.recoveryMultiplier || (before.recoveryMode ?? 'multiplier') !== (next.recoveryMode ?? 'multiplier')) {
+        Object.assign(st, { sourcePolicy: SOURCE_POLICY, lastObserved: 0, estimate: null, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, plan: null, placed: null, reason: 'Waiting for an eligible BetZero Single prediction' });
     }
 }
 const enabled = s => config(s).enabled && config(s).baseStake > 0;
 const money = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const rolled = stake => Math.floor(stake * ODDS);          // whole naira, never more than the return
+
+// What a run started with `stake` collects if every one of its `length` draws wins (same rounding as observe()).
+function collect(stake, length) {
+    let x = stake;
+    for (let i = 1; i < length; i++) x = rolled(x);
+    return money(x * ODDS);
+}
+// Starting stake for the next run.
+// multiplier:   base x multiplier^losses in a row.
+// martingale:   the run's win pays back every lost run since the last collected one, plus a base run's profit.
+// accumulating: the same, plus one base stake more for each loss (like the calculator's accumulating profit).
+// Martingale and accumulating need the window length; without one they return null.
+function startStake(cfg, st, length) {
+    const mode = cfg.recoveryMode ?? 'multiplier', losses = st.doublings || 0;
+    if (mode === 'multiplier' || !losses) return Math.ceil(cfg.baseStake * (cfg.recoveryMultiplier ?? 2) ** losses);
+    const L = Number(length);
+    if (!Number.isSafeInteger(L) || L < 1 || cfg.baseStake < 1) return null;
+    const target = (st.recoveryLosses || 0) + (collect(cfg.baseStake, L) - cfg.baseStake) + (mode === 'accumulating' ? losses * cfg.baseStake : 0);
+    let stake = Math.ceil(target / (ODDS ** L - 1));
+    if (!Number.isSafeInteger(stake)) return stake;
+    for (let i = 0; i < 1000 && collect(stake, L) - stake < target; i++) stake++;   // whole-naira rounding loses a little
+    return stake;
+}
+const MODE_NAME = { multiplier: 'multiplier', martingale: 'normal martingale', accumulating: 'accumulating profit' };
 
 // Average BetZero Single gap at the selected win level, from settled records up to and including `through`.
 function windowLength(records, through, level = LEVEL) {
@@ -114,16 +142,17 @@ function observe(s, records) {
                 const stake = st.placed.stake, number = st.placed.number;
                 run.bets++; run.lastDraw = id;
                 if (balls.includes(number)) {
+                    const lostStake = st.run.stakeStart;
                     closeRun(st, id, 'LOST', 0, number); st.lost++;
-                    st.doublings++;
+                    st.doublings++; st.recoveryLosses = money((st.recoveryLosses || 0) + lostStake);
                     if (st.doublings >= cfg.lossSteps) { st.phase = 'PAUSED'; st.reason = `Paused: all ${cfg.lossSteps} loss steps lost in a row. Save the rollover settings to start again from step 1.`; }
-                    else { st.armedAt = null; st.reason = `Lost step ${st.doublings} of ${cfg.lossSteps} on #${id}. Step ${st.doublings + 1} starts at ${cfg.recoveryMultiplier ** st.doublings}x the base stake on the next eligible BetZero Single prediction.`; }
+                    else { st.armedAt = null; st.reason = `Lost step ${st.doublings} of ${cfg.lossSteps} on #${id}. Step ${st.doublings + 1} starts ${(cfg.recoveryMode ?? 'multiplier') === 'multiplier' ? `at ${cfg.recoveryMultiplier ** st.doublings}x the base stake` : `with a ${MODE_NAME[cfg.recoveryMode]} stake that wins back ${st.recoveryLosses}`} on the next eligible BetZero Single prediction.`; }
                 } else {
                     run.played++;
                     run.stake = rolled(stake);
                     if (run.played >= run.length) {
                         closeRun(st, id, 'COMPLETE', money(stake * ODDS), number); st.completed++;
-                        st.doublings = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
+                        st.doublings = 0; st.recoveryLosses = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
                     }
                 }
             } else {
@@ -133,7 +162,7 @@ function observe(s, records) {
             }
             if (st.run && st.run.played >= st.run.length) {     // a counted skip can finish the run
                 closeRun(st, id, 'COMPLETE', st.run.bets ? st.run.stake : st.run.stakeStart, null); st.completed++;
-                st.doublings = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
+                st.doublings = 0; st.recoveryLosses = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
             }
             if (st.plan && Number(st.plan.drawId) === id) { st.plan = null; st.placed = null; }
         }
@@ -166,9 +195,9 @@ function decide(s, drawId, prediction, records) {
         if (bet49Numbers(prediction?.betzeroSinglePick).length !== 1) { st.reason = 'Waiting for an eligible BetZero Single prediction'; return null; }
         const size = configuredWindow(records, id - 1, cfg);
         if (!size) { st.reason = `Need at least two BetZero Single gaps at win level ${cfg.gapLosses} in the current history.`; return null; }
-        const stakeStart = Math.ceil(cfg.baseStake * cfg.recoveryMultiplier ** st.doublings);
+        const stakeStart = startStake(cfg, st, size.length);
         if (!Number.isSafeInteger(stakeStart) || stakeStart < 1) { st.phase = 'PAUSED'; st.reason = 'Recovery stake exceeds the supported range. Review rollover settings.'; return null; }
-        st.run = { recoveryMultiplier: cfg.recoveryMultiplier, sourcePolicy: SOURCE_POLICY, gapLosses: cfg.gapLosses, windowMode: cfg.windowMode, start: id, length: size.length, average: size.average, samples: size.samples, played: 0, bets: 0, stakeStart, stake: stakeStart, lastDraw: null };
+        st.run = { recoveryMultiplier: cfg.recoveryMultiplier, recoveryMode: cfg.recoveryMode ?? 'multiplier', sourcePolicy: SOURCE_POLICY, gapLosses: cfg.gapLosses, windowMode: cfg.windowMode, start: id, length: size.length, average: size.average, samples: size.samples, played: 0, bets: 0, stakeStart, stake: stakeStart, lastDraw: null };
         st.phase = 'PLAYING'; st.armedAt = null;
     }
     if (!Number.isSafeInteger(st.run.stake) || st.run.stake < 1) { st.phase = 'PAUSED'; st.reason = 'Rollover stake exceeds the supported range. Review settings.'; return null; }
@@ -188,9 +217,9 @@ function placed(s, drawId, number, stake) {
 function view(s) {
     const st = state(s), cfg = config(s);
     return { sourcePolicy: st.sourcePolicy, settings: { ...cfg }, odds: ODDS, phase: st.phase, reason: st.reason, doublings: st.doublings, estimate: st.estimate || null,
-        nextStartStake: Math.ceil(cfg.baseStake * cfg.recoveryMultiplier ** st.doublings), armedAt: st.armedAt,
+        nextStartStake: startStake(cfg, st, st.estimate?.length), recoveryLosses: st.recoveryLosses || 0, armedAt: st.armedAt,
         run: st.run ? { ...st.run, average: st.run.average } : null,
         plan: st.plan, profit: st.profit, completed: st.completed, lost: st.lost, history: st.history.slice(0, 20) };
 }
 
-module.exports = { ODDS, MAX_STEPS, normalize, config, state, reset, configure, enabled, observe, decide, placed, view, windowLength, rolled };
+module.exports = { ODDS, MAX_STEPS, RECOVERY_MODES, collect, startStake, normalize, config, state, reset, configure, enabled, observe, decide, placed, view, windowLength, rolled };

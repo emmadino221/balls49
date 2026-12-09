@@ -156,3 +156,51 @@ test('dashboard: save, start with only the rollover, status and activity rows', 
     control.settle(s, { drawId: '41', result: { balls: [1, 2, 3, 4, 5, 6] } });
     assert.equal(s.automationHistory[0].games[0].result, 'WIN');
 });
+
+// Recovery choice: multiplier (default), normal martingale, or accumulating profit.
+// Martingale / accumulating size the next run so that collecting it pays back every lost run since
+// the last collected one plus a base run's profit (accumulating: plus one base stake per loss).
+test('recovery mode defaults to multiplier, and an unknown mode is refused', () => {
+    assert.equal(rollover.normalize({ baseStake: 100 }).recoveryMode, 'multiplier');
+    assert.equal(rollover.config({ config: { rollover: { enabled: true, baseStake: 100 } } }).recoveryMode, 'multiplier');
+    assert.throws(() => rollover.normalize({ baseStake: 100, recoveryMode: 'double' }), /recovery mode/);
+    // The multiplier range check does not apply to the other modes.
+    assert.equal(rollover.normalize({ baseStake: 50000, lossSteps: 20, recoveryMultiplier: 10, recoveryMode: 'martingale' }).recoveryMode, 'martingale');
+});
+
+for (const [mode, extra] of [['martingale', 0], ['accumulating', 100]]) {
+    test(`${mode} recovery: the smallest start stake whose collected run covers the losses`, () => {
+        const { play, st } = setup({ recoveryMode: mode, windowMode: 'manual', manualDraws: 5, lossSteps: 4 });
+        const baseProfit = rollover.collect(100, 5) - 100;                  // 60.6
+        assert.equal(play(41, { drawn: true }).stake, 100);
+        assert.equal(st().recoveryLosses, 100);
+        const second = play(42, { drawn: true }).stake;
+        const need1 = 100 + baseProfit + extra;
+        assert.ok(rollover.collect(second, 5) - second >= need1);
+        assert.ok(rollover.collect(second - 1, 5) - (second - 1) < need1);
+        assert.match(st().reason, mode === 'martingale' ? /normal martingale stake/ : /accumulating profit stake/);
+        // Step 3 covers both lost runs, then collecting returns to the base.
+        const third = play(43).stake;
+        assert.ok(rollover.collect(third, 5) - third >= 100 + second + baseProfit + 2 * extra);
+        [44, 45, 46, 47].forEach(id => play(id));
+        assert.equal(st().history[0].result, 'COMPLETE');
+        assert.ok(st().profit >= baseProfit + 2 * extra - 0.001);          // everything lost came back
+        assert.deepEqual([st().doublings, st().recoveryLosses], [0, 0]);
+        assert.equal(play(48).stake, 100);
+    });
+}
+
+test('changing the recovery mode starts over from step 1', () => {
+    const { s, play, st } = setup({ recoveryMode: 'martingale' });
+    play(41, { drawn: true });
+    assert.equal(st().doublings, 1);
+    rollover.configure(s, rollover.normalize({ enabled: true, baseStake: 100, lossSteps: 3, recoveryMode: 'accumulating' }));
+    assert.deepEqual([st().doublings, st().recoveryLosses], [0, 0]);
+});
+
+test('view: martingale needs a window length to price the next run', () => {
+    const cfg = { baseStake: 100, recoveryMultiplier: 2, recoveryMode: 'martingale' };
+    assert.equal(rollover.startStake(cfg, { doublings: 0 }, null), 100);   // step 1 is always the base
+    assert.equal(rollover.startStake(cfg, { doublings: 1, recoveryLosses: 100 }, null), null);
+    assert.equal(rollover.startStake({ ...cfg, recoveryMode: 'multiplier' }, { doublings: 2 }, null), 400);
+});
