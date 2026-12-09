@@ -38,9 +38,10 @@ const STAKING_HELP = {
   accumulating: 'Each loss adds one base stake to the profit you win back.',
 };
 // For each market: the calculator strategy for normal martingale, and for accumulating profit
-// ([strategy, use the accumulating formula]). Markets without a fixed price use 2.0 odds.
+// ([strategy, use the accumulating formula]). Several markets and Other use 2.0 odds.
 const MARKET_PLANS = {
   betzero: { martingale: 'betzero', accumulating: ['betzero', true] },
+  betzeroSingle: { martingale: 'betzeroSingle', accumulating: ['betzeroSingle', true] },
   bet49: { martingale: 'bet49', accumulating: ['bet49Accumulating', false] },
   rainbow: { martingale: 'rainbow', accumulating: ['rainbow', true] },
   hilo: { martingale: 'hilo', accumulating: ['hilo', true] },

@@ -1176,3 +1176,11 @@
 .site:not(.dark-theme) .app-site-footer .footer-brand,
 .site:not(.dark-theme) .app-site-footer .footer-brand > span:not(.brand-mark),
 .site:not(.dark-theme) .app-site-footer .footer-col h2:not(#_) { color: var(--ink); }
+
+/* Calculator: accumulating-profit tick boxes stay normal-size (the field rule makes inputs full width),
+   and the summary figures use the page's ink in the light theme. */
+.calculator-field .automation-check { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.calculator-field .automation-check input { flex: none; width: 18px; min-width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--gold, var(--green-bright)); }
+.calculator-field legend { margin-bottom: 2px; padding: 0; }
+.site.cinematic-site:not(.dark-theme) .calculator-summary-stats strong { color: var(--ink); }
+.site.cinematic-site:not(.dark-theme) .calculator-summary-stats > div { border-color: var(--line); }

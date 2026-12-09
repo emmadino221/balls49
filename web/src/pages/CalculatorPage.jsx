@@ -4,6 +4,8 @@ import React, { useMemo, useState } from 'react';
 
 export const strategies = [
   { id: 'betzero', label: 'BetZero', odds: 1.65, type: 'odds' },
+  // One number that must NOT come out, at 1.10 odds.
+  { id: 'betzeroSingle', label: 'BetZero Single', odds: 1.1, type: 'odds' },
   { id: 'bet49', label: 'Bet49 - same profit', odds: 7.8, type: 'bet49', mode: 'fixed' },
   { id: 'bet49Accumulating', label: 'Bet49 - accumulating profit', odds: 7.8, type: 'bet49', mode: 'accumulating' },
   { id: 'rainbow', label: 'Rainbow Color', odds: 1.5, type: 'odds' },
@@ -116,7 +118,7 @@ export default function CalculatorPage() {
   const [steps, setSteps] = useState('5');
   const [capital, setCapital] = useState('10000');
   const [customOdds, setCustomOdds] = useState('2');
-  const [accumulatingModes, setAccumulatingModes] = useState({ betzero: false, rainbow: false, hilo: false });
+  const [accumulatingModes, setAccumulatingModes] = useState({ betzero: false, betzeroSingle: false, rainbow: false, hilo: false });
   const profitMarket = strategyId === 'hilo140' ? 'hilo' : strategyId;
   const accumulating = accumulatingModes[profitMarket] === true;
   const strategy = strategies.find(item => item.id === strategyId) || strategies[0];
@@ -154,12 +156,12 @@ export default function CalculatorPage() {
             </select>
           </label>
           <fieldset className="calculator-field">
-            <legend>Optional accumulating profit ? off by default</legend>
-            {[['betzero','BetZero'],['rainbow','Rainbow'],['hilo','High / Low']].map(([id,label]) => (
+            <legend>Optional accumulating profit (off by default)</legend>
+            {[['betzero','BetZero'],['betzeroSingle','BetZero Single'],['rainbow','Rainbow'],['hilo','High / Low']].map(([id,label]) => (
               <label key={id} className="automation-check"><input type="checkbox" checked={accumulatingModes[id]} onChange={event => setAccumulatingModes(current => ({ ...current, [id]: event.target.checked }))} />{label}: add one base stake to profit per loss</label>
             ))}
           </fieldset>
-          {accumulating && <p className="calculator-input-note">Recovers all previous stakes, plus the first stake?s normal profit, plus one base stake for each previous loss. Stakes round up to whole naira; the result after rounding may exceed the target. This replaces the selected High/Low multiplier when enabled. These checkboxes affect this calculator only.</p>}
+          {accumulating && <p className="calculator-input-note">Recovers all previous stakes, plus the first stake’s normal profit, plus one base stake for each previous loss. Stakes round up to whole naira; the result after rounding may exceed the target. This replaces the selected High/Low multiplier when enabled. These checkboxes affect this calculator only.</p>}
           <div className="calculator-field-row">
             <label className="calculator-field">
               <span>Starting stake (₦)</span>
@@ -180,13 +182,13 @@ export default function CalculatorPage() {
             <span>Available capital (₦)</span>
             <input type="number" min="0" step="0.01" value={capital} onChange={event => setCapital(event.target.value)} inputMode="decimal" />
           </label>
-          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}The capital amount is only used to compare against the sequence total.</p>
+          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
         </form>
 
         <aside className="calculator-summary" aria-live="polite">
           <div className="calculator-card-heading">
             <span className="overline">SEQUENCE SUMMARY</span>
-            <h2>{accumulating ? `${profitMarket === 'hilo' ? 'High / Low' : strategy.label} ? accumulating profit` : strategy.label}</h2>
+            <h2>{accumulating ? `${profitMarket === 'hilo' ? 'High / Low' : strategy.label} · accumulating profit` : strategy.label}</h2>
           </div>
           <div className="calculator-total-label">Total risk across {result.calculatedSteps} of {safeSteps} requested {safeSteps === 1 ? 'step' : 'steps'}</div>
           <strong className="calculator-total">{naira(result.total)}</strong>
