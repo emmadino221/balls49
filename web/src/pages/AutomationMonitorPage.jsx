@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import './automation-monitor.css';
 
@@ -6,12 +6,13 @@ import './automation-monitor.css';
 const REFRESH_MS = 10000;
 const STATUS = {
   running: ['Running', 'Automation is on and the Bet9ja tab is connected.'],
+  paused: ['Paused by you', 'You paused this member. They cannot start automation until you resume it.'],
   'running-offline': ['On, not connected', 'Automation is switched on but the Bet9ja tab has stopped checking in.'],
   connected: ['Connected, stopped', 'The Bet9ja tab is open but automation is stopped.'],
   offline: ['Offline', 'Not connected right now.'],
   never: ['Never connected', 'Has extension access but has not used it since the worker started.'],
 };
-const FILTERS = [['all', 'All members'], ['active', 'Running or connected'], ['running', 'Running'], ['running-offline', 'On, not connected'], ['connected', 'Connected, stopped'], ['offline', 'Offline'], ['never', 'Never connected']];
+const FILTERS = [['all', 'All members'], ['active', 'Running or connected'], ['running', 'Running'], ['running-offline', 'On, not connected'], ['paused', 'Paused by you'], ['connected', 'Connected, stopped'], ['offline', 'Offline'], ['never', 'Never connected']];
 const ACCESS = { owner: 'Owner', active: 'Access active', expired: 'Access expired', revoked: 'Access revoked', unknown: 'No access record' };
 
 const naira = (value, sign = false) => value === null || value === undefined ? '–'
@@ -26,12 +27,133 @@ function ago(time, now) {
   return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+// Path through the points, lifting the pen where readings stop for more than 15 minutes.
+const GAP_MS = 15 * 60000;
+const linePath = (points, x, y) => points.map((p, i) => `${i && p[0] - points[i - 1][0] <= GAP_MS ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+const timeLabel = time => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+// Tiny balance line for a table row: the last 24 hours.
+function Sparkline({ points }) {
+  if (points.length < 2) return null;
+  const W = 110, H = 30, values = points.map(p => p[1]);
+  const lo = Math.min(...values), hi = Math.max(...values), t0 = points[0][0], t1 = points.at(-1)[0];
+  const x = t => 2 + (t1 === t0 ? W / 2 : (t - t0) / (t1 - t0) * (W - 4));
+  const y = v => hi === lo ? H / 2 : 3 + (hi - v) / (hi - lo) * (H - 6);
+  const d = linePath(points, x, y);
+  return <svg className="monitor-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><path d={d} /><circle cx={x(t1)} cy={y(values.at(-1))} r="2.6" /></svg>;
+}
+
+function niceTicks(min, max, count = 4) {
+  if (min === max) { min -= Math.max(1, Math.abs(min) * .05); max += Math.max(1, Math.abs(max) * .05); }
+  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
+  const ticks = [];
+  const top = Math.ceil(max / step - 1e-9) * step;
+  for (let v = Math.floor(min / step) * step; v <= top + step * 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  return ticks;
+}
+
+// A member's balance over the last 24 hours, with a hover readout.
+function BalanceChart({ points }) {
+  const W = 640, H = 240, padL = 70, padR = 14, padT = 12, padB = 26;
+  const ref = useRef(null);
+  const [hover, setHover] = useState(null);
+  const ticks = niceTicks(Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[1])));
+  const lo = ticks[0], hi = ticks.at(-1), t0 = points[0][0], t1 = Math.max(points.at(-1)[0], t0 + 1);
+  const x = t => padL + (t - t0) / (t1 - t0) * (W - padL - padR);
+  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  const d = linePath(points, x, y);
+  const hours = [];
+  for (let t = Math.ceil(t0 / 10800000) * 10800000; t <= t1; t += 10800000) hours.push(t);
+  const onMove = event => {
+    const box = ref.current.getBoundingClientRect();
+    const t = t0 + ((event.clientX - box.left) * (W / box.width) - padL) / (W - padL - padR) * (t1 - t0);
+    let best = 0;
+    points.forEach((p, i) => { if (Math.abs(p[0] - t) < Math.abs(points[best][0] - t)) best = i; });
+    setHover(best);
+  };
+  const point = hover !== null ? points[hover] : null;
+  return <div className="monitor-chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Balance over the last 24 hours, from ${naira(points[0][1])} to ${naira(points.at(-1)[1])}`}>
+      {ticks.map(t => <g key={t}><line className="monitor-grid" x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} /><text className="monitor-axis" x={padL - 8} y={y(t) + 4} textAnchor="end">{naira(t)}</text></g>)}
+      {hours.map(t => <text key={t} className="monitor-axis" x={x(t)} y={H - 6} textAnchor="middle">{timeLabel(t)}</text>)}
+      <path d={d} className="monitor-line" />
+      {point && <g><line className="monitor-cross" x1={x(point[0])} x2={x(point[0])} y1={padT} y2={H - padB} /><circle className="monitor-focus" cx={x(point[0])} cy={y(point[1])} r="5" /></g>}
+    </svg>
+    {point && <div className="monitor-tip" style={{ left: `${x(point[0]) / W * 100}%` }}><b>{naira(point[1])}</b><span>{timeLabel(point[0])}</span></div>}
+  </div>;
+}
+
+function useDialog(open) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return ref;
+}
+
+function BalanceDialog({ row, onClose }) {
+  const ref = useDialog(!!row);
+  const points = row?.balanceHistory || [];
+  const values = points.map(p => p[1]);
+  const change = points.length ? values.at(-1) - values[0] : null;
+  return <dialog ref={ref} className="monitor-dialog" onClose={onClose} aria-labelledby="monitor-balance-title">
+    {row && <div className="monitor-dialog-body">
+      <header><div><h2 id="monitor-balance-title">{row.name || row.member}</h2><p>Bet9ja balance over the last 24 hours</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
+      {points.length < 2 ? <p className="monitor-muted">Not enough readings yet. The worker saves one balance every 5 minutes while this member’s Bet9ja tab is open.</p> : <>
+        <dl className="monitor-balance-stats">
+          <div><dt>Now</dt><dd>{naira(values.at(-1))}</dd></div>
+          <div><dt>Change</dt><dd className={tone(change)}>{naira(change, true)}</dd></div>
+          <div><dt>Highest</dt><dd>{naira(Math.max(...values))}</dd></div>
+          <div><dt>Lowest</dt><dd>{naira(Math.min(...values))}</dd></div>
+        </dl>
+        <BalanceChart points={points} />
+        <p className="monitor-muted">From {timeLabel(points[0][0])} to {timeLabel(points.at(-1)[0])}. Gaps mean the Bet9ja tab was closed.</p>
+      </>}
+    </div>}
+  </dialog>;
+}
+
+function PauseDialog({ target, onClose, onDone }) {
+  const ref = useDialog(!!target);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { if (target) { setNote(''); setError(''); } }, [target]);
+  const pausing = target && !target.paused;
+  async function confirm(event) {
+    event.preventDefault();
+    setBusy(true); setError('');
+    try {
+      await apiRequest('/admin/automation-pause', { method: 'POST', body: JSON.stringify({ clientId: target.clientId, paused: pausing, note }) });
+      onDone(pausing ? `Paused ${target.name || target.member}. They cannot start automation until you resume it.` : `Resumed ${target.name || target.member}. They can start automation again.`);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  return <dialog ref={ref} className="monitor-dialog monitor-dialog-small" onClose={onClose} aria-labelledby="monitor-pause-title">
+    {target && <form className="monitor-dialog-body" onSubmit={confirm}>
+      <header><h2 id="monitor-pause-title">{pausing ? 'Pause' : 'Resume'} {target.name || target.member}?</h2><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
+      {pausing ? <>
+        <p>Their automation stops now. They cannot start it from the extension, the website or Telegram until you resume it. A bet that is already placed still settles.</p>
+        <label>Note for the member <small>optional, shown with the pause message</small><input value={note} maxLength="200" onChange={event => setNote(event.target.value)} placeholder="For example: contact support about your stakes" /></label>
+      </> : <p>This lifts your pause. Their automation stays stopped until they start it again themselves.</p>}
+      {error && <p className="monitor-error" role="alert">{error}</p>}
+      <footer><button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button><button type="submit" className={`btn ${pausing ? 'monitor-danger' : 'btn-primary'}`} disabled={busy}>{busy ? 'Saving…' : pausing ? 'Pause automation' : 'Resume automation'}</button></footer>
+    </form>}
+  </dialog>;
+}
+
 export default function AutomationMonitorPage() {
   const [state, setState] = useState({ loading: true });
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [now, setNow] = useState(Date.now());
   const [refresh, setRefresh] = useState(0);
+  const [chartRow, setChartRow] = useState(null);
+  const [pauseRow, setPauseRow] = useState(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -74,6 +196,7 @@ export default function AutomationMonitorPage() {
         <article className="is-lead"><span>Running now</span><strong>{totals.running}</strong><small>members, automation on and connected</small></article>
         <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with Bet9ja tab checking in</small></article>
         <article><span>Members with access</span><strong>{totals.members}</strong><small>active extension keys</small></article>
+        <article><span>Paused by you</span><strong className={totals.paused ? 'is-warn' : ''}>{totals.paused}</strong><small>cannot start until you resume</small></article>
         <article><span>Balance, connected members</span><strong>{naira(totals.connectedBalance)}</strong><small>sum of their latest Bet9ja balances</small></article>
         <article><span>Combined session profit</span><strong className={tone(totals.profit)}>{naira(totals.profit, true)}</strong><small>all members, since each one’s last reset</small></article>
       </section>
@@ -87,35 +210,41 @@ export default function AutomationMonitorPage() {
         <button type="button" className="btn btn-secondary" onClick={() => setRefresh(value => value + 1)}>Refresh now</button>
       </section>
 
+      {notice && <p className="monitor-notice" role="status">{notice}<button type="button" className="monitor-icon-button" onClick={() => setNotice('')} aria-label="Dismiss">×</button></p>}
       {!overview.rows.length ? <section className="content-card"><h2>No automation members yet</h2><p>Members appear here once you give them extension access from the owner tools.</p></section>
         : !rows.length ? <section className="content-card"><h2>No members match</h2><p>Nobody matches this search and status.</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
         : <section className="content-card monitor-table-card">
           <div className="monitor-table-wrap"><table className="monitor-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Profit</th><th scope="col" className="num">Won / lost</th><th scope="col">Markets (step reached / max)</th><th scope="col">Notes</th></tr></thead>
+            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Profit</th><th scope="col" className="num">Won / lost</th><th scope="col">Markets (step reached / max)</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.clientId}>
               <td><div className="monitor-member">
-                <b>{row.name || row.member}</b>
-                {row.name && <small>{row.member}</small>}
+                <b title={row.name || row.member}>{row.name || row.member}</b>
+                {row.name && <small title={row.member}>{row.member}</small>}
                 <span className={`monitor-access is-${row.access}`}>{ACCESS[row.access]}{row.accessExpiresAt && row.access === 'active' ? ` until ${new Date(row.accessExpiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</span>
               </div></td>
               <td><span className={`monitor-status is-${row.status}`} title={STATUS[row.status][1]}><i aria-hidden="true" />{STATUS[row.status][0]}</span>
                 <small className="monitor-sub">{row.online ? 'Connected now' : row.lastSeen ? `Last seen ${ago(row.lastSeen, now)}` : row.status === 'never' ? '' : 'Not seen since the worker started'}</small>
-                {row.controller === 'website' && <small className="monitor-sub">Controlled from the website</small>}</td>
-              <td className="num"><b>{naira(row.balance)}</b>{row.balanceAt && <small className="monitor-sub">{ago(row.balanceAt, now)}</small>}</td>
+                {row.controller === 'website' && <small className="monitor-sub">Controlled from the website</small>}
+                <div className="monitor-notes">
+                {row.pendingBet && <span className="monitor-flag">Bet waiting to settle</span>}
+                {row.dailyLossLimit && <span className="monitor-flag is-quiet">Daily loss limit on</span>}
+                {row.paused && <span className="monitor-flag">Paused {ago(row.pausedAt, now)}{row.pauseNote ? `: ${row.pauseNote}` : ''}</span>}
+                {!row.running && !row.paused && row.reason && row.status !== 'never' && <small>{row.reason}</small>}
+                </div></td>
+              <td className="num"><b>{naira(row.balance)}</b>{row.balanceAt && <small className="monitor-sub">{ago(row.balanceAt, now)}</small>}
+                {row.balanceHistory?.length > 1 && <button type="button" className="monitor-spark-button" onClick={() => setChartRow(row)} aria-label={`Show ${row.name || row.member}'s balance over the last 24 hours`}><Sparkline points={row.balanceHistory} /></button>}</td>
               <td className={`num ${tone(row.profit)}`}><b>{naira(row.profit, true)}</b></td>
               <td className="num">{row.wins} / {row.losses}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
               <td>{row.markets.length ? <ul className="monitor-markets">{row.markets.map(market => <li key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}>
                 <b>{market.name}</b> step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''} · {naira(market.stake)}</li>)}</ul>
                 : <span className="monitor-muted">No market switched on</span>}</td>
-              <td><div className="monitor-notes">
-                {row.pendingBet && <span className="monitor-flag">Bet waiting to settle</span>}
-                {row.dailyLossLimit && <span className="monitor-flag is-quiet">Daily loss limit on</span>}
-                {!row.running && row.reason && row.status !== 'never' && <small>{row.reason}</small>}
-              </div></td>
+              <td className="monitor-row-actions">{row.access !== 'owner' && (row.access === 'active' || row.paused) && <button type="button" className={`btn ${row.paused ? 'btn-primary' : 'monitor-danger-quiet'}`} onClick={() => setPauseRow(row)}>{row.paused ? 'Resume' : 'Pause'}</button>}</td>
             </tr>)}</tbody>
           </table></div>
         </section>}
-      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals.</p>
+      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Click a balance line to see the member’s last 24 hours.</p>
     </>}
+    <BalanceDialog row={chartRow} onClose={() => setChartRow(null)} />
+    <PauseDialog target={pauseRow} onClose={() => setPauseRow(null)} onDone={message => { setPauseRow(null); setNotice(message); setRefresh(value => value + 1); }} />
   </main>;
 }

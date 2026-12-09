@@ -7,6 +7,7 @@ const betzeroRollover = require('./betzero-rollover');
 const dailyLossLimit = require('./daily-loss-limit');
 const trialMarkets = require('./trial-market').createTrialMarkets();
 const predictionOptimizer = require('./prediction-optimizer');
+const ownerHold = require('./owner-hold');
 const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
@@ -305,7 +306,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
-    'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
+    'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
 
@@ -782,6 +783,8 @@ function snapshotSession(session) {
         sniperState: session.sniperState,
         gapEntryState: session.gapEntryState || {},
         rollover: session.rollover || null,
+        ownerHold: session.ownerHold || null,
+        balanceHistory: session.balanceHistory || [],
         config: session.config,
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
@@ -810,6 +813,8 @@ function restoreSession(session, clientId) {
     const saved = persistedSessions[clientId];
     if (!saved) return;
     session.gapEntryState = saved.gapEntryState || {};
+    if (saved.ownerHold && typeof saved.ownerHold === 'object') session.ownerHold = saved.ownerHold;
+    if (Array.isArray(saved.balanceHistory)) session.balanceHistory = saved.balanceHistory;
     if (saved.rollover && typeof saved.rollover === 'object') session.rollover = saved.rollover;
     session.automationHistory = Array.isArray(saved.automationHistory) ? saved.automationHistory.slice(0,100) : [];
     session.automationControl = { ...automationControl.state(session), ...saved.automationControl, executorAt: 0, executorToken: "" };
@@ -3809,7 +3814,7 @@ async function tick() {
                         }
                     });
 
-                    if (session.stats.isHalted) continue; 
+                    if (session.stats.isHalted || ownerHold.isPaused(session)) continue; 
                     // BetZero Single Number Rollover: its own run, independent of the other markets.
                     betzeroRollover.observe(session, predictionLog);
                     const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, pred, predictionLog) : null;
@@ -3898,6 +3903,19 @@ async function handleHttpRequest(req, res) {
             const subscriptions = require('./extension-subscriptions');
             if (!subscriptions.validRequest(req, data, PREDICTION_INGEST_SECRET)) return sendJson(res, 403, { error: 'Unauthorized.' });
             // Owner dashboard: read-only summary of every member's automation session.
+            if (data.action === 'automation-pause') {
+                const clientId = String(data.clientId || '');
+                if (!/^user_[A-Za-z0-9_-]{1,80}$/.test(clientId)) return sendJson(res, 400, { error: 'Choose a member session.' });
+                if (clientId === process.env.EXTENSION_CLIENT_ID) return sendJson(res, 400, { error: 'Your own session is not paused from here.' });
+                const known = require('./extension-key-store').readStore().users.some(user => user.clientId === clientId);
+                if (!known && !userSessions[clientId] && !persistedSessions[clientId]) return sendJson(res, 404, { error: 'That member session no longer exists.' });
+                const session = getSession(clientId);
+                if (data.paused === true) ownerHold.pause(session, data.note);
+                else if (data.paused === false) ownerHold.resume(session);
+                else return sendJson(res, 400, { error: 'Choose pause or resume.' });
+                persistSessions();
+                return sendJson(res, 200, { clientId, paused: ownerHold.isPaused(session), pausedAt: session.ownerHold?.at || null });
+            }
             if (data.action === 'automation-overview') {
                 return sendJson(res, 200, require('./automation-overview').buildOverview({
                     storeUsers: require('./extension-key-store').readStore().users,
@@ -4578,6 +4596,17 @@ async function handleHttpRequest(req, res) {
         } catch { return sendJson(res, 503, { error: 'The betting worker did not answer. Check that it is running, then refresh.' }); }
     }
 
+    if (parsedUrl.pathname === '/admin/automation-pause' && req.method === 'POST') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+        if (typeof data?.paused !== 'boolean') return sendJson(res, 400, { error: 'Choose pause or resume.' });
+        try {
+            const result = await require('./extension-subscriptions').request({ action: 'automation-pause', clientId: String(data.clientId || ''), paused: data.paused, note: String(data.note || '').slice(0, 200) }, PREDICTION_INGEST_SECRET);
+            return sendJson(res, 200, result);
+        } catch { return sendJson(res, 503, { error: 'The betting worker did not confirm the change. Refresh to see the current state, then try again.' }); }
+    }
+
     if (parsedUrl.pathname === '/admin/users' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
         const users = getSiteUsers().map(({ email, name, createdAt, plan, expiresAt, emailVerified, extensionExpiresAt }) => ({
@@ -4777,6 +4806,7 @@ async function handleHttpRequest(req, res) {
                     if (!Number.isFinite(data.balance) || data.balance < 0) return sendJson(res, 400, { error: "Invalid balance." });
                     session.stats.balanceAt = Date.now();
                     session.stats.liveAccountBalance = data.balance;
+                    ownerHold.recordBalance(session, data.balance);
 
                     if ((session.stats.initialVirtualBalance == null) && data.balance > 0) {
                         session.stats.initialVirtualBalance = data.balance;
@@ -5624,6 +5654,10 @@ async function handleHttpRequest(req, res) {
         req.on('end', () => {
             try {
                 let cfg = JSON.parse(body);
+                // The owner paused this member: no start from the extension or the website until resumed.
+                if ((cfg.running === true || cfg.dashboardAction === 'start') && ownerHold.isPaused(session)) {
+                    return sendJson(res, 423, { error: ownerHold.PAUSED_MESSAGE });
+                }
                 const controlResult = automationControl.command(session, cfg, presetSessionBusy(session), predictionLog);
                 if (controlResult?.done) { enforceSessionLimits(session); persistSessions(); return sendJson(res, 200, { ok: true, ...controlResult.result }); }
                 if (controlResult?.config) cfg = controlResult.config;
@@ -5695,7 +5729,7 @@ async function handleHttpRequest(req, res) {
                 // Only an explicit start or stop changes the running state. Saving settings from the
                 // popup and the settings sync on every Bet9ja page load send no "running" field;
                 // treating that as "run" restarted a stopped session and cleared a limit stop.
-                if (cfg.running === true) {
+                if (cfg.running === true && !ownerHold.isPaused(session)) {
                     session.stats.isHalted = false;
                     session.stats.haltReason = "";
                 } else if (cfg.running === false) {
@@ -6154,6 +6188,9 @@ function handleTelegramCommand(chatId, text) {
         stats.haltReason = "🛑 Paused via Telegram";
         sendPersonalDM(chatId, `⏸ <b>Automation Paused.</b>${balString}`);
     } 
+    else if (cmd === '/resume' && ownerHold.isPaused(targetSession)) {
+        sendPersonalDM(chatId, `⏸ ${ownerHold.PAUSED_MESSAGE}`);
+    }
     else if (cmd === '/resume') {
         stats.isHalted = false; 
         stats.haltReason = "";

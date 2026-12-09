@@ -1,6 +1,7 @@
 'use strict';
 // Owner dashboard: a read-only summary of every member's automation session (who is connected,
 // who is running, their latest Bet9ja balance, profit and steps). It never changes a session.
+const { balanceHistory } = require('./owner-hold');
 const MARKETS = { u4: 'BetZero', bet49: 'Bet49', color: 'Rainbow', sum: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const ONLINE_MS = 15000;              // the extension checks in every few seconds while Bet9ja is open
 const finite = value => Number.isFinite(Number(value)) ? Number(value) : null;
@@ -16,8 +17,13 @@ function sessionRow(session, now, live) {
             maxSteps: Number(config.maxSteps?.[key]) || 0,
             step: config.unifiedMode ? Number(session.masterState?.step) || 1 : Number(session.martingaleState?.[key]?.localStep) || 1 }));
     const running = stats.isHalted === false;
+    const paused = !!session?.ownerHold;
     return {
-        status: running && online ? 'running' : running ? 'running-offline' : online ? 'connected' : 'offline',
+        status: paused ? 'paused' : running && online ? 'running' : running ? 'running-offline' : online ? 'connected' : 'offline',
+        paused,
+        pausedAt: paused ? finite(session.ownerHold.at) : null,
+        pauseNote: paused ? String(session.ownerHold.note || '').slice(0, 200) : '',
+        balanceHistory: balanceHistory(session, now),
         running, online,
         lastSeen: executorAt || null,
         controller: control.controller === 'website' ? 'website' : 'extension',
@@ -53,11 +59,11 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             member: isOwner ? 'You (owner)' : user?.accountEmail || user?.name || 'Unlinked session',
             access,
             accessExpiresAt: user && Number.isFinite(user.expiresAt) ? user.expiresAt : null,
-            ...(session ? sessionRow(session, now, !!live[clientId]) : { status: 'never', running: false, online: false, lastSeen: null, controller: 'extension',
+            ...(session ? sessionRow(session, now, !!live[clientId]) : { status: 'never', paused: false, pausedAt: null, pauseNote: '', balanceHistory: [], running: false, online: false, lastSeen: null, controller: 'extension',
                 reason: '', balance: null, balanceAt: null, profit: 0, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, markets: [] })
         });
     }
-    const order = { running: 0, 'running-offline': 1, connected: 2, offline: 3, never: 4 };
+    const order = { running: 0, 'running-offline': 1, paused: 2, connected: 3, offline: 4, never: 5 };
     rows.sort((a, b) => order[a.status] - order[b.status] || (b.lastSeen || b.balanceAt || 0) - (a.lastSeen || a.balanceAt || 0) || a.member.localeCompare(b.member));
     const sumOf = list => Math.round(list.reduce((total, row) => total + (row.balance || 0), 0) * 100) / 100;
     // Totals count members only: the owner's own session is listed but not counted.
@@ -69,6 +75,7 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             members: rows.filter(row => row.access === 'active').length,
             connected: connected.length,
             running: members.filter(row => row.status === 'running').length,
+            paused: members.filter(row => row.paused).length,
             connectedBalance: sumOf(connected),
             profit: Math.round(members.reduce((total, row) => total + row.profit, 0) * 100) / 100
         },

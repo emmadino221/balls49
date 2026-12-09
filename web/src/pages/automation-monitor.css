@@ -12,10 +12,10 @@
 .monitor-page > *, .monitor-table-card { min-width: 0; max-width: 100%; }
 .monitor-muted { color: var(--muted); }
 
-.monitor-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md, 16px); background: var(--line); }
+.monitor-totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md, 16px); background: var(--line); }
 .monitor-totals article { display: grid; gap: 4px; align-content: start; padding: 18px; background: var(--surface); }
 .monitor-totals span { color: var(--muted); font-size: 12px; font-weight: 700; }
-.monitor-totals strong { font-family: var(--font-display, inherit); font-size: 26px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.monitor-totals strong { font-family: var(--font-display, inherit); font-size: clamp(18px, 1.6vw, 26px); letter-spacing: -.03em; white-space: nowrap; }
 .monitor-totals .is-lead strong { color: var(--monitor-accent); font-size: 38px; line-height: 1; }
 .monitor-totals small { color: var(--muted); font-size: 12px; }
 
@@ -30,12 +30,13 @@
 .monitor-updated { margin: 0 0 11px auto; color: var(--muted); font-size: 13px; }
 
 .monitor-table-wrap { position: relative; max-width: 100%; overflow-x: auto; }
-.monitor-table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 13px; }
-.monitor-table th { padding: 10px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: left; white-space: nowrap; }
-.monitor-table td { padding: 14px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.monitor-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
+.monitor-table th { padding: 10px 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: left; white-space: nowrap; }
+.monitor-table td { padding: 14px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .monitor-table tbody tr:last-child td { border-bottom: 0; }
 .monitor-table .num { text-align: right; white-space: nowrap; }
-.monitor-member { display: grid; gap: 3px; min-width: 190px; }
+.monitor-member { display: grid; gap: 3px; width: 170px; }
+.monitor-member b, .monitor-member > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .monitor-member > .monitor-access { justify-self: start; }
 .monitor-member small { color: var(--muted); overflow-wrap: anywhere; }
 .monitor-sub { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
@@ -63,16 +64,70 @@
 .monitor-markets li { white-space: nowrap; color: var(--text-secondary, var(--muted)); }
 .monitor-markets b { color: var(--ink); }
 .monitor-markets li.is-deep, .monitor-markets li.is-deep b { color: var(--monitor-down); }
-.monitor-notes { display: grid; gap: 5px; justify-items: start; max-width: 230px; }
+.monitor-notes { display: grid; gap: 5px; justify-items: start; max-width: 220px; margin-top: 8px; }
+.monitor-notes:empty { display: none; }
+.monitor-notes .monitor-flag { border-radius: 8px; white-space: normal; line-height: 1.35; padding: 2px 8px; }
 .monitor-notes small { color: var(--muted); line-height: 1.45; }
 .monitor-flag { padding: 1px 8px; border: 1px solid var(--monitor-warn); border-radius: 99px; color: var(--monitor-warn); font-size: 11px; white-space: nowrap; }
 .monitor-flag.is-quiet { border-color: var(--line); color: var(--muted); }
 
 .monitor-footnote { max-width: 720px; margin: 22px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 
-@media (max-width: 980px) { .monitor-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .monitor-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .monitor-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .monitor-totals .is-lead { grid-column: 1 / -1; }
   .monitor-updated { width: 100%; margin: 0; }
+}
+
+.monitor-totals strong.is-warn { color: var(--monitor-warn); }
+.monitor-status.is-paused { color: var(--monitor-warn); }
+.monitor-status.is-paused i { border-radius: 2px; background: var(--monitor-warn); }
+.monitor-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--monitor-accent); border-radius: 10px; background: var(--surface); }
+.monitor-icon-button { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; font-size: 20px; line-height: 1; }
+.monitor-icon-button:hover { border-color: var(--line); color: var(--ink); }
+.monitor-row-actions { text-align: right; white-space: nowrap; }
+.monitor-page .monitor-row-actions .btn { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.monitor-danger-quiet { border-color: var(--line); color: var(--monitor-down); background: transparent; }
+.monitor-danger-quiet:hover { border-color: var(--monitor-down); }
+.monitor-danger { color: #fff; background: #b91c1c; }
+.monitor-danger:hover:not(:disabled) { background: #991b1b; }
+
+/* Balance line in the table, and the 24-hour chart. */
+.monitor-spark-button { display: inline-block; margin-top: 6px; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
+.monitor-spark-button:hover { border-color: var(--line); background: var(--surface-soft); }
+.monitor-spark { display: block; width: 110px; height: 30px; }
+.monitor-spark path { fill: none; stroke: var(--monitor-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.monitor-spark circle { fill: var(--monitor-accent); }
+.monitor-chart { position: relative; touch-action: pan-y; }
+.monitor-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.monitor-grid { stroke: var(--line); stroke-width: 1; }
+.monitor-axis { fill: var(--muted); font-size: 11px; }
+.monitor-line { fill: none; stroke: var(--monitor-accent); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.monitor-cross { stroke: var(--muted); stroke-width: 1; opacity: .7; }
+.monitor-focus { fill: var(--monitor-accent); stroke: var(--surface); stroke-width: 2.5; }
+.monitor-tip { position: absolute; top: 0; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface-elevated, var(--surface)); box-shadow: 0 12px 30px rgba(0, 0, 0, .18); font-size: 12px; pointer-events: none; transform: translateX(-50%); }
+.monitor-tip span { color: var(--muted); }
+.monitor-balance-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--line); }
+.monitor-balance-stats div { padding: 10px 12px; background: var(--surface-soft); }
+.monitor-balance-stats dt { color: var(--muted); font-size: 12px; font-weight: 700; }
+.monitor-balance-stats dd { margin: 2px 0 0; font-family: var(--font-display, inherit); font-size: 17px; }
+
+/* Dialogs */
+.monitor-dialog { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg, 20px); color: var(--ink); background: var(--surface); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+.monitor-dialog-small { width: min(480px, calc(100% - 24px)); }
+.monitor-dialog::backdrop { background: rgba(3, 8, 6, .62); }
+.monitor-dialog-body { display: grid; gap: 16px; padding: 22px; }
+.monitor-dialog header, .monitor-dialog footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.monitor-dialog footer { justify-content: flex-end; }
+.monitor-dialog h2 { margin: 0; font-size: 20px; }
+.monitor-dialog p { margin: 0; color: var(--text-secondary, var(--muted)); line-height: 1.55; }
+.monitor-dialog header p { margin-top: 2px; font-size: 13px; }
+.monitor-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.monitor-dialog label small { color: var(--muted); font-weight: 500; }
+.monitor-dialog input { width: 100%; }
+.monitor-error { padding: 10px 12px; border-radius: 10px; color: var(--monitor-down) !important; background: color-mix(in srgb, var(--monitor-down) 10%, transparent); }
+@media (max-width: 640px) {
+  .monitor-balance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-axis { font-size: 20px; }
 }

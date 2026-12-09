@@ -145,7 +145,8 @@ function niceTicks(min, max, count = 4) {
   const step0 = (max - min) / count, mag = 10 ** Math.floor(Math.log10(step0));
   const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
   const ticks = [];
-  for (let v = Math.floor(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  const top = Math.ceil(max / step - 1e-9) * step;
+  for (let v = Math.floor(min / step) * step; v <= top + step * 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
   return ticks;
 }
 

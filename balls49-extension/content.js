@@ -1265,6 +1265,8 @@ async function pollOverlayData() {
         const control = stats?.automationControl;
         let resetOverlay = false;
         if (control) {
+            // The site owner paused this member: show automation as stopped here too.
+            if (control.ownerPaused) await chrome.storage.sync.set({ running: false });
             if (control.resetAt && control.resetAt > lastDashboardResetAt) {
                 lastDashboardResetAt = control.resetAt;
                 if (!control.running) {
