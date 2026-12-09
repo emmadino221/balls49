@@ -42,9 +42,21 @@ function config(s) {
     c.recoveryMode ??= 'multiplier';
     return c;
 }
-function fresh() { return { sourcePolicy: SOURCE_POLICY, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, plan: null, placed: null, lastObserved: 0, history: [], profit: 0, completed: 0, lost: 0, reason: 'Waiting for an eligible BetZero Single prediction' }; }
+function fresh() { return { sourcePolicy: SOURCE_POLICY, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, betWins: 0, betLosses: 0, plan: null, placed: null, lastObserved: 0, history: [], profit: 0, completed: 0, lost: 0, reason: 'Waiting for an eligible BetZero Single prediction' }; }
+// Settled rollover bets won / lost. States saved before these counters existed are seeded from
+// their run history (the last 50 runs) and the current run, whose settled bets have all won.
+function betCounts(st) {
+    if (Number.isSafeInteger(st.betWins) && Number.isSafeInteger(st.betLosses)) return { wins: st.betWins, losses: st.betLosses };
+    let wins = 0, losses = 0;
+    for (const h of st.history || []) {
+        const bets = Number(h.bets) || 0;
+        if (h.result === 'LOST') { wins += Math.max(0, bets - 1); losses++; } else wins += bets;
+    }
+    return { wins: wins + (Number(st.run?.bets) || 0), losses };
+}
 function state(s) {
     const st = s.rollover ||= fresh();
+    if (!Number.isSafeInteger(st.betWins) || !Number.isSafeInteger(st.betLosses)) { const c = betCounts(st); st.betWins = c.wins; st.betLosses = c.losses; }
     // Finish an already planned run without rewriting its window or its placed bet.
     // On return to idle discard the old Bet49 trigger/estimate, keeping money/history.
     if (st.sourcePolicy !== SOURCE_POLICY && !st.run && !st.plan && !st.placed) {
@@ -141,6 +153,7 @@ function observe(s, records) {
             else if (st.placed && Number(st.placed.drawId) === id) {
                 const stake = st.placed.stake, number = st.placed.number;
                 run.bets++; run.lastDraw = id;
+                if (balls.includes(number)) st.betLosses++; else st.betWins++;
                 if (balls.includes(number)) {
                     const lostStake = st.run.stakeStart;
                     closeRun(st, id, 'LOST', 0, number); st.lost++;
@@ -219,7 +232,7 @@ function view(s) {
     return { sourcePolicy: st.sourcePolicy, settings: { ...cfg }, odds: ODDS, phase: st.phase, reason: st.reason, doublings: st.doublings, estimate: st.estimate || null,
         nextStartStake: startStake(cfg, st, st.estimate?.length), recoveryLosses: st.recoveryLosses || 0, armedAt: st.armedAt,
         run: st.run ? { ...st.run, average: st.run.average } : null,
-        plan: st.plan, profit: st.profit, completed: st.completed, lost: st.lost, history: st.history.slice(0, 20) };
+        plan: st.plan, profit: st.profit, completed: st.completed, lost: st.lost, betWins: st.betWins, betLosses: st.betLosses, history: st.history.slice(0, 20) };
 }
 
-module.exports = { ODDS, MAX_STEPS, RECOVERY_MODES, collect, startStake, normalize, config, state, reset, configure, enabled, observe, decide, placed, view, windowLength, rolled };
+module.exports = { ODDS, MAX_STEPS, RECOVERY_MODES, collect, startStake, betCounts, normalize, config, state, reset, configure, enabled, observe, decide, placed, view, windowLength, rolled };

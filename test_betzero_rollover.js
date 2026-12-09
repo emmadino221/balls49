@@ -204,3 +204,15 @@ test('view: martingale needs a window length to price the next run', () => {
     assert.equal(rollover.startStake(cfg, { doublings: 1, recoveryLosses: 100 }, null), null);
     assert.equal(rollover.startStake({ ...cfg, recoveryMode: 'multiplier' }, { doublings: 2 }, null), 400);
 });
+
+test('settled rollover bets are counted won / lost, and old states are seeded from their runs', () => {
+    const { play, st } = setup();
+    play(41); play(42); play(43, { drawn: true });            // 2 wins, then a loss
+    play(44, { number: null });                                // no pick: not a bet
+    assert.deepEqual([st().betWins, st().betLosses], [2, 1]);
+    assert.deepEqual(rollover.view({ config: { rollover: rollover.config({ config: { rollover: { enabled: true, baseStake: 100 } } }) }, rollover: st() }).betWins, 2);
+    // A state saved before the counters: 1 collected run of 5 bets, 1 lost run of 3 bets, 2 bets into the current run.
+    const old = { history: [{ result: 'COMPLETE', bets: 5 }, { result: 'LOST', bets: 3 }, { result: 'STOPPED', bets: 1 }], run: { bets: 2 } };
+    assert.deepEqual(rollover.betCounts(old), { wins: 5 + 2 + 1 + 2, losses: 1 });
+    assert.equal(old.betWins, undefined);                      // counting does not change the state
+});

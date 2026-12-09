@@ -63,6 +63,7 @@
 .monitor-markets { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .monitor-markets li { white-space: nowrap; color: var(--text-secondary, var(--muted)); }
 .monitor-markets b { color: var(--ink); }
+.monitor-market-note { display: block; font-size: 0.85em; color: var(--muted); }
 .monitor-markets li.is-deep, .monitor-markets li.is-deep b { color: var(--monitor-down); }
 .monitor-notes { display: grid; gap: 5px; justify-items: start; max-width: 220px; margin-top: 8px; }
 .monitor-notes:empty { display: none; }

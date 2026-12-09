@@ -234,9 +234,9 @@ export default function AutomationMonitorPage() {
               <td className="num"><b>{naira(row.balance)}</b>{row.balanceAt && <small className="monitor-sub">{ago(row.balanceAt, now)}</small>}
                 {row.balanceHistory?.length > 1 && <button type="button" className="monitor-spark-button" onClick={() => setChartRow(row)} aria-label={`Show ${row.name || row.member}'s balance over the last 24 hours`}><Sparkline points={row.balanceHistory} /></button>}</td>
               <td className={`num ${tone(row.profit)}`}><b>{naira(row.profit, true)}</b></td>
-              <td className="num">{row.wins} / {row.losses}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
+              <td className="num">{row.wins} / {row.losses}{(row.rolloverWins > 0 || row.rolloverLosses > 0) && <small className="monitor-sub">Rollover {row.rolloverWins} / {row.rolloverLosses}</small>}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
               <td>{row.markets.length ? <ul className="monitor-markets">{row.markets.map(market => <li key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}>
-                <b>{market.name}</b> step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''} · {naira(market.stake)}</li>)}</ul>
+                <b>{market.name}</b> step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''} · {naira(market.stake)}{market.key === 'rollover' && <small className="monitor-market-note">{market.draw ? `Rolling: draw ${Math.min(market.draw.played + 1, market.draw.length)} of ${market.draw.length}` : market.phase === 'PAUSED' ? 'Paused after its last loss step' : 'Waiting for a pick'}</small>}</li>)}</ul>
                 : <span className="monitor-muted">No market switched on</span>}</td>
               <td className="monitor-row-actions">{row.access !== 'owner' && (row.access === 'active' || row.paused) && <button type="button" className={`btn ${row.paused ? 'btn-primary' : 'monitor-danger-quiet'}`} onClick={() => setPauseRow(row)}>{row.paused ? 'Resume' : 'Pause'}</button>}</td>
             </tr>)}</tbody>

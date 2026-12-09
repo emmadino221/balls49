@@ -72,3 +72,17 @@ test('the worker and website expose the overview only to the owner', () => {
     assert.ok(route.startsWith("if (parsedUrl.pathname === '/admin/automation-overview' && req.method === 'GET') {\n        if (!siteSession(req)?.admin) return sendJson(res, 401")
         || route.replace(/\r\n/g, '\n').startsWith("if (parsedUrl.pathname === '/admin/automation-overview' && req.method === 'GET') {\n        if (!siteSession(req)?.admin) return sendJson(res, 401"));
 });
+
+test('a member playing only the BZ Single Rollover shows it as a market with its bets won / lost', () => {
+    const { buildOverview } = require('./automation-overview');
+    const session = { stats: { isHalted: false, wins: 0, losses: 0 }, automationControl: { executorAt: Date.now() },
+        config: { enabledGames: {}, initialStakes: {}, rollover: { enabled: true, baseStake: 100, lossSteps: 4 } },
+        rollover: { phase: 'PLAYING', doublings: 1, run: { stakeStart: 166, stake: 182, played: 1, length: 10 }, betWins: 7, betLosses: 2, history: [] } };
+    const before = JSON.stringify(session);
+    const [row] = buildOverview({ storeUsers: [{ clientId: 'c1', accountEmail: 'roll@x.com', expiresAt: Date.now() + 1e6 }], live: { c1: session } }).rows;
+    assert.deepEqual(row.markets.map(m => [m.key, m.name, m.stake, m.step, m.maxSteps, m.draw]), [['rollover', 'BZ Single Rollover', 182, 2, 4, { played: 1, length: 10 }]]);
+    assert.deepEqual([row.wins, row.losses, row.rolloverWins, row.rolloverLosses], [7, 2, 7, 2]);
+    assert.equal(JSON.stringify(session), before);              // read only
+    session.config.rollover.enabled = false;
+    assert.deepEqual(buildOverview({ live: { c1: session } }).rows[0].markets, []);
+});

@@ -2,6 +2,7 @@
 // Owner dashboard: a read-only summary of every member's automation session (who is connected,
 // who is running, their latest Bet9ja balance, profit and steps). It never changes a session.
 const { balanceHistory } = require('./owner-hold');
+const { betCounts } = require('./betzero-rollover');
 const MARKETS = { u4: 'BetZero', bet49: 'Bet49', color: 'Rainbow', sum: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const ONLINE_MS = 15000;              // the extension checks in every few seconds while Bet9ja is open
 const finite = value => Number.isFinite(Number(value)) ? Number(value) : null;
@@ -16,6 +17,17 @@ function sessionRow(session, now, live) {
         .map(([key, name]) => ({ key, name, stake: Number(config.initialStakes[key]),
             maxSteps: Number(config.maxSteps?.[key]) || 0,
             step: config.unifiedMode ? Number(session.masterState?.step) || 1 : Number(session.martingaleState?.[key]?.localStep) || 1 }));
+    // BZ Single Rollover: its own stake, loss step and settled bets (read only, never initialised here).
+    const rolloverCfg = config.rollover || {}, rolloverState = session?.rollover || null;
+    const rollover = rolloverCfg.enabled === true && Number(rolloverCfg.baseStake) > 0;
+    const rolloverBets = rolloverState ? betCounts(rolloverState) : { wins: 0, losses: 0 };
+    if (rollover) {
+        const lossSteps = Number(rolloverCfg.lossSteps ?? (rolloverCfg.maxDoublings != null ? Number(rolloverCfg.maxDoublings) + 1 : 4)) || 0;
+        const run = rolloverState?.run;
+        markets.push({ key: 'rollover', name: 'BZ Single Rollover', stake: Number(run?.stake) || Number(run?.stakeStart) || Number(rolloverCfg.baseStake),
+            maxSteps: lossSteps, step: (Number(rolloverState?.doublings) || 0) + 1,
+            phase: rolloverState?.phase || 'WAITING', draw: run ? { played: Number(run.played) || 0, length: Number(run.length) || 0 } : null });
+    }
     const running = stats.isHalted === false;
     const paused = !!session?.ownerHold;
     return {
@@ -31,8 +43,10 @@ function sessionRow(session, now, live) {
         balance: stats.balanceAt ? finite(stats.liveAccountBalance) : null,
         balanceAt: finite(stats.balanceAt),
         profit: finite(stats.totalReturned) ?? 0,
-        wins: Number(stats.wins) || 0,
-        losses: Number(stats.losses) || 0,
+        wins: (Number(stats.wins) || 0) + rolloverBets.wins,
+        losses: (Number(stats.losses) || 0) + rolloverBets.losses,
+        rolloverWins: rolloverBets.wins,
+        rolloverLosses: rolloverBets.losses,
         currentLossStreak: Number(stats.currentLossStreak) || 0,
         dailyLossLimit: config.dailyLossLimit === true,
         pendingBet: !!session?.lastBetDetails,
