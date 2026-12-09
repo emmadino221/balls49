@@ -603,7 +603,7 @@ function getSession(clientId) {
                 dynamicStakePercent: 0, cbMaxLosses: 0, cbCooldown: 0,
                 dailyLossLimit: false,
                 optimizerGate: predictionOptimizer.normalizeGate(),
-                optimizerWaitPlay: predictionOptimizer.normalizeWaitPlay(),
+                optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -5384,9 +5384,9 @@ async function handleHttpRequest(req, res) {
             } else if (summaryBlockedKey) {
                 decisionReason = `${decisionLabels[summaryBlockedKey]} is waiting for Summary ${getSummaryGateTarget(session.config, summaryBlockedKey)} on this draw.`;
             } else if (optimizerBlockedKey && !readyKey) {
-                const waitAfter = Number(session.config.optimizerWaitPlay?.[optimizerBlockedKey]) || 0;
-                const waited = waitAfter ? predictionOptimizer.waitStreak(predictionLog, predictionOptimizer.GATE_MARKETS[optimizerBlockedKey], lastPredData?.drawId) : 0;
-                decisionReason = `${decisionLabels[optimizerBlockedKey]} is waiting for AI Optimize PLAY${waitAfter ? ` (or ${waitAfter} WAIT draws in a row: ${Math.min(waited, waitAfter)} so far)` : ''}. Progression is held.`;
+                const waitAfter = Number(session.config.optimizerLossPlay?.[optimizerBlockedKey]) || 0;
+                const lost = waitAfter ? predictionOptimizer.lossStreak(predictionLog, predictionOptimizer.GATE_MARKETS[optimizerBlockedKey], lastPredData?.drawId) : 0;
+                decisionReason = `${decisionLabels[optimizerBlockedKey]} is waiting for AI Optimize PLAY${waitAfter ? ` or ${waitAfter} prediction losses in a row (${lost} so far)` : ''}. Progression is held.`;
 
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
@@ -5829,8 +5829,8 @@ async function handleHttpRequest(req, res) {
                 if (cfg.optimizerGate && typeof cfg.optimizerGate === 'object' && !Array.isArray(cfg.optimizerGate)) {
                     session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });
                 }
-                if (cfg.optimizerWaitPlay && typeof cfg.optimizerWaitPlay === 'object' && !Array.isArray(cfg.optimizerWaitPlay)) {
-                    session.config.optimizerWaitPlay = predictionOptimizer.normalizeWaitPlay({ ...session.config.optimizerWaitPlay, ...cfg.optimizerWaitPlay });
+                if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
+                    session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
                 }
                 if (cfg.cbMaxLosses !== undefined) session.config.cbMaxLosses = validateNumber(cfg.cbMaxLosses, 0, 50, 0);
                 if (cfg.cbCooldown !== undefined) session.config.cbCooldown = validateNumber(cfg.cbCooldown, 0, 300, 0); 

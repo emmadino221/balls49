@@ -143,35 +143,37 @@ const GATE_MARKETS = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hi
 function normalizeGate(input) {
     return Object.fromEntries(Object.keys(GATE_MARKETS).map(key => [key, input?.[key] === true]));
 }
-// "Play after WAIT": per market, 0 = off, or after this many WAIT calls in a row the WAIT draw is played too.
-const MAX_WAIT_PLAY = 50;
-function normalizeWaitPlay(input) {
+// "Play after losses": per market, 0 = off. When the market's prediction has lost this many draws in a
+// row, its draws are played even when AI Optimize says WAIT, until the prediction wins; after the win
+// it waits again for a PLAY call or the same number of losses.
+const MAX_LOSS_PLAY = 50;
+function normalizeLossPlay(input) {
     return Object.fromEntries(Object.keys(GATE_MARKETS).map(key => {
         const n = Number(input?.[key]);
-        return [key, Number.isSafeInteger(n) && n >= 0 ? Math.min(MAX_WAIT_PLAY, n) : 0];
+        return [key, Number.isSafeInteger(n) && n >= 0 ? Math.min(MAX_LOSS_PLAY, n) : 0];
     }));
 }
-// WAIT calls in a row for one market, counting this draw (a WAIT) and earlier draws, newest first.
-// A PLAY ends the run. Draws with no active pick (SKIP) are passed over. Older records without a
-// saved call end the count.
-function waitStreak(history, market, drawId) {
-    let count = 1;
+// The prediction's current losing run for one market: settled LOSS results in a row before this draw,
+// newest first, whether or not they were bet. A WIN ends it. SKIP draws and draws not settled yet are
+// passed over.
+function lossStreak(history, market, drawId) {
+    let count = 0;
     for (const record of history || []) {
         if (!(Number(record?.drawId) < Number(drawId))) continue;
-        const call = record?.optimizer?.[market]?.call;
-        if (call === 'SKIP') continue;
-        if (call !== 'WAIT') break;
-        if (++count > MAX_WAIT_PLAY) break;
+        const outcome = record?.result?.[market];
+        if (outcome === 'WIN') break;
+        if (outcome !== 'LOSS') continue;
+        if (++count >= MAX_LOSS_PLAY) break;
     }
     return count;
 }
 // record: the issued prediction record for this draw (or undefined). No saved call means WAIT.
-// history: the prediction log, newest first (needed only for "play after WAIT").
+// history: the prediction log, newest first (needed only for "play after losses").
 function gateAllows(config, key, record, history, drawId = record?.drawId) {
     if (config?.optimizerGate?.[key] !== true) return true;
     if (record?.optimizer?.[GATE_MARKETS[key]]?.call === 'PLAY') return true;
-    const after = Number(config?.optimizerWaitPlay?.[key]) || 0;
-    return after > 0 && drawId != null && waitStreak(history, GATE_MARKETS[key], drawId) >= after;
+    const after = Number(config?.optimizerLossPlay?.[key]) || 0;
+    return after > 0 && drawId != null && lossStreak(history, GATE_MARKETS[key], drawId) >= after;
 }
 
-module.exports = { MARKETS, GATE_MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour, normalizeGate, gateAllows, normalizeWaitPlay, waitStreak, MAX_WAIT_PLAY };
+module.exports = { MARKETS, GATE_MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour, normalizeGate, gateAllows, normalizeLossPlay, lossStreak, MAX_LOSS_PLAY };

@@ -124,39 +124,39 @@ test('Telegram picks show the AI Optimize call under each active pick', () => {
     assert.ok(source.indexOf('predictionRecord.optimizer = predictionOptimizer.optimize(') < source.indexOf("const u4Format = pickBlock("));
 });
 
-test('play after WAIT: after N WAIT calls in a row the WAIT draw plays, until a PLAY ends the run', () => {
-    assert.deepEqual(opt.normalizeWaitPlay(), { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor1: 0 });
-    assert.deepEqual(opt.normalizeWaitPlay({ sum: 3, color: -1, u4: 2.5, bet49: 99 }), { u4: 0, bet49: 50, color: 0, sum: 3, totalColor: 0, totalColor1: 0 });
-    // Draws 100..106 for High / Low, newest first: 106 WAIT, 105 SKIP, 104 WAIT, 103 PLAY, 102 WAIT, 101 WAIT, 100 WAIT.
-    const calls = { 106: 'WAIT', 105: 'SKIP', 104: 'WAIT', 103: 'PLAY', 102: 'WAIT', 101: 'WAIT', 100: 'WAIT' };
-    const log = Object.entries(calls).map(([id, call]) => ({ drawId: id, optimizer: { hilo: { call } } })).sort((a, b) => b.drawId - a.drawId);
-    const record = id => log.find(r => r.drawId === String(id));
-    assert.equal(opt.waitStreak(log, 'hilo', 102), 3);              // 100, 101, 102
-    assert.equal(opt.waitStreak(log, 'hilo', 101), 2);
-    assert.equal(opt.waitStreak(log, 'hilo', 106), 2);              // 104, (105 skipped), 106; the PLAY at 103 ends it
-    const config = { optimizerGate: opt.normalizeGate({ sum: true }), optimizerWaitPlay: opt.normalizeWaitPlay({ sum: 3 }) };
-    assert.equal(opt.gateAllows(config, 'sum', record(101), log), false);   // 2 WAITs
-    assert.equal(opt.gateAllows(config, 'sum', record(102), log), true);    // 3rd WAIT in a row: plays
-    assert.equal(opt.gateAllows(config, 'sum', record(103), log), true);    // PLAY as usual
-    assert.equal(opt.gateAllows(config, 'sum', record(106), log), false);   // the count started again after PLAY
+test('play after losses: N prediction losses in a row let WAIT draws play until the prediction wins', () => {
+    assert.deepEqual(opt.normalizeLossPlay(), { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor1: 0 });
+    assert.deepEqual(opt.normalizeLossPlay({ sum: 3, color: -1, u4: 2.5, bet49: 99 }), { u4: 0, bet49: 50, color: 0, sum: 3, totalColor: 0, totalColor1: 0 });
+    // High / Low results, newest first. Every call is WAIT.
+    const results = { 100: 'WIN', 101: 'LOSS', 102: 'LOSS', 103: 'SKIP', 104: 'LOSS', 105: 'LOSS', 106: 'WIN', 107: 'LOSS' };
+    const log = Object.entries(results).map(([id, r]) => ({ drawId: id, result: { hilo: r }, optimizer: { hilo: { call: 'WAIT' } } })).sort((a, b) => b.drawId - a.drawId);
+    const config = { optimizerGate: opt.normalizeGate({ sum: true }), optimizerLossPlay: opt.normalizeLossPlay({ sum: 3 }) };
+    const allows = id => opt.gateAllows(config, 'sum', { drawId: String(id), optimizer: { hilo: { call: 'WAIT' } } }, log);
+    assert.equal(opt.lossStreak(log, 'hilo', 103), 2);              // 101, 102
+    assert.equal(opt.lossStreak(log, 'hilo', 105), 3);              // 101, 102, (103 skipped), 104
+    assert.equal(opt.lossStreak(log, 'hilo', 107), 0);              // the WIN at 106 ends it
+    assert.equal(allows(103), false);                               // 2 losses: still waiting
+    assert.equal(allows(105), true);                                // 3 losses in a row: plays on WAIT
+    assert.equal(allows(106), true);                                // still losing: keeps playing
+    assert.equal(allows(107), false);                               // won at 106: waits again
+    assert.equal(allows(108), false);                               // 1 loss since the win
+    assert.equal(opt.gateAllows(config, 'sum', { drawId: '107', optimizer: { hilo: { call: 'PLAY' } } }, log), true);  // PLAY always plays
     // Off (0) keeps the old rule: WAIT never plays.
-    assert.equal(opt.gateAllows({ optimizerGate: config.optimizerGate }, 'sum', record(102), log), false);
-    // A draw whose call is not saved yet counts as a WAIT for this draw.
-    assert.equal(opt.gateAllows(config, 'sum', undefined, [{ drawId: '108', optimizer: { hilo: { call: 'WAIT' } } }, { drawId: '107', optimizer: { hilo: { call: 'WAIT' } } }], 109), true);
+    assert.equal(opt.gateAllows({ optimizerGate: config.optimizerGate }, 'sum', { drawId: '106' }, log), false);
 });
 
 test('website and extension saves keep "play after WAIT"', () => {
     const fs = require('fs'), path = require('path');
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
-    assert.ok(source.includes('optimizerWaitPlay: predictionOptimizer.normalizeWaitPlay(),'));
+    assert.ok(source.includes('optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),'));
     assert.ok(source.includes('return predictionOptimizer.gateAllows(session.config, key, record, predictionLog, prediction?.drawId);'));
     const control = require('./automation-control');
     const games = ['betzero', 'bet49', 'rainbow', 'hilo', 'totalColor', 'totalColor1'];
-    const s = { config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, gapEntry: {}, optimizerGate: opt.normalizeGate({ sum: true }), optimizerWaitPlay: opt.normalizeWaitPlay({ sum: 4 }) },
+    const s = { config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, gapEntry: {}, optimizerGate: opt.normalizeGate({ sum: true }), optimizerLossPlay: opt.normalizeLossPlay({ sum: 4 }) },
         stats: { isHalted: true }, martingaleState: {}, masterState: { step: 1 }, automationControl: { controller: 'website', revision: 1, executorAt: Date.now(), executorToken: '' } };
-    assert.equal(control.settings(s).optimizerWaitPlay.sum, 4);
+    assert.equal(control.settings(s).optimizerLossPlay.sum, 4);
     const settings = { stakes: Object.fromEntries(games.map(g => [g, 0])), gameSteps: Object.fromEntries(games.map(g => [g, 0])), enabledGames: {},
-        takeProfit: 0, stopLoss: 0, hiloMultiplier: 2, sniperSettings: {}, gapEntry: {}, rollover: { enabled: false, baseStake: 100 }, optimizerGate: { sum: true }, optimizerWaitPlay: { sum: 5 } };
+        takeProfit: 0, stopLoss: 0, hiloMultiplier: 2, sniperSettings: {}, gapEntry: {}, rollover: { enabled: false, baseStake: 100 }, optimizerGate: { sum: true }, optimizerLossPlay: { sum: 5 } };
     const saved = control.command(s, { dashboardAction: 'save', revision: 1, settings }, false, []);
-    assert.equal(saved.config.optimizerWaitPlay.sum, 5);
+    assert.equal(saved.config.optimizerLossPlay.sum, 5);
 });
