@@ -143,10 +143,35 @@ const GATE_MARKETS = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hi
 function normalizeGate(input) {
     return Object.fromEntries(Object.keys(GATE_MARKETS).map(key => [key, input?.[key] === true]));
 }
+// "Play after WAIT": per market, 0 = off, or after this many WAIT calls in a row the WAIT draw is played too.
+const MAX_WAIT_PLAY = 50;
+function normalizeWaitPlay(input) {
+    return Object.fromEntries(Object.keys(GATE_MARKETS).map(key => {
+        const n = Number(input?.[key]);
+        return [key, Number.isSafeInteger(n) && n >= 0 ? Math.min(MAX_WAIT_PLAY, n) : 0];
+    }));
+}
+// WAIT calls in a row for one market, counting this draw (a WAIT) and earlier draws, newest first.
+// A PLAY ends the run. Draws with no active pick (SKIP) are passed over. Older records without a
+// saved call end the count.
+function waitStreak(history, market, drawId) {
+    let count = 1;
+    for (const record of history || []) {
+        if (!(Number(record?.drawId) < Number(drawId))) continue;
+        const call = record?.optimizer?.[market]?.call;
+        if (call === 'SKIP') continue;
+        if (call !== 'WAIT') break;
+        if (++count > MAX_WAIT_PLAY) break;
+    }
+    return count;
+}
 // record: the issued prediction record for this draw (or undefined). No saved call means WAIT.
-function gateAllows(config, key, record) {
+// history: the prediction log, newest first (needed only for "play after WAIT").
+function gateAllows(config, key, record, history, drawId = record?.drawId) {
     if (config?.optimizerGate?.[key] !== true) return true;
-    return record?.optimizer?.[GATE_MARKETS[key]]?.call === 'PLAY';
+    if (record?.optimizer?.[GATE_MARKETS[key]]?.call === 'PLAY') return true;
+    const after = Number(config?.optimizerWaitPlay?.[key]) || 0;
+    return after > 0 && drawId != null && waitStreak(history, GATE_MARKETS[key], drawId) >= after;
 }
 
-module.exports = { MARKETS, GATE_MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour, normalizeGate, gateAllows };
+module.exports = { MARKETS, GATE_MARKETS, optimize, clean, scoreboard, zScore, nigeriaHour, normalizeGate, gateAllows, normalizeWaitPlay, waitStreak, MAX_WAIT_PLAY };
