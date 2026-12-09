@@ -4587,10 +4587,13 @@ async function handleHttpRequest(req, res) {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
         try {
             const overview = await require('./extension-subscriptions').request({ action: 'automation-overview' }, PREDICTION_INGEST_SECRET);
-            // Add each member's name from their website account.
+            // Add each member's name from their website account, then hide all but the first
+            // three letters of names and email addresses (the owner asked not to see them in full).
+            const { maskName, maskEmail } = require('./automation-overview');
             for (const row of overview.rows || []) {
                 const user = row.member.includes('@') ? getSiteUser(row.member) : null;
-                row.name = user?.name || null;
+                row.name = user?.name ? maskName(user.name) : null;
+                if (row.access !== 'owner') row.member = maskEmail(row.member);
             }
             return sendJson(res, 200, overview);
         } catch { return sendJson(res, 503, { error: 'The betting worker did not answer. Check that it is running, then refresh.' }); }

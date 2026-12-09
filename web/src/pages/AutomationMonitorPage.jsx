@@ -117,6 +117,77 @@ function BalanceDialog({ row, onClose }) {
   </dialog>;
 }
 
+// Bet slips: what each member's automation placed, as the worker recorded it.
+const GAME_NAMES = { betzero: 'BetZero', bet49: 'Bet49', rainbow: 'Rainbow', hilo: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color', totalColor2: 'Total Color 2-way', betzeroSingle: 'BZ Single Rollover' };
+const COLORS = { red: 'Red', blue: 'Blue', green: 'Green', black: 'No winning colour', yellow: 'Gold' };
+const RESULT_LABEL = { WIN: 'Won', LOSS: 'Lost', PENDING: 'Waiting', SKIP: 'Skipped', UNKNOWN: 'Unknown' };
+const ballShade = n => n === 49 ? 'yellow' : n % 3 === 1 ? 'red' : n % 3 === 2 ? 'blue' : 'green';
+const isBall = v => /^\d{1,2}$/.test(String(v).trim()) && Number(v) >= 1 && Number(v) <= 49;
+function slipResult(slip) {
+  const results = slip.games.map(g => g.result);
+  if (!results.length) return 'UNKNOWN';
+  if (results.includes('PENDING')) return 'PENDING';
+  if (results.every(r => r === 'WIN')) return 'WIN';
+  if (results.every(r => r === 'LOSS')) return 'LOSS';
+  return results.includes('WIN') ? 'PART' : 'UNKNOWN';
+}
+const SLIP_LABEL = { ...RESULT_LABEL, PART: 'Part won' };
+function Picks({ values, limit = 10 }) {
+  if (!values?.length) return <span className="monitor-muted">–</span>;
+  const shown = values.slice(0, limit);
+  return <span className="monitor-picks">{shown.map((v, i) => isBall(v) ? <i key={i} className={`monitor-ball is-${ballShade(Number(v))}`} title={`Ball ${v}`}>{Number(v)}</i>
+    : COLORS[String(v).toLowerCase()] ? <span key={i} className={`monitor-chip is-${String(v).toLowerCase()}`}><i aria-hidden="true" />{COLORS[String(v).toLowerCase()]}</span>
+    : <span key={i} className="monitor-tag">{String(v)}</span>)}{values.length > limit && <small>+{values.length - limit}</small>}</span>;
+}
+const slipStake = slip => slip.games.reduce((total, g) => total + (g.stake || 0), 0);
+
+// The newest slip in the table: draw, result and picks, opening the member's slips.
+function SlipCell({ row, now, onOpen }) {
+  const slip = row.slips?.[0];
+  if (!slip) return <span className="monitor-muted">No bets yet</span>;
+  const result = slipResult(slip);
+  return <button type="button" className="monitor-slip-button" onClick={onOpen} aria-label={`Show ${row.name || row.member}'s bet slips`}>
+    <span className="monitor-slip-line"><b>#{slip.drawId}</b><span className={`monitor-result is-${result.toLowerCase()}`}>{SLIP_LABEL[result]}</span></span>
+    <Picks values={slip.games.flatMap(g => g.selections)} limit={4} />
+    <small className="monitor-sub">{naira(slipStake(slip))} · {ago(slip.at, now) || ''}</small>
+  </button>;
+}
+
+function SlipDialog({ row, now, onClose }) {
+  const ref = useDialog(!!row);
+  const slips = row?.slips || [];
+  const [latest, ...older] = slips;
+  const settled = slips.flatMap(s => s.games).filter(g => g.result === 'WIN' || g.result === 'LOSS');
+  const won = settled.filter(g => g.result === 'WIN').length;
+  return <dialog ref={ref} className="monitor-dialog" onClose={onClose} aria-labelledby="monitor-slip-title">
+    {row && <div className="monitor-dialog-body">
+      <header><div><h2 id="monitor-slip-title">{row.name || row.member}</h2><p>Bets placed by their automation, newest first</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
+      {!latest ? <p className="monitor-muted">No bets recorded yet. Slips appear here once their extension places a bet.</p> : <>
+        <article className="monitor-slip">
+          <header><div><span>{slipResult(latest) === 'PENDING' ? 'Playing now' : 'Latest bet'}</span><b>Draw #{latest.drawId}</b></div><span className={`monitor-result is-${slipResult(latest).toLowerCase()}`}>{SLIP_LABEL[slipResult(latest)]}</span></header>
+          <ul>{latest.games.map((g, i) => <li key={i}>
+            <div><b>{GAME_NAMES[g.game] || g.game}</b><Picks values={g.selections} /></div>
+            <div className="num"><b>{naira(g.stake)}</b>{g.selections.length > 1 && g.unitStake ? <small>{naira(g.unitStake)} each</small> : null}<span className={`monitor-result is-${g.result.toLowerCase()}`}>{RESULT_LABEL[g.result]}</span></div>
+          </li>)}</ul>
+          <footer><span>Total stake</span><b>{naira(slipStake(latest))}</b><small>{latest.at ? new Date(latest.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</small></footer>
+        </article>
+        {settled.length > 0 && <p className="monitor-slip-summary">Last {slips.length} slips: <b>{won}</b> bets won, <b>{settled.length - won}</b> lost{settled.length ? ` (${Math.round(won / settled.length * 100)}% won)` : ''}.</p>}
+        {older.length > 0 && <div className="monitor-slip-history"><table>
+          <caption className="sr-only">Earlier bet slips</caption>
+          <thead><tr><th scope="col">Draw</th><th scope="col">Markets and picks</th><th scope="col" className="num">Stake</th><th scope="col">Result</th></tr></thead>
+          <tbody>{older.map(slip => <tr key={slip.drawId}>
+            <td>#{slip.drawId}<small className="monitor-sub">{ago(slip.at, now)}</small></td>
+            <td>{slip.games.map((g, i) => <div key={i} className="monitor-slip-game"><span>{GAME_NAMES[g.game] || g.game}</span><Picks values={g.selections} limit={6} /></div>)}</td>
+            <td className="num">{naira(slipStake(slip))}</td>
+            <td><span className={`monitor-result is-${slipResult(slip).toLowerCase()}`}>{SLIP_LABEL[slipResult(slip)]}</span></td>
+          </tr>)}</tbody>
+        </table></div>}
+        <p className="monitor-muted">The last {slips.length} draws their automation played. Check a member’s own Bet9ja history for the exact slip.</p>
+      </>}
+    </div>}
+  </dialog>;
+}
+
 function PauseDialog({ target, onClose, onDone }) {
   const ref = useDialog(!!target);
   const [note, setNote] = useState('');
@@ -153,6 +224,7 @@ export default function AutomationMonitorPage() {
   const [refresh, setRefresh] = useState(0);
   const [chartRow, setChartRow] = useState(null);
   const [pauseRow, setPauseRow] = useState(null);
+  const [slipId, setSlipId] = useState(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -215,7 +287,7 @@ export default function AutomationMonitorPage() {
         : !rows.length ? <section className="content-card"><h2>No members match</h2><p>Nobody matches this search and status.</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
         : <section className="content-card monitor-table-card">
           <div className="monitor-table-wrap"><table className="monitor-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Profit</th><th scope="col" className="num">Won / lost</th><th scope="col">Markets (step reached / max)</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Profit</th><th scope="col" className="num">Won / lost</th><th scope="col">Latest bet</th><th scope="col">Markets</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.clientId}>
               <td><div className="monitor-member">
                 <b title={row.name || row.member}>{row.name || row.member}</b>
@@ -235,16 +307,18 @@ export default function AutomationMonitorPage() {
                 {row.balanceHistory?.length > 1 && <button type="button" className="monitor-spark-button" onClick={() => setChartRow(row)} aria-label={`Show ${row.name || row.member}'s balance over the last 24 hours`}><Sparkline points={row.balanceHistory} /></button>}</td>
               <td className={`num ${tone(row.profit)}`}><b>{naira(row.profit, true)}</b></td>
               <td className="num">{row.wins} / {row.losses}{(row.rolloverWins > 0 || row.rolloverLosses > 0) && <small className="monitor-sub">Rollover {row.rolloverWins} / {row.rolloverLosses}</small>}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
+              <td><SlipCell row={row} now={now} onOpen={() => setSlipId(row.clientId)} /></td>
               <td>{row.markets.length ? <ul className="monitor-markets">{row.markets.map(market => <li key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}>
-                <b>{market.name}</b> step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''} · {naira(market.stake)}{market.key === 'rollover' && <small className="monitor-market-note">{market.draw ? `Rolling: draw ${Math.min(market.draw.played + 1, market.draw.length)} of ${market.draw.length}` : market.phase === 'PAUSED' ? 'Paused after its last loss step' : 'Waiting for a pick'}</small>}</li>)}</ul>
+                <b>{market.name}</b><span><span className="monitor-keep">Step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''}</span> · <span className="monitor-keep">{naira(market.stake)}</span></span>{market.key === 'rollover' && <small className="monitor-market-note">{market.draw ? `Rolling: draw ${Math.min(market.draw.played + 1, market.draw.length)} of ${market.draw.length}` : market.phase === 'PAUSED' ? 'Paused after its last loss step' : 'Waiting for a pick'}</small>}</li>)}</ul>
                 : <span className="monitor-muted">No market switched on</span>}</td>
               <td className="monitor-row-actions">{row.access !== 'owner' && (row.access === 'active' || row.paused) && <button type="button" className={`btn ${row.paused ? 'btn-primary' : 'monitor-danger-quiet'}`} onClick={() => setPauseRow(row)}>{row.paused ? 'Resume' : 'Pause'}</button>}</td>
             </tr>)}</tbody>
           </table></div>
         </section>}
-      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Click a balance line to see the member’s last 24 hours.</p>
+      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Click a balance line to see the member’s last 24 hours, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
     </>}
     <BalanceDialog row={chartRow} onClose={() => setChartRow(null)} />
+    <SlipDialog row={slipId ? overview?.rows.find(row => row.clientId === slipId) || null : null} now={now} onClose={() => setSlipId(null)} />
     <PauseDialog target={pauseRow} onClose={() => setPauseRow(null)} onDone={message => { setPauseRow(null); setNotice(message); setRefresh(value => value + 1); }} />
   </main>;
 }

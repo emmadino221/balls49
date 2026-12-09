@@ -86,3 +86,23 @@ test('a member playing only the BZ Single Rollover shows it as a market with its
     session.config.rollover.enabled = false;
     assert.deepEqual(buildOverview({ live: { c1: session } }).rows[0].markets, []);
 });
+
+test('names and email addresses show only their first three letters', () => {
+    const { maskName, maskEmail } = require('./automation-overview');
+    assert.equal(maskEmail('chioma.eze@gmail.com'), 'chi******@gmail.com');
+    assert.equal(maskEmail('ab@x.com'), 'a***@x.com');                  // very short: one letter
+    assert.equal(maskEmail('Unlinked session'), 'Unlinked session');   // a label, not an address
+    assert.equal(maskName('Tunde Bello'), 'Tun******');
+    assert.equal(maskName(null), null);
+});
+
+test('each row carries the member\'s recent bet slips as plain picks, newest first', () => {
+    const { buildOverview } = require('./automation-overview');
+    const history = Array.from({ length: 30 }, (_, i) => ({ drawId: String(900 - i), at: 1000 - i,
+        games: [{ game: 'rainbow', unitStake: 100, stake: 100, selections: { topColors: ['red'], probabilities: { red: .5 } }, result: i ? 'WIN' : 'PENDING' }] }));
+    const session = { stats: { isHalted: true }, config: {}, automationHistory: history };
+    const [row] = buildOverview({ live: { c1: session } }).rows;
+    assert.equal(row.slips.length, 20);
+    assert.deepEqual(row.slips[0], { drawId: '900', at: 1000, games: [{ game: 'rainbow', selections: ['red'], stake: 100, unitStake: 100, result: 'PENDING' }] });
+    assert.deepEqual(buildOverview({ storeUsers: [{ clientId: 'n', accountEmail: 'a@b.c', expiresAt: Date.now() + 1e6 }] }).rows[0].slips, []);
+});

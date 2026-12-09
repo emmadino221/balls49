@@ -5,6 +5,35 @@ const { balanceHistory } = require('./owner-hold');
 const { betCounts } = require('./betzero-rollover');
 const MARKETS = { u4: 'BetZero', bet49: 'Bet49', color: 'Rainbow', sum: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const ONLINE_MS = 15000;              // the extension checks in every few seconds while Bet9ja is open
+const SLIPS = 20;                     // recent bet slips sent per member
+// Owner view privacy: only the first three letters of a name or email address are shown.
+function maskText(text) {
+    const value = String(text || '');
+    if (!value) return value;
+    const keep = Math.min(3, Math.max(1, value.length - 1));
+    return value.slice(0, keep) + '*'.repeat(Math.min(6, Math.max(3, value.length - keep)));
+}
+function maskName(name) {
+    return name ? maskText(String(name).trim()) : name;
+}
+function maskEmail(email) {
+    const value = String(email || ''), at = value.lastIndexOf('@');
+    return at > 0 ? maskText(value.slice(0, at)) + value.slice(at) : value;   // labels such as 'Unlinked session' are not addresses
+}
+// A pick as plain values: ball numbers, colour names or a short label (never a whole prediction object).
+function picks(value) {
+    const list = value == null ? [] : Array.isArray(value) ? value
+        : typeof value === 'object' ? value.topColors || value.top2 || value.top1 || (value.key ? [value.key] : []) : [value];
+    return list.filter(v => ['string', 'number'].includes(typeof v)).slice(0, 10).map(v => typeof v === 'string' ? v.slice(0, 24) : v);
+}
+// The member's recent bet slips (newest first), from the automation history the worker keeps.
+function slips(session) {
+    return (Array.isArray(session?.automationHistory) ? session.automationHistory : []).slice(0, SLIPS).map(slip => ({
+        drawId: String(slip.drawId), at: finite(slip.at),
+        games: (Array.isArray(slip.games) ? slip.games : []).map(game => ({ game: String(game.game), selections: picks(game.selections),
+            stake: finite(game.stake) ?? 0, unitStake: finite(game.unitStake) ?? 0, result: ['WIN', 'LOSS', 'PENDING', 'SKIP'].includes(game.result) ? game.result : 'UNKNOWN' }))
+    }));
+}
 const finite = value => Number.isFinite(Number(value)) ? Number(value) : null;
 
 // One session (live in memory or restored from the saved state file) as a dashboard row.
@@ -50,6 +79,7 @@ function sessionRow(session, now, live) {
         currentLossStreak: Number(stats.currentLossStreak) || 0,
         dailyLossLimit: config.dailyLossLimit === true,
         pendingBet: !!session?.lastBetDetails,
+        slips: slips(session),
         markets
     };
 }
@@ -74,7 +104,7 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             access,
             accessExpiresAt: user && Number.isFinite(user.expiresAt) ? user.expiresAt : null,
             ...(session ? sessionRow(session, now, !!live[clientId]) : { status: 'never', paused: false, pausedAt: null, pauseNote: '', balanceHistory: [], running: false, online: false, lastSeen: null, controller: 'extension',
-                reason: '', balance: null, balanceAt: null, profit: 0, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, markets: [] })
+                reason: '', balance: null, balanceAt: null, profit: 0, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, slips: [], markets: [] })
         });
     }
     const order = { running: 0, 'running-offline': 1, paused: 2, connected: 3, offline: 4, never: 5 };
@@ -97,4 +127,4 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
     };
 }
 
-module.exports = { MARKETS, ONLINE_MS, buildOverview, sessionRow };
+module.exports = { MARKETS, ONLINE_MS, buildOverview, sessionRow, maskName, maskEmail };
