@@ -2,7 +2,7 @@ import '../../balls49-extension/tc1-staking.js';
 import '../../balls49-extension/bet49-staking.js';
 
 export const simulationGames = [
-  ['betzero', 'BetZero', 1.65], ['bet49', 'Bet49', 7.8], ['rainbow', 'Rainbow', 1.5],
+  ['betzero', 'BetZero', 1.65], ['betzeroSingle', 'BetZero Single', 1.1], ['bet49', 'Bet49', 7.8], ['rainbow', 'Rainbow', 1.5],
   ['hilo', 'High / Low', 2], ['totalColor', 'Total Color 3-way', 3.8],
   ['totalColor1', 'Winning Color', 3.8],
 ];
@@ -43,6 +43,8 @@ export function simulateHistory(records, game, base, mode) {
     else if (step > 1) {
       if (game === 'hilo') stake = money(base * Math.pow(mode === '1.4' ? 1.4 : 2, step - 1));
       else if (game === 'totalColor') stake = money(cycleLoss / .8);
+      // Accumulating profit (BetZero Single): the target grows by one base stake per loss, as in the calculator.
+      else if (mode === 'accumulating') stake = money((cycleLoss + base * (odds - 1) + (step - 1) * base) / (odds - 1));
       else stake = money((cycleLoss + base * (odds - 1)) / (odds - 1));
     }
     const cost = money(stake * count), payout = money(stake * odds * hits);
