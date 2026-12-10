@@ -5,7 +5,8 @@ import './assistant-chat.css';
 // Member AI assistant: a chat panel on every page for signed-in members the owner has turned it on
 // for (the owner always has it). The conversation lives in this browser tab only; the server keeps
 // no copy. Answers stream in as they are written.
-const STORAGE_KEY = 'emmy-assistant-chat', GAME_KEY = 'emmy-assistant-game';
+const STORAGE_KEY = 'emmy-assistant-chat', GAME_KEY = 'emmy-assistant-game', TIPS_KEY = 'emmy-assistant-auto-tips';
+const TIP_POLL_MS = 5000;
 // The game the member wants suggestions for. '' = all games.
 const GAMES = [
   ['', '🎲', 'All games'],
@@ -45,8 +46,21 @@ function splitAnswer(content, streaming) {
 function loadChat() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content) : [];
+    return Array.isArray(saved) ? saved.filter(m => ((m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content)
+      || (m.role === 'tip' && m.tip && Number.isFinite(m.draw))) : [];
   } catch { return []; }
+}
+
+// An automatic tip for one draw: the assistant's own call, worked out on the server.
+function TipCard({ draw, tip }) {
+  const noPick = !tip.play || /^No pick/.test(tip.play);
+  return <div className="assistant-tip" role="status">
+    <p className="assistant-tip-head">🔔 Draw #{draw} – {tip.name}</p>
+    {!tip.inPlan ? <p>🔒 The live pick for this game comes with a plan that includes it.</p>
+      : tip.call === 'PLAY' ? <p>🟢 <strong>PLAY</strong> – {tip.play}</p>
+      : <p>🔴 <strong>WAIT</strong>{noPick ? '' : ' this draw'}</p>}
+    {tip.why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
+  </div>;
 }
 
 // Bold (**text**) inside a line, without inserting HTML.
@@ -81,6 +95,9 @@ export default function AssistantChat({ session }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadChat);
   const [game, setGame] = useState(loadGame);
+  const [autoTips, setAutoTips] = useState(() => { try { return localStorage.getItem(TIPS_KEY) === 'on'; } catch { return false; } });
+  const [unseen, setUnseen] = useState(0);
+  const busyRef = useRef(false), openRef = useRef(false), tipDraw = useRef(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -98,8 +115,33 @@ export default function AssistantChat({ session }) {
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40))); } catch { /* the chat still works without storage */ }
   }, [messages]);
 
-  useEffect(() => { try { sessionStorage.setItem(GAME_KEY, game); } catch { /* optional */ } }, [game]);
-  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => { try { sessionStorage.setItem(GAME_KEY, game); } catch { /* optional */ } tipDraw.current = null; }, [game]);
+  useEffect(() => { try { localStorage.setItem(TIPS_KEY, autoTips ? 'on' : 'off'); } catch { /* optional */ } tipDraw.current = null; }, [autoTips]);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => { openRef.current = open; if (open) { setUnseen(0); input.current?.focus(); } }, [open]);
+  // Auto tips: ask the server every few seconds while the page is visible; add a tip when a new draw opens.
+  // Never while an answer is arriving (the answer is always the last message).
+  useEffect(() => {
+    if (!autoTips || !status?.available) return undefined;
+    let active = true, timer;
+    async function poll() {
+      if (!active) return;
+      if (document.visibilityState === 'visible' && !busyRef.current) {
+        try {
+          const result = await apiRequest(`/account/assistant/tip${game ? `?market=${game}` : ''}`);
+          if (active && result.ready && result.draw !== tipDraw.current && !busyRef.current) {
+            tipDraw.current = result.draw;
+            setMessages(current => current.some(m => m.role === 'tip' && m.draw === result.draw && m.game === game) ? current
+              : [...current, { role: 'tip', draw: result.draw, game, tip: result.tip }]);
+            if (!openRef.current) setUnseen(count => count + 1);
+          }
+        } catch { /* try again on the next round */ }
+      }
+      if (active) timer = setTimeout(poll, TIP_POLL_MS);
+    }
+    poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [autoTips, game, status?.available]);
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, waiting, open]);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -117,9 +159,12 @@ export default function AssistantChat({ session }) {
     if (!question || busy) return;
     if (!status.available) { setNotice(status.configured ? 'The assistant is switched off. Turn it on in the owner workspace.' : 'The assistant needs an Anthropic API key on the website server before it can answer.'); return; }
     const history = [...messages, { role: 'user', content: question }];
+    // Tips are not part of the conversation with the assistant.
+    const conversation = history.filter(m => m.role === 'user' || m.role === 'assistant');
     setMessages(history);
     setDraft('');
     setNotice('');
+    busyRef.current = true;
     setBusy(true);
     setWaiting(true);
     const controller = new AbortController();
@@ -129,7 +174,7 @@ export default function AssistantChat({ session }) {
       const response = await fetch(`${API_BASE}/account/assistant`, {
         method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-12), market: game || undefined }),
+        body: JSON.stringify({ messages: conversation.slice(-12), market: game || undefined }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -156,6 +201,7 @@ export default function AssistantChat({ session }) {
         setNotice(error.message);
       }
     } finally {
+      busyRef.current = false;
       setBusy(false);
       setWaiting(false);
       abort.current = null;
@@ -176,6 +222,7 @@ export default function AssistantChat({ session }) {
       onClick={() => (open ? close() : setOpen(true))}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></svg>
       <span>{open ? 'Close assistant' : 'Ask the assistant'}</span>
+      {!open && unseen > 0 && <b className="assistant-badge" aria-label={`${unseen} new ${unseen === 1 ? 'tip' : 'tips'}`}>{unseen > 9 ? '9+' : unseen}</b>}
     </button>
     {open && <section id="assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title"
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
@@ -195,15 +242,22 @@ export default function AssistantChat({ session }) {
         {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={game === id} disabled={busy}
           onClick={() => setGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
       </div>
+      <div className="assistant-tips-bar">
+        <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} onClick={() => setAutoTips(on => !on)}>
+          <span aria-hidden="true">{autoTips ? '🔔' : '🔕'}</span>Auto tips: {autoTips ? 'On' : 'Off'}
+        </button>
+        <span>{autoTips ? `A tip for ${GAMES.find(([id]) => id === game)[2]} appears every new draw.` : 'Turn on for a tip every draw. Free.'}</span>
+      </div>
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
           <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick a game above, then ask me what to play, how your sessions went, or how a feature works.</p>
           <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
+          if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tip={message.tip} />;
           if (!message.content) return null;
           if (message.role === 'user') return <div key={i} className="assistant-message is-user"><p>{message.content}</p></div>;
-          const last = i === messages.length - 1;
+          const last = i === messages.findLastIndex(m => m.role === 'assistant');
           const { text, next } = splitAnswer(message.content, busy && last);
           return <React.Fragment key={i}>
             {text && <div className="assistant-message is-assistant"><Answer text={text} /></div>}

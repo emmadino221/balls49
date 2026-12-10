@@ -311,7 +311,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
-    'GET /account/assistant', 'POST /account/assistant', 'GET /admin/assistant', 'POST /admin/assistant',
+    'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
@@ -511,7 +511,7 @@ function assistantLiveDraw(session, insights, markets = ASSISTANT_MARKETS) {
         const play = require('./ai-assistant').playText(market, picks[market]);
         const own = insights?.markets?.[market]?.ownCall;
         out[market] = { in_plan: true, play: play || 'No pick for this draw (SKIP)',
-            call: play ? own?.call || 'WAIT' : 'WAIT', why: play ? own?.reasons || [] : ['no pick this draw'], against: play ? own?.against || [] : [] };
+            call: play ? own?.call || 'WAIT' : 'WAIT', score: play ? own?.score ?? 0 : null, why: play ? own?.reasons || [] : ['no pick this draw'], against: play ? own?.against || [] : [] };
     }
     return { draw: Number(lastPrediction.drawId), next_draw: Number(lastPrediction.drawId) + 1, seconds_left: secondsLeft, markets: out };
 }
@@ -4406,6 +4406,33 @@ async function handleHttpRequest(req, res) {
                 return sendJson(res, 200, { ok: true, deleted: tradeJournal.clear(account) });
             }
         }
+    }
+
+    // Auto tips: the assistant's own call for the open draw, worked out on the server without Claude,
+    // so it is free and does not count towards the daily questions. The chat asks every few seconds
+    // while auto tips are on and shows a tip when a new draw opens.
+    if (parsedUrl.pathname === '/account/assistant/tip' && req.method === 'GET') {
+        const session = siteSession(req);
+        const account = session?.admin ? aiAssistant.OWNER : session?.email;
+        if (!account) return sendJson(res, 401, { error: 'Sign in to use the assistant.' });
+        if (!aiAssistant.status(account).available) return sendJson(res, 403, { error: 'The assistant is not turned on for your account.' });
+        if (!allowSiteAuthAttempt(req, res, [{ scope: 'assistant-tip', identity: account, limit: 40, windowMs: 60000 }])) return;
+        const insights = require('./assistant-insights').cachedInsights(predictionLog);
+        const names = require('./assistant-insights').MARKET_NAMES;
+        const focus = ASSISTANT_MARKETS.includes(parsedUrl.searchParams.get('market')) ? parsedUrl.searchParams.get('market') : null;
+        const live = assistantLiveDraw(session, insights, focus ? [focus] : ASSISTANT_MARKETS);
+        if (!live.markets) return sendJson(res, 200, { ready: false });
+        const tip = (market, m) => ({ market, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
+            call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [] });
+        let chosen;
+        if (focus) chosen = tip(focus, live.markets[focus]);
+        else {
+            // All games: the PLAY with the highest score, else a WAIT for everything.
+            const plays = Object.entries(live.markets).filter(([, m]) => m.in_plan && m.call === 'PLAY').sort((a, b) => b[1].score - a[1].score);
+            chosen = plays.length ? tip(plays[0][0], plays[0][1])
+                : { market: null, name: 'All games', inPlan: true, play: null, call: 'WAIT', why: ['no game has a clear edge over luck this draw'] };
+        }
+        return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tip: chosen });
     }
 
     // AI assistant chat. The owner always has it; a member once the owner turns it on for them.
