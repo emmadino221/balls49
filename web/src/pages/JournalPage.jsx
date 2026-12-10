@@ -359,7 +359,11 @@ export default function JournalPage() {
   useEffect(() => {
     let active = true;
     apiRequest('/account/journal')
-      .then(result => active && setState({ entries: result.entries || [] }))
+      .then(result => {
+        if (!active) return;
+        setState({ entries: result.entries || [] });
+        if (result.imported > 0) setNotice(`Added ${result.imported} automation session${result.imported === 1 ? '' : 's'} to your journal. Edit ${result.imported === 1 ? 'it' : 'them'} to add your mood and notes.`);
+      })
       .catch(error => active && setState(error.status === 401 ? { signedOut: true } : { error: error.message }));
     return () => { active = false; };
   }, []);
@@ -376,7 +380,7 @@ export default function JournalPage() {
   const openEdit = entry => {
     setForm({ id: entry.id, playedAt: toLocalInput(entry.playedAt), market: entry.market, startCapital: String(entry.startCapital), endCapital: String(entry.endCapital),
       baseStake: String(entry.baseStake), staking: entry.staking || 'martingale', maxStep: String(entry.maxStep), bets: entry.bets ?? '', wins: entry.wins ?? '', mood: entry.mood || '',
-      followedPlan: entry.followedPlan === null ? '' : entry.followedPlan ? 'yes' : 'no', note: entry.note || '' });
+      followedPlan: entry.followedPlan === null ? '' : entry.followedPlan ? 'yes' : 'no', note: entry.note || '', source: entry.source });
     setDialogError(''); setDialog('entry');
   };
   async function save() {
@@ -480,7 +484,7 @@ export default function JournalPage() {
             <thead><tr><th scope="col">Played</th><th scope="col">Market</th><th scope="col" className="num">Start</th><th scope="col" className="num">Base stake</th><th scope="col" className="num">Top step</th><th scope="col" className="num">End</th><th scope="col" className="num">Result</th><th scope="col">Notes</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{filtered.map(e => <tr key={e.id}>
               <td>{dateLabel(e.playedAt)}</td>
-              <td>{MARKET_NAME[e.market]}{e.staking === 'accumulating' && <small className="journal-tag is-plan">Accumulating</small>}{e.mood && <small className="journal-tag">{MOOD_NAME[e.mood]}</small>}{e.followedPlan === false && <small className="journal-tag is-warning">Off plan</small>}</td>
+              <td>{MARKET_NAME[e.market]}{e.source === 'automation' && <small className="journal-tag is-auto" title="Added automatically when your automation stopped">Automation</small>}{e.staking === 'accumulating' && <small className="journal-tag is-plan">Accumulating</small>}{e.mood && <small className="journal-tag">{MOOD_NAME[e.mood]}</small>}{e.followedPlan === false && <small className="journal-tag is-warning">Off plan</small>}</td>
               <td className="num">{naira(e.startCapital)}</td><td className="num">{naira(e.baseStake)}</td>
               <td className="num"><span className={`journal-step-pill${e.maxStep >= 6 ? ' is-deep' : ''}`}>{e.maxStep}</span></td>
               <td className="num">{naira(e.endCapital)}</td>

@@ -207,3 +207,5 @@
   /* Chart text is in drawing units, so it shrinks with the chart: enlarge it on phones. */
   .journal-axis { font-size: 22px; }
 }
+
+.journal-tag.is-auto { border-color: var(--journal-accent); color: var(--journal-accent); }

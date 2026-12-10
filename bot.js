@@ -4,6 +4,7 @@ const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
 const betzeroRollover = require('./betzero-rollover');
+const tradingRuns = require('./trading-runs');
 const dailyLossLimit = require('./daily-loss-limit');
 const trialMarkets = require('./trial-market').createTrialMarkets();
 const predictionOptimizer = require('./prediction-optimizer');
@@ -788,6 +789,8 @@ function snapshotSession(session) {
         balanceHistory: session.balanceHistory || [],
         monitorSession: session.monitorSession || null,
         pastSessions: session.pastSessions || [],
+        tradingRun: session.tradingRun || null,
+        journalRuns: session.journalRuns || [],
         config: session.config,
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
@@ -820,6 +823,8 @@ function restoreSession(session, clientId) {
     if (Array.isArray(saved.balanceHistory)) session.balanceHistory = saved.balanceHistory;
     if (saved.monitorSession && typeof saved.monitorSession === 'object') session.monitorSession = saved.monitorSession;
     if (Array.isArray(saved.pastSessions)) session.pastSessions = saved.pastSessions;
+    if (saved.tradingRun && typeof saved.tradingRun === 'object') session.tradingRun = saved.tradingRun;
+    if (Array.isArray(saved.journalRuns)) session.journalRuns = saved.journalRuns;
     if (saved.rollover && typeof saved.rollover === 'object') session.rollover = saved.rollover;
     session.automationHistory = Array.isArray(saved.automationHistory) ? saved.automationHistory.slice(0,100) : [];
     session.automationControl = { ...automationControl.state(session), ...saved.automationControl, executorAt: 0, executorToken: "" };
@@ -3036,6 +3041,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
     const r = pLogItem.result;
     if (!r) return;
     automationControl.settle(session, pLogItem);
+    tradingRuns.observe(session);
 
     // Pre-midnight bets settle outside processUpdates after their public history is
     // cleared. Still apply their actual outcome to this session's sniper cycle.
@@ -3575,7 +3581,7 @@ async function tick() {
             }
         }
 
-        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); betzeroRollover.observe(session, predictionLog); }
+        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); betzeroRollover.observe(session, predictionLog); tradingRuns.check(session); }
 
         if (lastPrediction && nextId && Number(nextId) >= Number(lastPrediction.drawId) + 2) { lastPrediction = null; try { fs.unlinkSync(LAST_PRED_FILE); } catch (e) {} }
 
@@ -3979,7 +3985,11 @@ async function handleHttpRequest(req, res) {
         if (!login) return sendJson(res, 401, { error: 'Sign in to access automation.' });
         const account = login.admin ? '__owner__' : login.email;
         try {
-            if (req.method === 'GET' && parsedUrl.pathname === '/account/automation') return sendJson(res, 200, { ...await automationBridge.status(account), emailReports: automationReports.view(account) });
+            if (req.method === 'GET' && parsedUrl.pathname === '/account/automation') {
+                const status = await automationBridge.status(account);
+                if (account !== '__owner__') { try { tradeJournal.importRuns(account, status?.control?.journalRuns); } catch { /* the journal import must not break the dashboard */ } }
+                return sendJson(res, 200, { ...status, emailReports: automationReports.view(account) });
+            }
             if (req.method === 'POST') {
                 if (!allowSiteAuthAttempt(req, res, [{ scope: 'automation-command', identity: account, limit: 60, windowMs: 60000 }])) return;
                 const data = await readRequestJson(req);
@@ -4314,7 +4324,13 @@ async function handleHttpRequest(req, res) {
         if (!user) return sendJson(res, 401, { error: 'Sign in to open your betting journal.' });
         const account = session.email;
         if (parsedUrl.pathname === '/account/journal' && req.method === 'GET') {
-            return sendJson(res, 200, { entries: tradeJournal.list(account) });
+            // Bring in automation runs that finished since the last visit (the journal still opens if the worker is down).
+            let imported = 0;
+            try {
+                const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))]);
+                imported = tradeJournal.importRuns(account, status?.control?.journalRuns);
+            } catch { /* not linked or worker unavailable */ }
+            return sendJson(res, 200, { entries: tradeJournal.list(account), imported });
         }
         if (req.method === 'POST') {
             let data;
@@ -4664,6 +4680,7 @@ async function handleHttpRequest(req, res) {
                 siteDb.prepare('DELETE FROM site_virtual_automation_links WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_virtual_licences WHERE account = ?').run(email);
                 tradeJournal.clear(email);
+                tradeJournal.forgetImports(email);
                 siteDb.prepare('DELETE FROM site_users WHERE email = ?').run(email);
                 setSiteSettingStatement.run('legacy_users_migrated', 'true');
                 siteDb.exec('COMMIT');
@@ -5221,6 +5238,7 @@ async function handleHttpRequest(req, res) {
     if (automationControl.state(session).controller !== "website") syncSessionFromParams(session, parsedUrl.searchParams);
     automationControl.guard(session);
     if (parsedUrl.pathname === "/stats" && parsedUrl.searchParams.get("dashboardProtocol") === "1") automationControl.heartbeat(session, parsedUrl.searchParams.get("executor") || "", parsedUrl.searchParams.get("runtimeStartedAt"));
+    tradingRuns.check(session);
     if (parsedUrl.pathname === "/stats" && parsedUrl.searchParams.get("dashboard") === "1") {
         return sendJson(res, 200, { clientId, control: automationControl.view(session) });
     }
@@ -5612,6 +5630,7 @@ async function handleHttpRequest(req, res) {
         }
         if (session.config.suggestionStrategy) session.config.suggestionStrategy.needsReview = true;
         automationControl.state(session).resetAt = Date.now();
+        tradingRuns.close(session, 'Session wiped');
         ownerHold.startSession(session, 'wipe');
         betzeroRollover.reset(session);
         session.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
@@ -5741,7 +5760,7 @@ async function handleHttpRequest(req, res) {
                 // popup and the settings sync on every Bet9ja page load send no "running" field;
                 // treating that as "run" restarted a stopped session and cleared a limit stop.
                 if (cfg.running === true && !ownerHold.isPaused(session)) {
-                    if (session.stats.isHalted) ownerHold.startSession(session, 'start');   // owner monitor: a new session
+                    if (session.stats.isHalted) { ownerHold.startSession(session, 'start'); tradingRuns.open(session); }   // owner monitor and journal: a new session
                     session.stats.isHalted = false;
                     session.stats.haltReason = "";
                 } else if (cfg.running === false) {
@@ -6207,12 +6226,13 @@ function handleTelegramCommand(chatId, text) {
         sendPersonalDM(chatId, `⏸ ${ownerHold.PAUSED_MESSAGE}`);
     }
     else if (cmd === '/resume') {
-        if (stats.isHalted) ownerHold.startSession(targetSession, 'start');
+        if (stats.isHalted) { ownerHold.startSession(targetSession, 'start'); tradingRuns.open(targetSession); }
         stats.isHalted = false; 
         stats.haltReason = "";
         sendPersonalDM(chatId, `▶️ <b>Automation Resumed.</b>${balString}`);
     } 
     else if (cmd === '/reset') {
+        tradingRuns.close(targetSession, 'Session wiped');
         ownerHold.startSession(targetSession, 'wipe');
         targetSession.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         targetSession.martingaleState.color = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
