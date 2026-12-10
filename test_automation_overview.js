@@ -46,7 +46,7 @@ test('each member gets one row with status, balance, profit and the markets they
     // Running and connected first; never-connected last.
     assert.deepEqual(view.rows.map(r => r.status), ['running', 'running', 'running-offline', 'connected', 'offline', 'never']);
     // Totals leave out the owner's own session.
-    assert.deepEqual(view.totals, { members: 4, connected: 2, running: 1, paused: 0, connectedBalance: 62000.5, inProfit: 0, inLoss: 0 });
+    assert.deepEqual(view.totals, { members: 4, connected: 2, running: 1, paused: 0, connectedBalance: 62000.5, inProfit: 1, inLoss: 1 });
 });
 
 test('revoked or expired members without a session are left out', () => {

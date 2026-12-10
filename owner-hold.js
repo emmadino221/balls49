@@ -12,6 +12,9 @@ const RESUMED_MESSAGE = 'The site owner resumed your automation. Start it again 
 const NOTE_MAX = 200;
 const BUCKET_MS = 5 * 60000, KEEP_MS = 24 * 3600000, PAST_SESSIONS = 20, FRESH_BALANCE_MS = 10 * 60000;
 const money = n => Math.round(n * 100) / 100;
+// The automation's own betting result since the last wipe (stakes out, payouts in). Deposits,
+// withdrawals and a stake waiting on Bet9ja do not change it the way they change the balance.
+const betProfit = session => Number.isFinite(Number(session?.stats?.totalReturned)) ? Number(session.stats.totalReturned) : 0;
 
 const isPaused = session => !!session?.ownerHold;
 
@@ -41,7 +44,8 @@ function assertCanStart(session) {
 function currentSession(session) {
     if (session.monitorSession && typeof session.monitorSession === 'object') return session.monitorSession;
     const first = Array.isArray(session.balanceHistory) ? session.balanceHistory[0] : null;
-    session.monitorSession = { startedAt: first ? first[0] : null, startBalance: first ? first[1] : null, reason: 'first' };
+    // startProfit 0: a session already running counts its bets from the last wipe, as before.
+    session.monitorSession = { startedAt: first ? first[0] : null, startBalance: first ? first[1] : null, startProfit: 0, reason: 'first' };
     return session.monitorSession;
 }
 
@@ -51,18 +55,18 @@ function startSession(session, reason = 'start', now = Date.now()) {
     const history = Array.isArray(session.balanceHistory) ? session.balanceHistory : [];
     const last = history[history.length - 1];
     const endBalance = last ? last[1] : null;
-    if (history.length >= 2) {                 // a session with no change in balance is not worth a row
+    const profit = money(betProfit(session) - (Number(current.startProfit) || 0));
+    if (history.length >= 2 || profit !== 0) {   // a session with no bets and no balance change is not worth a row
         const past = Array.isArray(session.pastSessions) ? session.pastSessions : [];
         past.unshift({ startedAt: current.startedAt ?? (history[0]?.[0] ?? null), endedAt: last ? last[0] : now,
-            startBalance: current.startBalance ?? null, endBalance,
-            profit: current.startBalance != null && endBalance != null ? money(endBalance - current.startBalance) : null,
-            endedBy: reason });
+            startBalance: current.startBalance ?? null, endBalance, profit, profitBasis: 'bets', endedBy: reason });
         session.pastSessions = past.slice(0, PAST_SESSIONS);
     }
     // The new session starts from the latest known balance when it is recent.
     const live = Number(session.stats?.liveAccountBalance), at = Number(session.stats?.balanceAt) || 0;
     const fresh = Number.isFinite(live) && live >= 0 && at && now - at < FRESH_BALANCE_MS;
-    session.monitorSession = { startedAt: now, startBalance: fresh ? money(live) : null, reason };
+    // A wipe sets the betting result back to 0; a start carries on from where it is.
+    session.monitorSession = { startedAt: now, startBalance: fresh ? money(live) : null, startProfit: reason === 'wipe' ? 0 : betProfit(session), reason };
     session.balanceHistory = fresh ? [[now, money(live)]] : [];
 }
 
@@ -89,8 +93,9 @@ function balanceHistory(session, now = Date.now()) {
 function sessionSummary(session) {
     const history = Array.isArray(session?.balanceHistory) ? session.balanceHistory : [];
     const current = session?.monitorSession && typeof session.monitorSession === 'object' ? session.monitorSession
-        : { startedAt: history[0]?.[0] ?? null, startBalance: history[0]?.[1] ?? null, reason: 'first' };
+        : { startedAt: history[0]?.[0] ?? null, startBalance: history[0]?.[1] ?? null, startProfit: 0, reason: 'first' };
     return { startedAt: current.startedAt ?? null, startBalance: Number.isFinite(current.startBalance) ? current.startBalance : null, reason: current.reason || 'first',
+        profit: money(betProfit(session) - (Number(current.startProfit) || 0)),
         past: (Array.isArray(session?.pastSessions) ? session.pastSessions : []).slice(0, PAST_SESSIONS) };
 }
 

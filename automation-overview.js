@@ -57,10 +57,12 @@ function sessionRow(session, now, live) {
             maxSteps: lossSteps, step: (Number(rolloverState?.doublings) || 0) + 1,
             phase: rolloverState?.phase || 'WAITING', draw: run ? { played: Number(run.played) || 0, length: Number(run.length) || 0 } : null });
     }
-    // This session's profit/loss: the Bet9ja balance now against the balance the session started with.
+    // Balance and profit are measured separately: the balance is the Bet9ja balance; the session's
+    // profit/loss is the automation's own betting result (stakes out, payouts in) since the session
+    // started, so deposits, withdrawals and old readings do not change it.
     const summary = sessionSummary(session);
     const balance = stats.balanceAt ? finite(stats.liveAccountBalance) : null;
-    const sessionProfit = balance != null && summary.startBalance != null ? Math.round((balance - summary.startBalance) * 100) / 100 : null;
+    const sessionProfit = summary.profit;
     const running = stats.isHalted === false;
     const paused = !!session?.ownerHold;
     return {

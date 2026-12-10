@@ -111,7 +111,7 @@ function BalanceDialog({ row, onClose }) {
       <dl className="monitor-balance-stats">
         <div><dt>Started with</dt><dd>{naira(session.startBalance)}</dd></div>
         <div><dt>Balance now</dt><dd>{naira(row.balance)}</dd></div>
-        <div><dt>Session P/L</dt><dd className={tone(row.sessionProfit)}>{naira(row.sessionProfit, true)}</dd></div>
+        <div><dt>Betting P/L</dt><dd className={tone(row.sessionProfit)}>{naira(row.sessionProfit, true)}</dd></div>
         <div><dt>Highest / lowest</dt><dd>{values.length ? `${naira(Math.max(...values))} / ${naira(Math.min(...values))}` : '–'}</dd></div>
       </dl>
       {points.length < 2 ? <p className="monitor-muted">Not enough readings in this session yet. The worker saves one balance every 5 minutes while this member’s Bet9ja tab is open.</p> : <>
@@ -122,7 +122,7 @@ function BalanceDialog({ row, onClose }) {
       {!past.length ? <p className="monitor-muted">None yet. When this member starts automation again or wipes their session, the session ending here is kept in this list.</p>
         : <div className="monitor-slip-history"><table>
           <caption className="sr-only">Previous sessions, newest first</caption>
-          <thead><tr><th scope="col">Session</th><th scope="col" className="num">Started with</th><th scope="col" className="num">Ended with</th><th scope="col" className="num">P/L</th><th scope="col">How it ended</th></tr></thead>
+          <thead><tr><th scope="col">Session</th><th scope="col" className="num">Started with</th><th scope="col" className="num">Ended with</th><th scope="col" className="num">Betting P/L</th><th scope="col">How it ended</th></tr></thead>
           <tbody>{past.map(p => <tr key={`${p.startedAt}-${p.endedAt}`}>
             <td>{dateTime(p.startedAt)}<small className="monitor-sub">to {dateTime(p.endedAt)}</small></td>
             <td className="num">{naira(p.startBalance)}</td>
@@ -288,7 +288,7 @@ export default function AutomationMonitorPage() {
         <article><span>Members with access</span><strong>{totals.members}</strong><small>active extension keys</small></article>
         <article><span>Paused by you</span><strong className={totals.paused ? 'is-warn' : ''}>{totals.paused}</strong><small>cannot start until you resume</small></article>
         <article><span>Balance, connected members</span><strong>{naira(totals.connectedBalance)}</strong><small>sum of their latest Bet9ja balances</small></article>
-        <article><span>In profit this session</span><strong><span className="is-up">{totals.inProfit}</span> <small className="monitor-vs">up</small> · <span className="is-down">{totals.inLoss}</span> <small className="monitor-vs">down</small></strong><small>members, balance now against their session start</small></article>
+        <article><span>In profit this session</span><strong><span className="is-up">{totals.inProfit}</span> <small className="monitor-vs">up</small> · <span className="is-down">{totals.inLoss}</span> <small className="monitor-vs">down</small></strong><small>members, by their own betting result this session</small></article>
       </section>
 
       <section className="monitor-toolbar" aria-label="Filters">
@@ -334,7 +334,7 @@ export default function AutomationMonitorPage() {
             </tr>)}</tbody>
           </table></div>
         </section>}
-      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Session P/L is each member’s own Bet9ja balance now against the balance their current session started with; a new session begins when they start automation from stopped or wipe their session. Click a balance line to see this session and their previous sessions, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
+      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Session P/L is each member’s own betting result this session (stakes placed and payouts won by their automation), so deposits, withdrawals and old balance readings do not change it; their balance is shown separately. A new session begins when they start automation from stopped or wipe their session. Click a balance line to see this session and their previous sessions, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
     </>}
     <BalanceDialog row={chartId ? overview?.rows.find(row => row.clientId === chartId) || null : null} onClose={() => setChartId(null)} />
     <SlipDialog row={slipId ? overview?.rows.find(row => row.clientId === slipId) || null : null} now={now} onClose={() => setSlipId(null)} />
