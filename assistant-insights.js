@@ -26,7 +26,7 @@ function formOf(rows, limit = 1) {
     const s = zScore(rows.filter(r => r.chance !== null));
     return { results: rows.length, wins: rows.filter(r => r.win).length,
         winRate: rate(rows.filter(r => r.win).length, rows.length),
-        luckRate: s.n ? round(s.expected / s.n) : null, vsLuck: verdict(s.z, s.n, limit) };
+        luckRate: s.n ? round(s.expected / s.n) : null, z: round(s.z, 2), vsLuck: verdict(s.z, s.n, limit) };
 }
 
 // Losing runs, oldest first. A completed run is the number of losses before a win (0 = a win right
@@ -96,7 +96,7 @@ function hourStats(rows, now) {
         return { hour, results: s.n, winRate: rate(s.wins, s.n), luckRate: s.n ? round(s.expected / s.n) : null, z: round(s.z, 2), vsLuck: verdict(s.z, s.n, 3.09) };
     });
     const judged = hours.filter(h => h.results >= HOUR_MIN).sort((a, b) => b.z - a.z);
-    const label = h => h && { hour: h.hour, results: h.results, winRate: h.winRate, luckRate: h.luckRate, vsLuck: h.vsLuck };
+    const label = h => h && { hour: h.hour, results: h.results, winRate: h.winRate, luckRate: h.luckRate, z: h.z, vsLuck: h.vsLuck };
     return { currentHour: label(hours[nigeriaHour(now)]), bestHour: label(judged[0]), worstHour: label(judged[judged.length - 1]) };
 }
 
@@ -112,6 +112,36 @@ function drawSeconds(history) {
     if (!gaps.length) return null;
     gaps.sort((x, y) => x - y);
     return Math.round(gaps[gaps.length >> 1]);
+}
+
+// The assistant's own PLAY / WAIT call for a market, from the history figures above. Each signal adds
+// +1 (better than luck) or -1 (worse than luck) when it has enough results behind it:
+//   form     - the last 50 results (z of 1 or more either way, at least 20 results)
+//   today    - today's results (z of 1 or more, at least 15 results)
+//   hour     - this Nigeria hour over 30 days (z of 1.5 or more, at least 30 results)
+//   run      - after this many losses in a row, how often the next result won, against luck
+//              (5 points or more apart, at least 20 past runs)
+// PLAY needs a total of 2, or 1 with no signal against it. Anything else is WAIT. It does not use
+// AI Optimize or the Summary labels. Draws are random: this ranks markets by their record, it does
+// not know the next result.
+const pct = value => `${Math.round(value * 100)}%`;
+function ownCall(m) {
+    const reasons = [], against = [];
+    let score = 0;
+    const add = (points, text) => { score += points; (points > 0 ? reasons : against).push(text); };
+    if (m.recent.results >= 20 && Math.abs(m.recent.z) >= 1) add(Math.sign(m.recent.z), `won ${pct(m.recent.winRate)} of the last ${m.recent.results} (luck ${pct(m.recent.luckRate)})`);
+    if (m.today.results >= 15 && Math.abs(m.today.z) >= 1) add(Math.sign(m.today.z), `today ${m.today.wins} wins from ${m.today.results} (${pct(m.today.winRate)}, luck ${pct(m.today.luckRate)})`);
+    const hour = m.time.currentHour;
+    if (hour && hour.results >= 30 && Math.abs(hour.z) >= 1.5) add(Math.sign(hour.z), `this hour wins ${pct(hour.winRate)} over 30 days (luck ${pct(hour.luckRate)})`);
+    const c = m.continuation;
+    if (c.pastRuns >= 20 && c.winNext !== null && c.luckNext !== null && Math.abs(c.winNext - c.luckNext) >= 0.05) {
+        add(c.winNext > c.luckNext ? 1 : -1, c.afterLosses
+            ? `after ${c.afterLosses} ${c.afterLosses === 1 ? 'loss' : 'losses'} in a row, the next one won ${pct(c.winNext)} of the time (luck ${pct(c.luckNext)})`
+            : `after a win, the next one won ${pct(c.winNext)} of the time (luck ${pct(c.luckNext)})`);
+    }
+    const call = score >= 2 || (score === 1 && !against.length) ? 'PLAY' : 'WAIT';
+    if (!reasons.length && !against.length) against.push('no clear edge over luck in the numbers right now');
+    return { call, score, reasons, against };
 }
 
 function marketInsights(historyNewestFirst, now = Date.now()) {
@@ -152,6 +182,7 @@ function marketInsights(historyNewestFirst, now = Date.now()) {
             time: hourStats(list, now),
             aiOptimizeRecord: board.markets[market]
         };
+        markets[market].ownCall = ownCall(markets[market]);
     }
     return { generatedAt: new Date(now).toISOString(), latestSettledDraw: latestDrawId, nigeriaHour: nigeriaHour(now), drawSeconds: drawSeconds(history), markets };
 }
@@ -164,4 +195,4 @@ function cachedInsights(history, now = Date.now()) {
     return cache.value;
 }
 
-module.exports = { MARKET_NAMES, marketInsights, cachedInsights, runStats };
+module.exports = { MARKET_NAMES, marketInsights, cachedInsights, runStats, ownCall };

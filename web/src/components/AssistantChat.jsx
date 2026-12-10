@@ -5,7 +5,21 @@ import './assistant-chat.css';
 // Member AI assistant: a chat panel on every page for signed-in members the owner has turned it on
 // for (the owner always has it). The conversation lives in this browser tab only; the server keeps
 // no copy. Answers stream in as they are written.
-const STORAGE_KEY = 'emmy-assistant-chat';
+const STORAGE_KEY = 'emmy-assistant-chat', GAME_KEY = 'emmy-assistant-game';
+// The game the member wants suggestions for. '' = all games.
+const GAMES = [
+  ['', '🎲', 'All games'],
+  ['hilo', '↕️', 'High / Low'],
+  ['rainbow', '🌈', 'Rainbow'],
+  ['totalColor1', '🏅', 'Winning Color'],
+  ['totalColor', '🎨', 'Total Color'],
+  ['betzero', '0️⃣', 'BetZero'],
+  ['betzeroSingle', '1️⃣', 'BetZero Single'],
+  ['bet49', '🎱', 'Bet49'],
+];
+function loadGame() {
+  try { const saved = sessionStorage.getItem(GAME_KEY) || ''; return GAMES.some(([id]) => id === saved) ? saved : ''; } catch { return ''; }
+}
 const STARTERS = [
   ['🎯', 'What should I play now?'],
   ['⏭️', 'Play or wait on the next 2 draws?'],
@@ -66,6 +80,7 @@ export default function AssistantChat({ session }) {
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadChat);
+  const [game, setGame] = useState(loadGame);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -83,6 +98,7 @@ export default function AssistantChat({ session }) {
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40))); } catch { /* the chat still works without storage */ }
   }, [messages]);
 
+  useEffect(() => { try { sessionStorage.setItem(GAME_KEY, game); } catch { /* optional */ } }, [game]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, waiting, open]);
   useEffect(() => () => abort.current?.abort(), []);
@@ -113,7 +129,7 @@ export default function AssistantChat({ session }) {
       const response = await fetch(`${API_BASE}/account/assistant`, {
         method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-12) }),
+        body: JSON.stringify({ messages: history.slice(-12), market: game || undefined }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -175,9 +191,13 @@ export default function AssistantChat({ session }) {
           </button>
         </div>
       </header>
+      <div className="assistant-games" role="group" aria-label="Game to get suggestions for">
+        {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={game === id} disabled={busy}
+          onClick={() => setGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
+      </div>
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
-          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Ask me what to play, how your sessions went, or how a feature works.</p>
+          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick a game above, then ask me what to play, how your sessions went, or how a feature works.</p>
           <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {

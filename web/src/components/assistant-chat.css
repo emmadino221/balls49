@@ -218,3 +218,38 @@
 .assistant-next button::before { content: '💬 '; }
 .assistant-next button:hover { border-color: var(--green); background: var(--green-soft, transparent); }
 .assistant-next button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
+
+/* Game picker: one row that scrolls sideways */
+.assistant-games {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 10px 16px 10px 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.assistant-games button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-secondary, var(--ink));
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.assistant-games button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--gold-ink, #fff);
+  background: var(--green);
+}
+.assistant-games button:hover:not([aria-pressed="true"]):not(:disabled) { border-color: var(--green); }
+.assistant-games button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }

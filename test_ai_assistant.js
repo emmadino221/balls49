@@ -196,3 +196,28 @@ test('instructions ask for short emoji answers, exact picks and follow-up questi
     assert.match(INSTRUCTIONS, /say the exact numbers or colours to play/);
     assert.match(INSTRUCTIONS, /starts with NEXT: and then three short questions/);
 });
+
+test('the assistant makes its own PLAY / WAIT call from the history figures', () => {
+    const { ownCall } = require('./assistant-insights');
+    const market = (over = {}) => ({
+        recent: { results: 50, wins: 29, winRate: 0.58, luckRate: 0.48, z: 1.4 },
+        today: { results: 40, wins: 20, winRate: 0.5, luckRate: 0.48, z: 0.2 },
+        time: { currentHour: { results: 60, winRate: 0.6, luckRate: 0.48, z: 1.8 } },
+        continuation: { afterLosses: 2, pastRuns: 80, winNext: 0.5, luckNext: 0.48 }, ...over });
+    const play = ownCall(market());
+    assert.equal(play.call, 'PLAY');
+    assert.equal(play.score, 2);
+    assert.deepEqual(play.reasons, ['won 58% of the last 50 (luck 48%)', 'this hour wins 60% over 30 days (luck 48%)']);
+    // One good sign but one bad one: WAIT.
+    const mixed = ownCall(market({ time: { currentHour: { results: 60, winRate: 0.3, luckRate: 0.48, z: -2 } } }));
+    assert.equal(mixed.call, 'WAIT');
+    assert.equal(mixed.against[0], 'this hour wins 30% over 30 days (luck 48%)');
+    // Small samples count for nothing; then there is no edge and it waits.
+    const thin = ownCall(market({ recent: { results: 10, z: 3 }, time: { currentHour: { results: 5, z: 3 } } }));
+    assert.equal(thin.call, 'WAIT');
+    assert.deepEqual(thin.against, ['no clear edge over luck in the numbers right now']);
+    // After losing runs, how the next result went counts too.
+    const run = ownCall(market({ recent: { results: 50, z: 0 }, time: { currentHour: null }, continuation: { afterLosses: 3, pastRuns: 40, winNext: 0.6, luckNext: 0.48 } }));
+    assert.equal(run.call, 'PLAY');
+    assert.equal(run.reasons[0], 'after 3 losses in a row, the next one won 60% of the time (luck 48%)');
+});

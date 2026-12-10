@@ -494,26 +494,26 @@ function assistantPlanMarkets(session) {
     const games = Array.isArray(plan.games) ? plan.games : [];
     return ASSISTANT_MARKETS.filter(m => games.includes(m) || (m === 'betzeroSingle' && games.includes('bet49')));
 }
-// The draw being played now, for the assistant: the live AI Optimize call, Summary label and pick
-// for each market in the member's plan. Nothing live for markets outside it.
-function assistantLiveDraw(session) {
+// The draw being played now, for the assistant: for each market in the member's plan, the pick in
+// plain words and the assistant's own PLAY / WAIT call (from assistant-insights, not AI Optimize).
+// Nothing live for markets outside the plan. markets: the markets to include.
+function assistantLiveDraw(session, insights, markets = ASSISTANT_MARKETS) {
     const clockFresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
     const live = lastPrediction?.pred;
     if (!clockFresh || !live || String(lastPrediction.drawId) !== String(publicClock.drawId)) {
         return { status: 'The prediction for the current draw is not out yet. Ask again in a few seconds.' };
     }
     const secondsLeft = Math.max(0, publicClock.timeLeftSeconds - Math.floor((Date.now() - publicClock.observedAt) / 1000));
-    const logged = predictionLog.find(p => String(p.drawId) === String(lastPrediction.drawId));
-    const summaryModel = logged ? getRecordSummaryModel(logged) : buildPublicSummaryModel(lastPrediction.summaryModel);
-    const calls = predictionOptimizer.clean(logged?.optimizer) || {};
     const picks = publicLivePicks(live), permitted = assistantPlanMarkets(session);
-    const markets = {};
-    for (const market of ASSISTANT_MARKETS) {
-        if (!permitted.includes(market)) { markets[market] = { in_plan: false }; continue; }
-        markets[market] = { in_plan: true, play: require('./ai-assistant').playText(market, picks[market]) || 'No pick for this draw (SKIP)',
-            ai_optimize: calls[market] || 'no call saved for this draw', summary: getPublicSummaryLabelForMarket(summaryModel, market) || null };
+    const out = {};
+    for (const market of markets) {
+        if (!permitted.includes(market)) { out[market] = { in_plan: false }; continue; }
+        const play = require('./ai-assistant').playText(market, picks[market]);
+        const own = insights?.markets?.[market]?.ownCall;
+        out[market] = { in_plan: true, play: play || 'No pick for this draw (SKIP)',
+            call: play ? own?.call || 'WAIT' : 'WAIT', why: play ? own?.reasons || [] : ['no pick this draw'], against: play ? own?.against || [] : [] };
     }
-    return { draw: Number(lastPrediction.drawId), next_draw: Number(lastPrediction.drawId) + 1, seconds_left: secondsLeft, markets };
+    return { draw: Number(lastPrediction.drawId), next_draw: Number(lastPrediction.drawId) + 1, seconds_left: secondsLeft, markets: out };
 }
 function latestSettledPredictionDrawId() {
     return predictionLog.reduce((latestId, record) => {
@@ -4431,9 +4431,17 @@ async function handleHttpRequest(req, res) {
         try { automation = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))]); }
         catch { automation = { unavailable: true }; }
         const user = session.admin ? null : getSiteUser(session.email);
+        // The member can pick one game in the chat; then only that game's figures are sent.
+        const focus = ASSISTANT_MARKETS.includes(data?.market) ? data.market : null;
+        const focusMarkets = focus ? [focus] : ASSISTANT_MARKETS;
+        const insights = require('./assistant-insights').cachedInsights(predictionLog);
+        // The assistant decides from its own figures: AI Optimize's record is left out.
+        const siteFacts = { ...insights, markets: Object.fromEntries(focusMarkets.map(m => {
+            const { aiOptimizeRecord, ...rest } = insights.markets[m]; return [m, rest]; })) };
         const context = {
-            site: require('./assistant-insights').cachedInsights(predictionLog),
-            live: assistantLiveDraw(session),
+            focus: focus ? require('./assistant-insights').MARKET_NAMES[focus] : 'All games',
+            site: siteFacts,
+            live: assistantLiveDraw(session, insights, focusMarkets),
             member: require('./ai-assistant').memberSummary({
                 automation, journal: session.admin ? [] : tradeJournal.list(account),
                 plan: session.admin ? 'owner: every market' : { tier: publicAccount(session)?.plan?.tier || 'trial', live_markets: assistantPlanMarkets(session) },
