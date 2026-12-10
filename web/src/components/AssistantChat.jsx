@@ -52,6 +52,15 @@ function loadChat() {
 }
 
 // An automatic tip for one draw: the assistant's own call, worked out on the server.
+// Losing streaks the member may face on this game, from past results.
+function Streak({ streak }) {
+  const { now, usual, bad, worst } = streak;
+  return <>
+    <p>📉 Losses in a row now: <strong>{now}</strong>{usual ? ` (usually ${usual})` : ''}</p>
+    <p className="assistant-tip-warn">⚠️ {bad ? <>Be ready for up to <strong>{bad} losses in a row</strong>. Worst seen: {worst}.</> : <>Worst seen: <strong>{worst} losses in a row</strong>.</>}</p>
+  </>;
+}
+
 function TipCard({ draw, tip }) {
   const noPick = !tip.play || /^No pick/.test(tip.play);
   return <div className="assistant-tip" role="status">
@@ -60,6 +69,7 @@ function TipCard({ draw, tip }) {
       : tip.call === 'PLAY' ? <p>🟢 <strong>PLAY</strong> – {tip.play}</p>
       : <p>🔴 <strong>WAIT</strong>{noPick ? '' : ' this draw'}</p>}
     {tip.why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
+    {tip.streak && <Streak streak={tip.streak} />}
   </div>;
 }
 

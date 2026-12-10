@@ -4422,8 +4422,16 @@ async function handleHttpRequest(req, res) {
         const focus = ASSISTANT_MARKETS.includes(parsedUrl.searchParams.get('market')) ? parsedUrl.searchParams.get('market') : null;
         const live = assistantLiveDraw(session, insights, focus ? [focus] : ASSISTANT_MARKETS);
         if (!live.markets) return sendJson(res, 200, { ready: false });
+        // Losing streaks for the game: now, usual, the one to be ready for (9 in 10 ended by then), worst seen.
+        const streakOf = market => {
+            const m = insights?.markets?.[market];
+            if (!m || !m.completedRuns) return null;
+            return { now: m.currentLosses, usual: m.averageLosingRun === null ? null : Math.max(1, Math.round(m.averageLosingRun)),
+                bad: m.badLosingRun, worst: m.longestLosses };
+        };
         const tip = (market, m) => ({ market, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
-            call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [] });
+            call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [],
+            streak: m.in_plan ? streakOf(market) : null });
         let chosen;
         if (focus) chosen = tip(focus, live.markets[focus]);
         else {

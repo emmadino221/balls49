@@ -83,6 +83,8 @@ function runStats(rowsNewestFirst, segmentOf = () => 0) {
     }
     return { currentLosses: current, currentWins, longestLosses: longest,
         averageLosingRun: losingRuns.length ? round(losingRuns.reduce((a, b) => a + b, 0) / losingRuns.length, 1) : null,
+        // 9 in 10 past losing runs ended by this length: the streak to be ready for.
+        badLosingRun: losingRuns.length >= 10 ? [...losingRuns].sort((a, b) => a - b)[Math.ceil(losingRuns.length * 0.9) - 1] : null,
         completedRuns: completed.length, continuation, gaps };
 }
 

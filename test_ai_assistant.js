@@ -105,6 +105,17 @@ test('losing runs: current run, average, and how past runs of the same length en
     assert.deepEqual({ ...stats.continuation }, { afterLosses: 2, pastRuns: 2, winNext: 0.5, winWithinTwo: 1, luckNext: 0.5, luckWithinTwo: 0.75 });
 });
 
+test('losing streak to be ready for: 9 in 10 past losing runs ended by it', () => {
+    // Losing runs of 1..10, each ended by a win.
+    const pattern = [1];
+    for (let n = 1; n <= 10; n++) pattern.push(...Array(n).fill(0), 1);
+    const rows = pattern.map((w, i) => row(100 + i, !!w)).reverse();
+    const stats = runStats(rows);
+    assert.equal(stats.badLosingRun, 9);
+    assert.equal(stats.longestLosses, 10);
+    assert.equal(runStats([row(1, true), row(2, false), row(3, true)].reverse()).badLosingRun, null, 'too few runs to say');
+});
+
 test('gap analysis: spacing between runs reaching a length, and draws since the last one', () => {
     // Runs reaching 2 losses at draws 103, 113 and 123 (10 apart); newest draw 130.
     const results = new Map();
