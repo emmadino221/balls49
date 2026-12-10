@@ -124,3 +124,6 @@
   .owner-console .owner-game-grid { grid-template-columns: minmax(0, 1fr); }
   .owner-console .owner-console-header { flex-wrap: wrap; }
 }
+
+/* AI assistant section */
+.owner-assistant-switch { margin: 4px 0 24px; }

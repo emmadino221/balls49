@@ -1,0 +1,184 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { API_BASE, apiRequest } from '../auth.js';
+import './assistant-chat.css';
+
+// Member AI assistant: a chat panel on every page for signed-in members the owner has turned it on
+// for (the owner always has it). The conversation lives in this browser tab only; the server keeps
+// no copy. Answers stream in as they are written.
+const STORAGE_KEY = 'emmy-assistant-chat';
+const STARTERS = [
+  'Should I play or wait on the next 2 draws?',
+  'Which market is doing best today?',
+  'How did my last session go?',
+  'Suggest safe settings for my balance',
+  'Why did my automation stop?',
+  'How do I set up BZ Single Rollover?',
+];
+
+function loadChat() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content) : [];
+  } catch { return []; }
+}
+
+// Bold (**text**) inside a line, without inserting HTML.
+function Inline({ text }) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : <React.Fragment key={i}>{part}</React.Fragment>);
+}
+
+// Paragraphs and bullet lists from the assistant's plain text.
+function Answer({ text }) {
+  const blocks = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
+    const heading = /^#{1,4}\s+(.*)$/.exec(line);
+    if (bullet) {
+      const last = blocks[blocks.length - 1];
+      if (last?.type === 'list') last.items.push(bullet[1]); else blocks.push({ type: 'list', items: [bullet[1]] });
+    } else if (line.trim()) blocks.push({ type: heading ? 'heading' : 'text', text: heading ? heading[1] : line });
+  }
+  return blocks.map((block, i) => block.type === 'list'
+    ? <ul key={i}>{block.items.map((item, j) => <li key={j}><Inline text={item} /></li>)}</ul>
+    : block.type === 'heading' ? <p key={i} className="assistant-answer-heading"><Inline text={block.text} /></p>
+    : <p key={i}><Inline text={block.text} /></p>);
+}
+
+export default function AssistantChat({ session }) {
+  const signedIn = Boolean(session.user || session.admin);
+  const [status, setStatus] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState(loadChat);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [notice, setNotice] = useState('');
+  const launcher = useRef(null), input = useRef(null), log = useRef(null), abort = useRef(null);
+
+  useEffect(() => {
+    if (!signedIn) { setStatus(null); return undefined; }
+    let active = true;
+    apiRequest('/account/assistant').then(result => { if (active) setStatus(result); }).catch(() => { if (active) setStatus(null); });
+    return () => { active = false; };
+  }, [signedIn, session.admin, session.user?.email]);
+
+  useEffect(() => {
+    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40))); } catch { /* the chat still works without storage */ }
+  }, [messages]);
+
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, waiting, open]);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // The owner sees the button even while it is switched off or not set up, to see why.
+  const visible = status && (status.available || (session.admin && status.access));
+  if (!visible) return null;
+
+  function close() {
+    setOpen(false);
+    launcher.current?.focus();
+  }
+
+  async function send(text) {
+    const question = text.trim();
+    if (!question || busy) return;
+    if (!status.available) { setNotice(status.configured ? 'The assistant is switched off. Turn it on in the owner workspace.' : 'The assistant needs an Anthropic API key on the website server before it can answer.'); return; }
+    const history = [...messages, { role: 'user', content: question }];
+    setMessages(history);
+    setDraft('');
+    setNotice('');
+    setBusy(true);
+    setWaiting(true);
+    const controller = new AbortController();
+    abort.current = controller;
+    let answer = '';
+    try {
+      const response = await fetch(`${API_BASE}/account/assistant`, {
+        method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history.slice(-12) }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || 'The assistant could not answer. Please try again.');
+      }
+      const reader = response.body.getReader(), decoder = new TextDecoder();
+      setMessages(current => [...current, { role: 'assistant', content: '' }]);
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        answer += decoder.decode(value, { stream: true });
+        if (answer) setWaiting(false);
+        const shown = answer;
+        setMessages(current => [...current.slice(0, -1), { role: 'assistant', content: shown }]);
+      }
+      if (!answer.trim()) {
+        setMessages(current => current.slice(0, -1));
+        throw new Error('No answer came back. Please ask again.');
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        // Take the unanswered question back off the chat so the conversation stays in turns.
+        if (!answer.trim()) { setMessages(current => current.filter((m, i) => !(i === current.length - 1 && m.role === 'user' && m.content === question))); setDraft(question); }
+        setNotice(error.message);
+      }
+    } finally {
+      setBusy(false);
+      setWaiting(false);
+      abort.current = null;
+      apiRequest('/account/assistant').then(setStatus).catch(() => {});
+    }
+  }
+
+  function newChat() {
+    abort.current?.abort();
+    setMessages([]);
+    setNotice('');
+    input.current?.focus();
+  }
+
+  const left = status.remaining;
+  return <>
+    <button ref={launcher} type="button" className="assistant-launcher" aria-expanded={open} aria-controls="assistant-panel"
+      onClick={() => (open ? close() : setOpen(true))}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></svg>
+      <span>{open ? 'Close assistant' : 'Ask the assistant'}</span>
+    </button>
+    {open && <section id="assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title"
+      onKeyDown={event => { if (event.key === 'Escape') close(); }}>
+      <header className="assistant-head">
+        <div>
+          <h2 id="assistant-title">Assistant</h2>
+          <p>Suggestions from past results. Draws are random, so nothing is certain.</p>
+        </div>
+        <div className="assistant-head-actions">
+          {messages.length > 0 && <button type="button" className="assistant-text-button" onClick={newChat}>New chat</button>}
+          <button type="button" className="assistant-close" aria-label="Close assistant" onClick={close}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+      </header>
+      <div className="assistant-log" ref={log} aria-live="polite">
+        {!messages.length && <div className="assistant-empty">
+          <p>Ask about the next draws, your results, your automation or how a feature works. I use the site's history, gap and time analysis, AI Optimize and your own sessions.</p>
+          <div className="assistant-starters">{STARTERS.map(starter => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}>{starter}</button>)}</div>
+        </div>}
+        {messages.map((message, i) => message.content && <div key={i} className={`assistant-message is-${message.role}`}>
+          {message.role === 'assistant' ? <Answer text={message.content} /> : <p>{message.content}</p>}
+        </div>)}
+        {waiting && <div className="assistant-message is-assistant is-thinking" role="status"><span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>Checking the history…</div>}
+      </div>
+      {notice && <p className="assistant-notice" role="alert">{notice}</p>}
+      <form className="assistant-form" onSubmit={event => { event.preventDefault(); send(draft); }}>
+        <label htmlFor="assistant-input" className="assistant-sr">Your question</label>
+        <textarea id="assistant-input" ref={input} rows={2} maxLength={1000} value={draft} placeholder="Ask a question…"
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(draft); } }} />
+        <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>{busy ? 'Answering…' : 'Send'}</button>
+      </form>
+      <p className="assistant-foot">{left} of {status.limit} questions left today. Enter sends; Shift+Enter starts a new line.</p>
+    </section>}
+  </>;
+}

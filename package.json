@@ -1,0 +1,14 @@
+{
+  "name": "balls49-server",
+  "private": true,
+  "description": "Website API and betting worker (bot.js). Runs on Node 24.",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

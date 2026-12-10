@@ -194,6 +194,10 @@ const setSiteSettingStatement = siteDb.prepare(`
     INSERT INTO site_settings(setting_key, setting_value) VALUES (?, ?)
     ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
 `);
+const aiAssistant = require('./ai-assistant').createAssistant(siteDb, {
+    getSetting: key => getSiteSettingStatement.get(key)?.setting_value,
+    setSetting: (key, value) => setSiteSettingStatement.run(key, value)
+});
 const listPublicPredictionHistoryStatement = siteDb.prepare('SELECT record_json FROM public_prediction_history ORDER BY sort_draw_id DESC, draw_id DESC');
 const upsertPublicPredictionHistoryStatement = siteDb.prepare(`
     INSERT INTO public_prediction_history(draw_id, sort_draw_id, record_json) VALUES (?, ?, ?)
@@ -307,6 +311,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
+    'GET /account/assistant', 'POST /account/assistant', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
@@ -456,6 +461,59 @@ function publicAccount(session) {
         extensionExpiresAt: user?.extensionExpiresAt || null,
         plan
     };
+}
+// Every market's published pick for a live prediction (the bot's in-memory prediction object).
+function publicLivePicks(live) {
+    return {
+        betzero: live.betzeroStatus === 'ACTIVE' && Array.isArray(live.unlikely4)
+            ? live.unlikely4.map(item => Number(item.number)).filter(number => Number.isInteger(number) && number >= 1 && number <= 49)
+            : [],
+        bet49: bet49Numbers(live.bet49Pick),
+        betzeroSingle: betzeroSingle.pick(live.betzeroSinglePick),
+        rainbow: live.rainbowStatus === 'ACTIVE' ? live.topColor?.name || 'SKIP' : 'SKIP',
+        totalColor: {
+            status: live.totalColorPred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
+            topColors: Array.isArray(live.totalColorPred?.topColors) ? live.totalColorPred.topColors : [],
+            noWinColor: live.totalColorPred?.noWinColor || null
+        },
+        totalColor1: {
+            status: live.totalColor1Pred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
+            top1: Array.isArray(live.totalColor1Pred?.top1) ? live.totalColor1Pred.top1 : []
+        },
+        hilo: live.hiloStatus === 'ACTIVE' ? live.sumRange || 'SKIP' : 'SKIP'
+    };
+}
+// Markets whose live picks this signed-in session may see: the owner and Elite get all; Premium gets
+// its chosen games (BetZero Single comes with Bet49, as on the predictions page).
+const ASSISTANT_MARKETS = ['betzero', 'bet49', 'betzeroSingle', 'rainbow', 'totalColor', 'totalColor1', 'hilo'];
+function assistantPlanMarkets(session) {
+    if (session?.admin) return ASSISTANT_MARKETS;
+    const plan = publicAccount(session)?.plan;
+    if (plan?.tier === 'elite') return ASSISTANT_MARKETS;
+    if (plan?.tier !== 'premium') return [];
+    const games = Array.isArray(plan.games) ? plan.games : [];
+    return ASSISTANT_MARKETS.filter(m => games.includes(m) || (m === 'betzeroSingle' && games.includes('bet49')));
+}
+// The draw being played now, for the assistant: the live AI Optimize call, Summary label and pick
+// for each market in the member's plan. Nothing live for markets outside it.
+function assistantLiveDraw(session) {
+    const clockFresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
+    const live = lastPrediction?.pred;
+    if (!clockFresh || !live || String(lastPrediction.drawId) !== String(publicClock.drawId)) {
+        return { status: 'The prediction for the current draw is not out yet. Ask again in a few seconds.' };
+    }
+    const secondsLeft = Math.max(0, publicClock.timeLeftSeconds - Math.floor((Date.now() - publicClock.observedAt) / 1000));
+    const logged = predictionLog.find(p => String(p.drawId) === String(lastPrediction.drawId));
+    const summaryModel = logged ? getRecordSummaryModel(logged) : buildPublicSummaryModel(lastPrediction.summaryModel);
+    const calls = predictionOptimizer.clean(logged?.optimizer) || {};
+    const picks = publicLivePicks(live), permitted = assistantPlanMarkets(session);
+    const markets = {};
+    for (const market of ASSISTANT_MARKETS) {
+        if (!permitted.includes(market)) { markets[market] = { in_plan: false }; continue; }
+        markets[market] = { in_plan: true, ai_optimize: calls[market] || 'no call saved for this draw',
+            summary: getPublicSummaryLabelForMarket(summaryModel, market) || null, pick: picks[market] };
+    }
+    return { draw: Number(lastPrediction.drawId), next_draw: Number(lastPrediction.drawId) + 1, seconds_left: secondsLeft, markets };
 }
 function latestSettledPredictionDrawId() {
     return predictionLog.reduce((latestId, record) => {
@@ -4350,6 +4408,57 @@ async function handleHttpRequest(req, res) {
         }
     }
 
+    // AI assistant chat. The owner always has it; a member once the owner turns it on for them.
+    // The answer streams back as plain text. Chats are not stored here: the browser sends the
+    // conversation with each question.
+    if (parsedUrl.pathname === '/account/assistant') {
+        const session = siteSession(req);
+        const account = session?.admin ? aiAssistant.OWNER : session?.email;
+        if (!account) return sendJson(res, 401, { error: 'Sign in to use the assistant.' });
+        if (req.method === 'GET') return sendJson(res, 200, aiAssistant.status(account));
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' });
+        const access = aiAssistant.status(account);
+        if (!access.access) return sendJson(res, 403, { error: 'The assistant is not turned on for your account yet. Ask the owner to turn it on.' });
+        if (!access.available) return sendJson(res, 503, { error: 'The assistant is switched off right now. Please check back later.' });
+        if (!allowSiteAuthAttempt(req, res, [{ scope: 'assistant', identity: account, limit: 8, windowMs: 60000 }])) return;
+        let data;
+        try { data = JSON.parse(await readRequestText(req, 65536)); } catch { return sendJson(res, 400, { error: 'Your question could not be read. Please send it again.' }); }
+        const cleaned = aiAssistant.cleanMessages(data?.messages);
+        if (cleaned.error) return sendJson(res, 400, { error: cleaned.error });
+        if (!aiAssistant.claim(account)) return sendJson(res, 429, { error: `You have used all ${access.limit} questions for today. The count starts again at midnight, Nigeria time.` });
+        // The facts: prediction history figures, the live draw, and this member's own data.
+        let automation;
+        try { automation = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))]); }
+        catch { automation = { unavailable: true }; }
+        const user = session.admin ? null : getSiteUser(session.email);
+        const context = {
+            site: require('./assistant-insights').cachedInsights(predictionLog),
+            live: assistantLiveDraw(session),
+            member: require('./ai-assistant').memberSummary({
+                automation, journal: session.admin ? [] : tradeJournal.list(account),
+                plan: session.admin ? 'owner: every market' : { tier: publicAccount(session)?.plan?.tier || 'trial', live_markets: assistantPlanMarkets(session) },
+                firstName: session.admin ? 'Owner' : String(user?.name || '').trim().split(/\s+/)[0] || null }),
+            nowLagos: new Date(Date.now() + 3600000).toISOString().slice(0, 16).replace('T', ' ')
+        };
+        const controller = new AbortController();
+        res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+        let wrote = false;
+        try {
+            const result = await aiAssistant.answer({ context, messages: cleaned.messages, signal: controller.signal, onText: text => { wrote = true; res.write(text); } });
+            aiAssistant.record(account, result.usage);
+            if (result.stopReason === 'refusal') res.write(wrote ? '\n\nI had to stop this answer. Please ask in a different way.' : 'I can\'t help with that. Ask me about the predictions, your results or your automation.');
+            else if (result.stopReason === 'max_tokens') res.write('\n\n(The answer was cut short. Ask me to continue.)');
+        } catch (error) {
+            const message = aiAssistant.failure(error);
+            if (message) {
+                console.error(`Assistant request failed: ${error?.status || ''} ${error?.name || ''}`);
+                res.write(wrote ? `\n\n${message}` : message);
+            }
+        }
+        return res.end();
+    }
+
     if (parsedUrl.pathname === '/account/stake-plans' && req.method === 'GET') {
         const session = siteSession(req);
         if (!session || session.admin) return sendJson(res, 401, { error: 'Sign in to manage your personal stake plans.' });
@@ -4631,6 +4740,28 @@ async function handleHttpRequest(req, res) {
         } catch { return sendJson(res, 503, { error: 'The betting worker did not confirm the change. Refresh to see the current state, then try again.' }); }
     }
 
+    // Owner: who has the assistant, usage and cost, and the on / off switch.
+    if (parsedUrl.pathname === '/admin/assistant') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        if (req.method === 'GET') return sendJson(res, 200, aiAssistant.overview());
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' });
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+        if (data?.action === 'switch') {
+            if (typeof data.enabled !== 'boolean') return sendJson(res, 400, { error: 'Choose on or off.' });
+            aiAssistant.setEnabled(data.enabled);
+            return sendJson(res, 200, aiAssistant.overview());
+        }
+        const email = String(data?.email || '').trim().toLowerCase();
+        if (data?.action === 'grant') {
+            if (!getSiteUser(email)) return sendJson(res, 404, { error: 'No account uses this email. The member needs to sign up first.' });
+            aiAssistant.grant(email);
+            return sendJson(res, 200, aiAssistant.overview());
+        }
+        if (data?.action === 'revoke') { aiAssistant.revoke(email); return sendJson(res, 200, aiAssistant.overview()); }
+        return sendJson(res, 400, { error: 'Choose turn on, turn off or switch.' });
+    }
+
     if (parsedUrl.pathname === '/admin/users' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
         const users = getSiteUsers().map(({ email, name, createdAt, plan, expiresAt, emailVerified, extensionExpiresAt }) => ({
@@ -4681,6 +4812,7 @@ async function handleHttpRequest(req, res) {
                 siteDb.prepare('DELETE FROM site_virtual_licences WHERE account = ?').run(email);
                 tradeJournal.clear(email);
                 tradeJournal.forgetImports(email);
+                aiAssistant.forget(email);
                 siteDb.prepare('DELETE FROM site_users WHERE email = ?').run(email);
                 setSiteSettingStatement.run('legacy_users_migrated', 'true');
                 siteDb.exec('COMMIT');
@@ -5024,24 +5156,7 @@ async function handleHttpRequest(req, res) {
             drawId: String(lastPrediction.drawId),
             drawDate: logged?.drawDate || null,
             status: 'PENDING',
-            predicted: {
-                betzero: live.betzeroStatus === 'ACTIVE' && Array.isArray(live.unlikely4)
-                    ? live.unlikely4.map(item => Number(item.number)).filter(number => Number.isInteger(number) && number >= 1 && number <= 49)
-                    : [],
-                bet49: bet49Numbers(live.bet49Pick),
-                betzeroSingle: betzeroSingle.pick(live.betzeroSinglePick),
-                rainbow: live.rainbowStatus === 'ACTIVE' ? live.topColor?.name || 'SKIP' : 'SKIP',
-                totalColor: {
-                    status: live.totalColorPred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
-                    topColors: Array.isArray(live.totalColorPred?.topColors) ? live.totalColorPred.topColors : [],
-                    noWinColor: live.totalColorPred?.noWinColor || null
-                },
-                totalColor1: {
-                    status: live.totalColor1Pred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
-                    top1: Array.isArray(live.totalColor1Pred?.top1) ? live.totalColor1Pred.top1 : []
-                },
-                hilo: live.hiloStatus === 'ACTIVE' ? live.sumRange || 'SKIP' : 'SKIP'
-            }
+            predicted: publicLivePicks(live)
         };
         const publicPrevious = previousRecord ? {
             drawId: String(previousRecord.drawId),

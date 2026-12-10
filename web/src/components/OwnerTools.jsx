@@ -3,6 +3,7 @@ import { apiRequest } from '../auth.js';
 import OwnerSecurity from './OwnerSecurity';
 import OwnerVideos from './OwnerVideos';
 import OwnerVirtualLicences from './OwnerVirtualLicences';
+import OwnerAssistant from './OwnerAssistant';
 import './OwnerTools.css';
 
 export default function OwnerTools({ onSession, games }) {
@@ -102,6 +103,7 @@ export default function OwnerTools({ onSession, games }) {
     ['predictions', 'Predictions', 'Preview and statistics'],
     ['security', 'Security', 'Authenticator and sessions'],
     ['videos', 'Videos', 'Manage your public library'],
+    ['assistant', 'AI assistant', 'Member access and cost'],
   ];
   const gamePicker = (legend = 'Select games') => <fieldset className="premium-game-picker owner-game-grid"><legend>{legend}</legend>{games.map(game => <label key={game.id}><input type="checkbox" checked={gamesSelected.includes(game.id)} onChange={() => setGamesSelected(current => current.includes(game.id) ? current.filter(id => id !== game.id) : [...current, game.id])} /><span>{game.name}</span></label>)}</fieldset>;
   const visibleUsers = users.filter(user => user.email.toLowerCase().includes(search.trim().toLowerCase()));
@@ -164,6 +166,7 @@ export default function OwnerTools({ onSession, games }) {
         </section>
         <section id="owner-panel-security" hidden={section!=='security'} aria-label="Owner security"><OwnerSecurity /></section>
         <section id="owner-panel-videos" hidden={section!=='videos'} aria-label="Video library"><OwnerVideos /></section>
+        <section id="owner-panel-assistant" hidden={section!=='assistant'} aria-label="AI assistant">{section==='assistant'&&<OwnerAssistant users={users} />}</section>
       </div>
     </div>
   </section>;

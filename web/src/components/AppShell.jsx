@@ -5,6 +5,7 @@ import NavigationIcon from './NavigationIcon.jsx';
 import Sidebar from './Sidebar.jsx';
 import SiteFooter from './SiteFooter.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import AssistantChat from './AssistantChat.jsx';
 import './app-shell.css';
 
 export default function AppShell({ page, session, darkMode, onToggleTheme, onSignOut, children }) {
@@ -68,6 +69,7 @@ export default function AppShell({ page, session, darkMode, onToggleTheme, onSig
       <div className="app-main-content" id="main-content">{children}</div>
       <SiteFooter session={session} onSignOut={onSignOut} />
     </div>
+    <AssistantChat session={session} />
     <MobileNavigation page={page} session={session} moreOpen={moreOpen}
       onToggleMore={() => setMoreOpen(value => !value)} onCloseMore={() => setMoreOpen(false)} onSignOut={onSignOut} />
   </div>;

@@ -1,0 +1,198 @@
+/* Member AI assistant: launcher button and chat panel. Uses the site's theme tokens, so it follows
+   light and dark mode. On phones it sits above the bottom navigation bar. */
+.assistant-launcher {
+  position: fixed;
+  z-index: 45;
+  right: 24px;
+  bottom: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border: 1px solid var(--gold-line, var(--line));
+  border-radius: 999px;
+  color: var(--gold-ink, #fff);
+  background: var(--green, #15803d);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .28);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.assistant-launcher:hover { background: var(--green-hover, var(--green)); }
+.assistant-launcher:focus-visible,
+.assistant-panel :is(button, textarea):focus-visible {
+  outline: 3px solid var(--green-bright, var(--green));
+  outline-offset: 2px;
+}
+.assistant-launcher svg,
+.assistant-close svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.assistant-panel {
+  position: fixed;
+  z-index: 46;
+  right: 24px;
+  bottom: 84px;
+  display: flex;
+  width: min(420px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 120px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 16px);
+  color: var(--ink);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow, 0 24px 60px rgba(0, 0, 0, .25));
+}
+
+.assistant-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.assistant-head h2 { margin: 0; font-family: var(--font-display, inherit); font-size: 18px; line-height: 1.3; }
+.assistant-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.assistant-head-actions { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
+.assistant-text-button,
+.assistant-close {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-sm, 10px);
+  color: var(--text-secondary, var(--ink));
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.assistant-text-button { padding: 0 10px; }
+.assistant-close { display: grid; width: 40px; place-items: center; }
+.assistant-text-button:hover,
+.assistant-close:hover { background: var(--green-soft, rgba(0, 0, 0, .06)); }
+
+.assistant-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.assistant-empty > p { margin: 0 0 12px; color: var(--text-secondary, var(--ink)); font-size: 14px; line-height: 1.55; }
+.assistant-starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistant-starters button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold-line, var(--line));
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--green-soft, transparent);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.assistant-starters button:hover:not(:disabled) { border-color: var(--green); }
+
+.assistant-message { max-width: 92%; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.assistant-message p { margin: 0; }
+.assistant-message p + p,
+.assistant-message p + ul,
+.assistant-message ul + p { margin-top: 8px; }
+.assistant-message ul { margin: 6px 0 0; padding-left: 18px; }
+.assistant-message li + li { margin-top: 4px; }
+.assistant-answer-heading { font-weight: 700; }
+.assistant-message.is-user {
+  align-self: flex-end;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  color: var(--gold-ink, #fff);
+  background: var(--green, #15803d);
+}
+.assistant-message.is-assistant {
+  align-self: flex-start;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface-soft, transparent);
+}
+.assistant-message.is-thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.assistant-dots { display: inline-flex; gap: 4px; }
+.assistant-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: assistant-dot 1.2s infinite ease-in-out; }
+.assistant-dots i:nth-child(2) { animation-delay: .15s; }
+.assistant-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes assistant-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+.assistant-notice {
+  margin: 0 20px 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm, 10px);
+  color: var(--error, var(--loss));
+  background: color-mix(in srgb, var(--error, #dc2626) 10%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.assistant-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 16px 6px 20px;
+  border-top: 1px solid var(--line);
+}
+.assistant-form textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 10px);
+  color: var(--ink);
+  background: var(--page, transparent);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.assistant-form .btn { min-height: 44px; flex-shrink: 0; }
+.assistant-foot { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.assistant-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 767px) {
+  .assistant-launcher {
+    right: 12px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: 52px;
+    min-height: 52px;
+    justify-content: center;
+    padding: 0;
+  }
+  .assistant-launcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .assistant-panel {
+    right: 8px;
+    bottom: calc(140px + env(safe-area-inset-bottom));
+    left: 8px;
+    width: auto;
+    height: calc(100dvh - 220px - env(safe-area-inset-bottom));
+    min-height: 320px;
+  }
+  .assistant-message { max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-dots i { animation: none; opacity: .6; }
+}
