@@ -57,15 +57,16 @@
 
 .assistant-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 16px 12px 20px;
+  gap: 0 8px;
+  padding: 10px 10px 12px 20px;
   border-bottom: 1px solid var(--line);
 }
-.assistant-head h2 { margin: 0; font-family: var(--font-display, inherit); font-size: 18px; line-height: 1.3; }
-.assistant-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.assistant-head-actions { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
+.assistant-head h2 { margin: 0; font-family: var(--font-display, inherit); font-size: 18px; line-height: 1.3; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-head p { flex-basis: 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.assistant-head-actions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
 .assistant-text-button,
 .assistant-close {
   min-height: 40px;
@@ -167,12 +168,16 @@
   font: inherit;
   font-size: 14px;
   line-height: 1.45;
-  resize: vertical;
+  resize: none;
 }
 .assistant-form .btn { min-height: 44px; flex-shrink: 0; }
 .assistant-foot { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .assistant-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+.assistant-backdrop { display: none; }
+
+/* Phones: a sheet that slides up from the bottom over a dimmed page, with slim controls so the
+   answers get most of the room. */
 @media (max-width: 767px) {
   .assistant-launcher {
     right: 12px;
@@ -183,19 +188,61 @@
     padding: 0;
   }
   .assistant-launcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .assistant-panel {
-    right: 8px;
-    bottom: calc(140px + env(safe-area-inset-bottom));
-    left: 8px;
-    width: auto;
-    height: calc(100dvh - 220px - env(safe-area-inset-bottom));
-    min-height: 320px;
+  .assistant-backdrop {
+    position: fixed;
+    z-index: 57;
+    inset: 0;
+    display: block;
+    background: rgba(0, 0, 0, .5);
+    animation: assistant-fade .2s ease-out;
   }
+  .assistant-panel {
+    z-index: 58;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: min(86dvh, calc(100dvh - 48px));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    animation: assistant-rise .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  .assistant-panel::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .assistant-head { padding: 14px 6px 8px 14px; }
+  .assistant-head h2 { font-size: 16px; white-space: nowrap; }
+  .assistant-head p { display: none; }
+  .assistant-text-button { padding: 0 8px; }
+  .assistant-tips-toggle { padding: 0 10px; }
+  .assistant-close { width: 36px; }
+  .assistant-games { gap: 6px; padding: 8px 12px; }
+  .assistant-games button { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+  .assistant-log { gap: 10px; padding: 12px 14px; }
   .assistant-message { max-width: 100%; }
+  .assistant-tip { padding: 9px 12px; font-size: 13.5px; }
+  .assistant-notice { margin: 0 14px 8px; }
+  .assistant-form { padding: 8px 10px 4px 14px; }
+  .assistant-form textarea { min-height: 44px; max-height: 110px; padding: 10px 12px; font-size: 16px; resize: none; }
+  .assistant-foot { padding: 0 14px 8px; font-size: 11.5px; }
+  .assistant-foot-keys { display: none; }
 }
+@keyframes assistant-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes assistant-fade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .assistant-dots i { animation: none; opacity: .6; }
+  .assistant-panel, .assistant-backdrop { animation: none; }
 }
 
 /* Starter and follow-up question buttons */
@@ -255,23 +302,12 @@
 .assistant-games button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
 
 /* Auto tips */
-.assistant-tips-bar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 20px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.35;
-}
 .assistant-tips-toggle {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;

@@ -173,6 +173,7 @@ export default function AssistantChat({ session }) {
     const conversation = history.filter(m => m.role === 'user' || m.role === 'assistant');
     setMessages(history);
     setDraft('');
+    if (input.current) input.current.style.height = '';
     setNotice('');
     busyRef.current = true;
     setBusy(true);
@@ -234,29 +235,27 @@ export default function AssistantChat({ session }) {
       <span>{open ? 'Close assistant' : 'Ask the assistant'}</span>
       {!open && unseen > 0 && <b className="assistant-badge" aria-label={`${unseen} new ${unseen === 1 ? 'tip' : 'tips'}`}>{unseen > 9 ? '9+' : unseen}</b>}
     </button>
+    {open && <div className="assistant-backdrop" aria-hidden="true" onClick={close} />}
     {open && <section id="assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title"
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
       <header className="assistant-head">
-        <div>
-          <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
-          <p>Tips from past results. Draws are random, so nothing is certain.</p>
-        </div>
+        <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
         <div className="assistant-head-actions">
+          <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} aria-label={`Auto tips: ${autoTips ? 'On' : 'Off'}`}
+            title={autoTips ? `A tip for ${GAMES.find(([id]) => id === game)[2]} appears every new draw. Tap to turn off.` : 'Turn on for a free tip every draw.'}
+            onClick={() => setAutoTips(on => !on)}>
+            <span aria-hidden="true">{autoTips ? '🔔' : '🔕'}</span>Tips
+          </button>
           {messages.length > 0 && <button type="button" className="assistant-text-button" onClick={newChat}>New chat</button>}
           <button type="button" className="assistant-close" aria-label="Close assistant" onClick={close}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
+        <p>Tips from past results. Draws are random, so nothing is certain.</p>
       </header>
       <div className="assistant-games" role="group" aria-label="Game to get suggestions for">
         {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={game === id} disabled={busy}
           onClick={() => setGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
-      </div>
-      <div className="assistant-tips-bar">
-        <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} onClick={() => setAutoTips(on => !on)}>
-          <span aria-hidden="true">{autoTips ? '🔔' : '🔕'}</span>Auto tips: {autoTips ? 'On' : 'Off'}
-        </button>
-        <span>{autoTips ? `A tip for ${GAMES.find(([id]) => id === game)[2]} appears every new draw.` : 'Turn on for a tip every draw. Free.'}</span>
       </div>
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
@@ -281,12 +280,12 @@ export default function AssistantChat({ session }) {
       {notice && <p className="assistant-notice" role="alert">{notice}</p>}
       <form className="assistant-form" onSubmit={event => { event.preventDefault(); send(draft); }}>
         <label htmlFor="assistant-input" className="assistant-sr">Your question</label>
-        <textarea id="assistant-input" ref={input} rows={2} maxLength={1000} value={draft} placeholder="Ask me anything… e.g. what should I play?"
-          onChange={event => setDraft(event.target.value)}
+        <textarea id="assistant-input" ref={input} rows={1} maxLength={1000} value={draft} placeholder="Ask me anything…"
+          onChange={event => { setDraft(event.target.value); const box = event.target; box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; }}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(draft); } }} />
         <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>{busy ? 'Answering…' : 'Send'}</button>
       </form>
-      <p className="assistant-foot">{left} of {status.limit} questions left today. Enter sends; Shift+Enter starts a new line.</p>
+      <p className="assistant-foot">{left} of {status.limit} questions left today.<span className="assistant-foot-keys"> Enter sends; Shift+Enter starts a new line.</span></p>
     </section>}
   </>;
 }
