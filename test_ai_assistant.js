@@ -176,3 +176,23 @@ test('answers stream from Claude with the facts and the member\'s conversation',
         if (real) require.cache[sdkPath] = real; else delete require.cache[sdkPath];
     }
 });
+
+test('picks are given in plain words: exactly what to play', () => {
+    const { playText } = require('./ai-assistant');
+    assert.equal(playText('betzero', [7, 12, 30, 41]), 'BetZero: none of these numbers to come: 7, 12, 30, 41');
+    assert.equal(playText('bet49', [3, 9]), 'Bet49 numbers: 3, 9');
+    assert.equal(playText('betzeroSingle', 17), 'BetZero Single number: 17');
+    assert.equal(playText('betzeroSingle', 'SKIP'), null);
+    assert.equal(playText('rainbow', 'RED'), 'Rainbow colour: Red');
+    assert.equal(playText('totalColor', { status: 'ACTIVE', topColors: ['red', 'blue'], noWinColor: 'green' }), 'Total Color 3-way colours: Red, Blue (not Green)');
+    assert.equal(playText('totalColor1', { status: 'SKIP', top1: [] }), null);
+    assert.equal(playText('hilo', 'high'), 'High / Low: HIGH');
+    assert.equal(playText('hilo', 'SKIP'), null);
+});
+
+test('instructions ask for short emoji answers, exact picks and follow-up questions', () => {
+    const { INSTRUCTIONS } = require('./ai-assistant');
+    assert.match(INSTRUCTIONS, /Very short, simple and straight to the point/);
+    assert.match(INSTRUCTIONS, /say the exact numbers or colours to play/);
+    assert.match(INSTRUCTIONS, /starts with NEXT: and then three short questions/);
+});

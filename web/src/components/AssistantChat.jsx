@@ -7,13 +7,26 @@ import './assistant-chat.css';
 // no copy. Answers stream in as they are written.
 const STORAGE_KEY = 'emmy-assistant-chat';
 const STARTERS = [
-  'Should I play or wait on the next 2 draws?',
-  'Which market is doing best today?',
-  'How did my last session go?',
-  'Suggest safe settings for my balance',
-  'Why did my automation stop?',
-  'How do I set up BZ Single Rollover?',
+  ['🎯', 'What should I play now?'],
+  ['⏭️', 'Play or wait on the next 2 draws?'],
+  ['🏆', 'Which market is best today?'],
+  ['📒', 'How did my last session go?'],
+  ['⚙️', 'Safe settings for my balance?'],
+  ['🛑', 'Why did my automation stop?'],
 ];
+
+// The assistant ends each answer with "NEXT: question | question | question". Split that line off
+// for the follow-up buttons. While an answer is still arriving, a half-written NEXT line is hidden.
+function splitAnswer(content, streaming) {
+  const lines = content.split('\n');
+  let next = [];
+  const index = lines.findLastIndex(line => /^\s*NEXT:/i.test(line));
+  if (index >= 0) {
+    next = lines[index].replace(/^\s*NEXT:\s*/i, '').split('|').map(q => q.trim().replace(/^["']|["']$/g, '')).filter(q => q && q.length <= 80).slice(0, 3);
+    lines.splice(index, 1);
+  } else if (streaming && /^\s*N(E(X(T)?)?)?$/i.test(lines.at(-1) || '')) lines.pop();
+  return { text: lines.join('\n').trim(), next };
+}
 
 function loadChat() {
   try {
@@ -31,19 +44,21 @@ function Inline({ text }) {
 // Paragraphs and bullet lists from the assistant's plain text.
 function Answer({ text }) {
   const blocks = [];
+  let gap = false;
   for (const raw of text.split('\n')) {
     const line = raw.trimEnd();
+    if (!line.trim()) { gap = blocks.length > 0; continue; }
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
     const heading = /^#{1,4}\s+(.*)$/.exec(line);
     if (bullet) {
       const last = blocks[blocks.length - 1];
       if (last?.type === 'list') last.items.push(bullet[1]); else blocks.push({ type: 'list', items: [bullet[1]] });
-    } else if (line.trim()) blocks.push({ type: heading ? 'heading' : 'text', text: heading ? heading[1] : line });
+    } else blocks.push({ type: heading ? 'heading' : 'text', text: heading ? heading[1] : line, gap });
+    gap = false;
   }
   return blocks.map((block, i) => block.type === 'list'
     ? <ul key={i}>{block.items.map((item, j) => <li key={j}><Inline text={item} /></li>)}</ul>
-    : block.type === 'heading' ? <p key={i} className="assistant-answer-heading"><Inline text={block.text} /></p>
-    : <p key={i}><Inline text={block.text} /></p>);
+    : <p key={i} className={[block.type === 'heading' && 'assistant-answer-heading', block.gap && 'is-gap'].filter(Boolean).join(' ') || undefined}><Inline text={block.text} /></p>);
 }
 
 export default function AssistantChat({ session }) {
@@ -150,8 +165,8 @@ export default function AssistantChat({ session }) {
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
       <header className="assistant-head">
         <div>
-          <h2 id="assistant-title">Assistant</h2>
-          <p>Suggestions from past results. Draws are random, so nothing is certain.</p>
+          <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
+          <p>Tips from past results. Draws are random, so nothing is certain.</p>
         </div>
         <div className="assistant-head-actions">
           {messages.length > 0 && <button type="button" className="assistant-text-button" onClick={newChat}>New chat</button>}
@@ -162,18 +177,27 @@ export default function AssistantChat({ session }) {
       </header>
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
-          <p>Ask about the next draws, your results, your automation or how a feature works. I use the site's history, gap and time analysis, AI Optimize and your own sessions.</p>
-          <div className="assistant-starters">{STARTERS.map(starter => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}>{starter}</button>)}</div>
+          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Ask me what to play, how your sessions went, or how a feature works.</p>
+          <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
-        {messages.map((message, i) => message.content && <div key={i} className={`assistant-message is-${message.role}`}>
-          {message.role === 'assistant' ? <Answer text={message.content} /> : <p>{message.content}</p>}
-        </div>)}
-        {waiting && <div className="assistant-message is-assistant is-thinking" role="status"><span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>Checking the history…</div>}
+        {messages.map((message, i) => {
+          if (!message.content) return null;
+          if (message.role === 'user') return <div key={i} className="assistant-message is-user"><p>{message.content}</p></div>;
+          const last = i === messages.length - 1;
+          const { text, next } = splitAnswer(message.content, busy && last);
+          return <React.Fragment key={i}>
+            {text && <div className="assistant-message is-assistant"><Answer text={text} /></div>}
+            {last && !busy && next.length > 0 && <div className="assistant-next" aria-label="Suggested questions">
+              {next.map(question => <button type="button" key={question} onClick={() => send(question)}>{question}</button>)}
+            </div>}
+          </React.Fragment>;
+        })}
+        {waiting && <div className="assistant-message is-assistant is-thinking" role="status"><span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>🔎 Checking the history…</div>}
       </div>
       {notice && <p className="assistant-notice" role="alert">{notice}</p>}
       <form className="assistant-form" onSubmit={event => { event.preventDefault(); send(draft); }}>
         <label htmlFor="assistant-input" className="assistant-sr">Your question</label>
-        <textarea id="assistant-input" ref={input} rows={2} maxLength={1000} value={draft} placeholder="Ask a question…"
+        <textarea id="assistant-input" ref={input} rows={2} maxLength={1000} value={draft} placeholder="Ask me anything… e.g. what should I play?"
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(draft); } }} />
         <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>{busy ? 'Answering…' : 'Send'}</button>

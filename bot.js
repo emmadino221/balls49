@@ -510,8 +510,8 @@ function assistantLiveDraw(session) {
     const markets = {};
     for (const market of ASSISTANT_MARKETS) {
         if (!permitted.includes(market)) { markets[market] = { in_plan: false }; continue; }
-        markets[market] = { in_plan: true, ai_optimize: calls[market] || 'no call saved for this draw',
-            summary: getPublicSummaryLabelForMarket(summaryModel, market) || null, pick: picks[market] };
+        markets[market] = { in_plan: true, play: require('./ai-assistant').playText(market, picks[market]) || 'No pick for this draw (SKIP)',
+            ai_optimize: calls[market] || 'no call saved for this draw', summary: getPublicSummaryLabelForMarket(summaryModel, market) || null };
     }
     return { draw: Number(lastPrediction.drawId), next_draw: Number(lastPrediction.drawId) + 1, seconds_left: secondsLeft, markets };
 }
@@ -4940,7 +4940,8 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/admin/preview' && req.method === 'GET') {
         const session = siteSession(req);
         if (!session?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        return sendJson(res, 200, { tier: session.previewTier || 'trial', games: session.previewGames || [] });
+        // The owner sees every market until they pick a plan to preview the member view.
+        return sendJson(res, 200, { tier: session.previewTier || 'elite', games: session.previewGames || [] });
     }
 
     if (parsedUrl.pathname === '/admin/logout' && req.method === 'POST') {
@@ -5112,7 +5113,7 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/account/analysis' && req.method === 'GET') {
         const session = siteSession(req);
         if (!session) return sendJson(res, 401, { error: 'Sign in to view prediction analysis.' });
-        const plan = session.admin ? { tier: session.previewTier, games: session.previewGames }
+        const plan = session.admin ? { tier: session.previewTier || 'elite', games: session.previewGames }
             : publicAccount(session)?.plan;
         if (!['premium', 'elite'].includes(plan?.tier)) {
             return sendJson(res, 403, { error: 'Analysis is included with approved Premium and Elite plans.' });
@@ -5206,7 +5207,7 @@ async function handleHttpRequest(req, res) {
         const session = siteSession(req);
         const account = publicAccount(session);
         const activePlan = account?.plan;
-        const planTier = session?.admin ? session.previewTier : activePlan?.tier;
+        const planTier = session?.admin ? session.previewTier || 'elite' : activePlan?.tier;
         const planGames = session?.admin ? session.previewGames : activePlan?.games;
         // BetZero Single has its own prediction but shares Bet49 plan access.
         const planMarket = market === 'betzeroSingle' ? 'bet49' : market;

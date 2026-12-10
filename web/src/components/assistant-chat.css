@@ -113,7 +113,8 @@
 .assistant-message p { margin: 0; }
 .assistant-message p + p,
 .assistant-message p + ul,
-.assistant-message ul + p { margin-top: 8px; }
+.assistant-message ul + p { margin-top: 4px; }
+.assistant-message p.is-gap { margin-top: 12px; }
 .assistant-message ul { margin: 6px 0 0; padding-left: 18px; }
 .assistant-message li + li { margin-top: 4px; }
 .assistant-answer-heading { font-weight: 700; }
@@ -196,3 +197,24 @@
 @media (prefers-reduced-motion: reduce) {
   .assistant-dots i { animation: none; opacity: .6; }
 }
+
+/* Starter and follow-up question buttons */
+.assistant-starters button { display: inline-flex; align-items: center; gap: 6px; }
+.assistant-starters button span { font-size: 15px; line-height: 1; }
+.assistant-next { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 2px; }
+.assistant-next button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--gold-line, var(--line));
+  border-radius: 999px;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.assistant-next button::before { content: '💬 '; }
+.assistant-next button:hover { border-color: var(--green); background: var(--green-soft, transparent); }
+.assistant-next button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
