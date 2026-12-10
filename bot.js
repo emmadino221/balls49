@@ -786,6 +786,8 @@ function snapshotSession(session) {
         rollover: session.rollover || null,
         ownerHold: session.ownerHold || null,
         balanceHistory: session.balanceHistory || [],
+        monitorSession: session.monitorSession || null,
+        pastSessions: session.pastSessions || [],
         config: session.config,
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
@@ -816,6 +818,8 @@ function restoreSession(session, clientId) {
     session.gapEntryState = saved.gapEntryState || {};
     if (saved.ownerHold && typeof saved.ownerHold === 'object') session.ownerHold = saved.ownerHold;
     if (Array.isArray(saved.balanceHistory)) session.balanceHistory = saved.balanceHistory;
+    if (saved.monitorSession && typeof saved.monitorSession === 'object') session.monitorSession = saved.monitorSession;
+    if (Array.isArray(saved.pastSessions)) session.pastSessions = saved.pastSessions;
     if (saved.rollover && typeof saved.rollover === 'object') session.rollover = saved.rollover;
     session.automationHistory = Array.isArray(saved.automationHistory) ? saved.automationHistory.slice(0,100) : [];
     session.automationControl = { ...automationControl.state(session), ...saved.automationControl, executorAt: 0, executorToken: "" };
@@ -5608,6 +5612,7 @@ async function handleHttpRequest(req, res) {
         }
         if (session.config.suggestionStrategy) session.config.suggestionStrategy.needsReview = true;
         automationControl.state(session).resetAt = Date.now();
+        ownerHold.startSession(session, 'wipe');
         betzeroRollover.reset(session);
         session.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         session.martingaleState.bet49 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
@@ -5736,6 +5741,7 @@ async function handleHttpRequest(req, res) {
                 // popup and the settings sync on every Bet9ja page load send no "running" field;
                 // treating that as "run" restarted a stopped session and cleared a limit stop.
                 if (cfg.running === true && !ownerHold.isPaused(session)) {
+                    if (session.stats.isHalted) ownerHold.startSession(session, 'start');   // owner monitor: a new session
                     session.stats.isHalted = false;
                     session.stats.haltReason = "";
                 } else if (cfg.running === false) {
@@ -6201,11 +6207,13 @@ function handleTelegramCommand(chatId, text) {
         sendPersonalDM(chatId, `⏸ ${ownerHold.PAUSED_MESSAGE}`);
     }
     else if (cmd === '/resume') {
+        if (stats.isHalted) ownerHold.startSession(targetSession, 'start');
         stats.isHalted = false; 
         stats.haltReason = "";
         sendPersonalDM(chatId, `▶️ <b>Automation Resumed.</b>${balString}`);
     } 
     else if (cmd === '/reset') {
+        ownerHold.startSession(targetSession, 'wipe');
         targetSession.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         targetSession.martingaleState.color = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         targetSession.martingaleState.sum = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, lastStandardStake: 0, inShadowMode: false };

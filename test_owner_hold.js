@@ -79,3 +79,50 @@ test('the worker enforces the pause on every way to start', () => {
     // Only isHalted = false assignments are the two guarded ones.
     assert.equal((source.match(/isHalted = false/g) || []).length, 2);
 });
+
+test('monitor sessions: start or wipe begins a new balance line and keeps the last one as a summary', () => {
+    const hold = require('./owner-hold');
+    const T = 1_800_000_000_000, MIN = 60000;
+    const s = { stats: { isHalted: true, liveAccountBalance: 0, balanceAt: 0 } };
+    // Older session state: its first reading becomes the start.
+    hold.recordBalance(s, 10000, T);
+    hold.recordBalance(s, 10400, T + 10 * MIN);
+    hold.recordBalance(s, 9800, T + 20 * MIN);
+    assert.deepEqual(hold.sessionSummary(s).startBalance, 10000);
+    // Start: the 10,000 -> 9,800 session is kept; the new one starts at the latest balance.
+    s.stats.liveAccountBalance = 9800; s.stats.balanceAt = T + 20 * MIN;
+    hold.startSession(s, 'start', T + 21 * MIN);
+    assert.deepEqual(s.pastSessions[0], { startedAt: T, endedAt: T + 20 * MIN, startBalance: 10000, endBalance: 9800, profit: -200, endedBy: 'start' });
+    assert.deepEqual(hold.balanceHistory(s, T + 21 * MIN), [[T + 21 * MIN, 9800]]);
+    assert.equal(hold.sessionSummary(s).startBalance, 9800);
+    hold.recordBalance(s, 11000, T + 40 * MIN);
+    // Wipe: kept too, newest first.
+    s.stats.liveAccountBalance = 11000; s.stats.balanceAt = T + 40 * MIN;
+    hold.startSession(s, 'wipe', T + 41 * MIN);
+    assert.deepEqual(s.pastSessions.map(p => [p.startBalance, p.endBalance, p.profit, p.endedBy]), [[9800, 11000, 1200, 'wipe'], [10000, 9800, -200, 'start']]);
+    // A session with no change (wipe then start straight away) adds no row.
+    hold.startSession(s, 'start', T + 42 * MIN);
+    assert.equal(s.pastSessions.length, 2);
+    // An old balance (over 10 minutes) is not used as the start; the next reading is.
+    hold.startSession(s, 'start', T + 90 * MIN);
+    assert.equal(hold.sessionSummary(s).startBalance, null);
+    hold.recordBalance(s, 10500, T + 91 * MIN);
+    assert.equal(hold.sessionSummary(s).startBalance, 10500);
+});
+
+test('monitor row: session profit is the balance now against the session start; totals count, never add', () => {
+    const { buildOverview } = require('./automation-overview');
+    const hold = require('./owner-hold');
+    const now = Date.now();
+    const member = (start, current) => {
+        const s = { stats: { isHalted: true, liveAccountBalance: current, balanceAt: now, totalReturned: 999 }, config: {}, automationControl: {} };
+        hold.recordBalance(s, start, now - 3600000); hold.recordBalance(s, current, now);
+        return s;
+    };
+    const view = buildOverview({ live: { a: member(10000, 12500), b: member(5000, 4200), c: member(3000, 3000) } });
+    const byId = Object.fromEntries(view.rows.map(r => [r.clientId, r]));
+    assert.deepEqual([byId.a.sessionProfit, byId.b.sessionProfit, byId.c.sessionProfit], [2500, -800, 0]);
+    assert.equal(byId.a.session.startBalance, 10000);
+    assert.equal(byId.a.profit, undefined);                         // the old virtual figure is not shown
+    assert.deepEqual([view.totals.inProfit, view.totals.inLoss, view.totals.profit], [1, 1, undefined]);
+});

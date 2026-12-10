@@ -1,7 +1,7 @@
 'use strict';
 // Owner dashboard: a read-only summary of every member's automation session (who is connected,
 // who is running, their latest Bet9ja balance, profit and steps). It never changes a session.
-const { balanceHistory } = require('./owner-hold');
+const { balanceHistory, sessionSummary } = require('./owner-hold');
 const { betCounts } = require('./betzero-rollover');
 const MARKETS = { u4: 'BetZero', bet49: 'Bet49', color: 'Rainbow', sum: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const ONLINE_MS = 15000;              // the extension checks in every few seconds while Bet9ja is open
@@ -57,6 +57,10 @@ function sessionRow(session, now, live) {
             maxSteps: lossSteps, step: (Number(rolloverState?.doublings) || 0) + 1,
             phase: rolloverState?.phase || 'WAITING', draw: run ? { played: Number(run.played) || 0, length: Number(run.length) || 0 } : null });
     }
+    // This session's profit/loss: the Bet9ja balance now against the balance the session started with.
+    const summary = sessionSummary(session);
+    const balance = stats.balanceAt ? finite(stats.liveAccountBalance) : null;
+    const sessionProfit = balance != null && summary.startBalance != null ? Math.round((balance - summary.startBalance) * 100) / 100 : null;
     const running = stats.isHalted === false;
     const paused = !!session?.ownerHold;
     return {
@@ -69,9 +73,10 @@ function sessionRow(session, now, live) {
         lastSeen: executorAt || null,
         controller: control.controller === 'website' ? 'website' : 'extension',
         reason: String(stats.haltReason || '').slice(0, 160),
-        balance: stats.balanceAt ? finite(stats.liveAccountBalance) : null,
+        balance,
+        session: { startedAt: summary.startedAt, startBalance: summary.startBalance, startedBy: summary.reason, past: summary.past },
+        sessionProfit,
         balanceAt: finite(stats.balanceAt),
-        profit: finite(stats.totalReturned) ?? 0,
         wins: (Number(stats.wins) || 0) + rolloverBets.wins,
         losses: (Number(stats.losses) || 0) + rolloverBets.losses,
         rolloverWins: rolloverBets.wins,
@@ -104,7 +109,7 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             access,
             accessExpiresAt: user && Number.isFinite(user.expiresAt) ? user.expiresAt : null,
             ...(session ? sessionRow(session, now, !!live[clientId]) : { status: 'never', paused: false, pausedAt: null, pauseNote: '', balanceHistory: [], running: false, online: false, lastSeen: null, controller: 'extension',
-                reason: '', balance: null, balanceAt: null, profit: 0, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, slips: [], markets: [] })
+                reason: '', balance: null, balanceAt: null, session: { startedAt: null, startBalance: null, startedBy: 'first', past: [] }, sessionProfit: null, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, slips: [], markets: [] })
         });
     }
     const order = { running: 0, 'running-offline': 1, paused: 2, connected: 3, offline: 4, never: 5 };
@@ -121,7 +126,9 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             running: members.filter(row => row.status === 'running').length,
             paused: members.filter(row => row.paused).length,
             connectedBalance: sumOf(connected),
-            profit: Math.round(members.reduce((total, row) => total + row.profit, 0) * 100) / 100
+            // Members are counted, never added together: each one's profit is their own.
+            inProfit: members.filter(row => row.sessionProfit > 0).length,
+            inLoss: members.filter(row => row.sessionProfit < 0).length
         },
         rows
     };

@@ -95,24 +95,42 @@ function useDialog(open) {
   return ref;
 }
 
+const STARTED_BY = { start: 'started automation', wipe: 'wiped the session', first: 'from the first saved balance' };
+const ENDED_BY = { start: 'Started again', wipe: 'Wiped' };
+const dateTime = time => time ? new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+
 function BalanceDialog({ row, onClose }) {
   const ref = useDialog(!!row);
   const points = row?.balanceHistory || [];
   const values = points.map(p => p[1]);
-  const change = points.length ? values.at(-1) - values[0] : null;
+  const session = row?.session || { past: [] };
+  const past = session.past || [];
   return <dialog ref={ref} className="monitor-dialog" onClose={onClose} aria-labelledby="monitor-balance-title">
     {row && <div className="monitor-dialog-body">
-      <header><div><h2 id="monitor-balance-title">{row.name || row.member}</h2><p>Bet9ja balance over the last 24 hours</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
-      {points.length < 2 ? <p className="monitor-muted">Not enough readings yet. The worker saves one balance every 5 minutes while this member’s Bet9ja tab is open.</p> : <>
-        <dl className="monitor-balance-stats">
-          <div><dt>Now</dt><dd>{naira(values.at(-1))}</dd></div>
-          <div><dt>Change</dt><dd className={tone(change)}>{naira(change, true)}</dd></div>
-          <div><dt>Highest</dt><dd>{naira(Math.max(...values))}</dd></div>
-          <div><dt>Lowest</dt><dd>{naira(Math.min(...values))}</dd></div>
-        </dl>
+      <header><div><h2 id="monitor-balance-title">{row.name || row.member}</h2><p>{session.startedAt ? `This session: since ${dateTime(session.startedAt)} (${STARTED_BY[session.startedBy] || 'started'})` : 'This session'}</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
+      <dl className="monitor-balance-stats">
+        <div><dt>Started with</dt><dd>{naira(session.startBalance)}</dd></div>
+        <div><dt>Balance now</dt><dd>{naira(row.balance)}</dd></div>
+        <div><dt>Session P/L</dt><dd className={tone(row.sessionProfit)}>{naira(row.sessionProfit, true)}</dd></div>
+        <div><dt>Highest / lowest</dt><dd>{values.length ? `${naira(Math.max(...values))} / ${naira(Math.min(...values))}` : '–'}</dd></div>
+      </dl>
+      {points.length < 2 ? <p className="monitor-muted">Not enough readings in this session yet. The worker saves one balance every 5 minutes while this member’s Bet9ja tab is open.</p> : <>
         <BalanceChart points={points} />
-        <p className="monitor-muted">From {timeLabel(points[0][0])} to {timeLabel(points.at(-1)[0])}. Gaps mean the Bet9ja tab was closed.</p>
+        <p className="monitor-muted">From {dateTime(points[0][0])} to {dateTime(points.at(-1)[0])}. Gaps mean the Bet9ja tab was closed. The line shows up to the last 24 hours.</p>
       </>}
+      <h3 className="monitor-dialog-subhead">Previous sessions</h3>
+      {!past.length ? <p className="monitor-muted">None yet. When this member starts automation again or wipes their session, the session ending here is kept in this list.</p>
+        : <div className="monitor-slip-history"><table>
+          <caption className="sr-only">Previous sessions, newest first</caption>
+          <thead><tr><th scope="col">Session</th><th scope="col" className="num">Started with</th><th scope="col" className="num">Ended with</th><th scope="col" className="num">P/L</th><th scope="col">How it ended</th></tr></thead>
+          <tbody>{past.map(p => <tr key={`${p.startedAt}-${p.endedAt}`}>
+            <td>{dateTime(p.startedAt)}<small className="monitor-sub">to {dateTime(p.endedAt)}</small></td>
+            <td className="num">{naira(p.startBalance)}</td>
+            <td className="num">{naira(p.endBalance)}</td>
+            <td className={`num ${tone(p.profit)}`}><b>{naira(p.profit, true)}</b></td>
+            <td>{ENDED_BY[p.endedBy] || p.endedBy}</td>
+          </tr>)}</tbody>
+        </table></div>}
     </div>}
   </dialog>;
 }
@@ -222,7 +240,7 @@ export default function AutomationMonitorPage() {
   const [filter, setFilter] = useState('all');
   const [now, setNow] = useState(Date.now());
   const [refresh, setRefresh] = useState(0);
-  const [chartRow, setChartRow] = useState(null);
+  const [chartId, setChartId] = useState(null);
   const [pauseRow, setPauseRow] = useState(null);
   const [slipId, setSlipId] = useState(null);
   const [notice, setNotice] = useState('');
@@ -270,7 +288,7 @@ export default function AutomationMonitorPage() {
         <article><span>Members with access</span><strong>{totals.members}</strong><small>active extension keys</small></article>
         <article><span>Paused by you</span><strong className={totals.paused ? 'is-warn' : ''}>{totals.paused}</strong><small>cannot start until you resume</small></article>
         <article><span>Balance, connected members</span><strong>{naira(totals.connectedBalance)}</strong><small>sum of their latest Bet9ja balances</small></article>
-        <article><span>Combined session profit</span><strong className={tone(totals.profit)}>{naira(totals.profit, true)}</strong><small>all members, since each one’s last reset</small></article>
+        <article><span>In profit this session</span><strong><span className="is-up">{totals.inProfit}</span> <small className="monitor-vs">up</small> · <span className="is-down">{totals.inLoss}</span> <small className="monitor-vs">down</small></strong><small>members, balance now against their session start</small></article>
       </section>
 
       <section className="monitor-toolbar" aria-label="Filters">
@@ -287,7 +305,7 @@ export default function AutomationMonitorPage() {
         : !rows.length ? <section className="content-card"><h2>No members match</h2><p>Nobody matches this search and status.</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
         : <section className="content-card monitor-table-card">
           <div className="monitor-table-wrap"><table className="monitor-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Profit</th><th scope="col" className="num">Won / lost</th><th scope="col">Latest bet</th><th scope="col">Markets</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Session P/L</th><th scope="col" className="num">Won / lost</th><th scope="col">Latest bet</th><th scope="col">Markets</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.clientId}>
               <td><div className="monitor-member">
                 <b title={row.name || row.member}>{row.name || row.member}</b>
@@ -304,8 +322,9 @@ export default function AutomationMonitorPage() {
                 {!row.running && !row.paused && row.reason && row.status !== 'never' && <small>{row.reason}</small>}
                 </div></td>
               <td className="num"><b>{naira(row.balance)}</b>{row.balanceAt && <small className="monitor-sub">{ago(row.balanceAt, now)}</small>}
-                {row.balanceHistory?.length > 1 && <button type="button" className="monitor-spark-button" onClick={() => setChartRow(row)} aria-label={`Show ${row.name || row.member}'s balance over the last 24 hours`}><Sparkline points={row.balanceHistory} /></button>}</td>
-              <td className={`num ${tone(row.profit)}`}><b>{naira(row.profit, true)}</b></td>
+                {row.balanceHistory?.length > 1 ? <button type="button" className="monitor-spark-button" onClick={() => setChartId(row.clientId)} aria-label={`Show ${row.name || row.member}'s balance this session and previous sessions`}><Sparkline points={row.balanceHistory} /></button>
+                  : row.session?.past?.length > 0 && <button type="button" className="monitor-text-button" onClick={() => setChartId(row.clientId)}>Past sessions</button>}</td>
+              <td className={`num ${tone(row.sessionProfit)}`}><b>{naira(row.sessionProfit, true)}</b>{row.session?.startBalance != null && <small className="monitor-sub">from {naira(row.session.startBalance)}</small>}</td>
               <td className="num">{row.wins} / {row.losses}{(row.rolloverWins > 0 || row.rolloverLosses > 0) && <small className="monitor-sub">Rollover {row.rolloverWins} / {row.rolloverLosses}</small>}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
               <td><SlipCell row={row} now={now} onOpen={() => setSlipId(row.clientId)} /></td>
               <td>{row.markets.length ? <ul className="monitor-markets">{row.markets.map(market => <li key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}>
@@ -315,9 +334,9 @@ export default function AutomationMonitorPage() {
             </tr>)}</tbody>
           </table></div>
         </section>}
-      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Click a balance line to see the member’s last 24 hours, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
+      <p className="monitor-footnote">Balances come from each member’s extension and update while their Bet9ja tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Session P/L is each member’s own Bet9ja balance now against the balance their current session started with; a new session begins when they start automation from stopped or wipe their session. Click a balance line to see this session and their previous sessions, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
     </>}
-    <BalanceDialog row={chartRow} onClose={() => setChartRow(null)} />
+    <BalanceDialog row={chartId ? overview?.rows.find(row => row.clientId === chartId) || null : null} onClose={() => setChartId(null)} />
     <SlipDialog row={slipId ? overview?.rows.find(row => row.clientId === slipId) || null : null} now={now} onClose={() => setSlipId(null)} />
     <PauseDialog target={pauseRow} onClose={() => setPauseRow(null)} onDone={message => { setPauseRow(null); setNotice(message); setRefresh(value => value + 1); }} />
   </main>;
