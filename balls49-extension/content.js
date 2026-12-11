@@ -284,6 +284,35 @@ function readBetZeroReceipt(item) {
         stake: /^\d+(?:\.\d+)?$/.test(stakeText) ? Number(stakeText) : NaN, numbers };
 }
 
+// Any game's receipt in the Bets list: Bet ID, Draw ID, Status and Stake.
+function readBetReceipt(item) {
+    const detail = item.querySelector('.bets__detail');
+    if (!detail) return null;
+    const fields = {};
+    for (const row of detail.querySelectorAll('tr')) {
+        const cells = row.querySelectorAll('td');
+        if (cells.length === 2) fields[cells[0].textContent.trim().replace(/:$/, '')] = cells[1].textContent.trim();
+    }
+    const stakeText = String(fields.Stake || '').replace(/,/g, '');
+    return { id: fields['Bet ID'] || '', drawId: fields['Draw ID'] || '', status: fields.Status || '',
+        stake: /^\d+(?:\.\d+)?$/.test(stakeText) ? Number(stakeText) : NaN };
+}
+
+// A new Pending receipt for this draw at the stake just entered: proof the click placed the bet,
+// without waiting for Bet9ja's balance, which often updates late. Total Color 3-way places three
+// bets in a row; waiting on the balance after each one left the last two for the final seconds.
+function matchingNewBetReceipt(expected, before) {
+    if (before.unreadable.size) return null;
+    for (const item of document.querySelectorAll('.bets__item')) {
+        if (before.unreadable.has(item)) continue;
+        if (!item.querySelector('.bets__detail') && !before.items.has(item)) item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        const receipt = readBetReceipt(item);
+        if (!receipt || !receipt.id || before.ids.has(receipt.id) || receipt.status !== 'Pending') continue;
+        if (receipt.drawId === expected.drawId && receipt.stake === expected.stake) return receipt;
+    }
+    return null;
+}
+
 function matchingNewBetZeroReceipt(expected, before) {
     // React may replace old DOM nodes. Without all previous BetZero IDs, a
     // newly rendered old receipt cannot safely be distinguished from a new bet.
@@ -349,6 +378,24 @@ async function placeBet(expectedBetZero = null) {
             throw new Error(`Place Bet control is missing or disabled${describeControl(btn)}`);
 
         const beforeReceipts = { ids: new Set(), items: new Set(), unreadable: new Set() };
+        // Other games: note the receipts already listed, so a new one can confirm this bet.
+        let expectedReceipt = null;
+        if (!expectedBetZero) {
+            const stake = Number(String(document.querySelector('input[type="number"]')?.value || '').replace(/,/g, ''));
+            if (Number.isFinite(stake) && stake > 0) {
+                expectedReceipt = { stake, drawId: String(instruction.drawId) };
+                const items = Array.from(document.querySelectorAll('.bets__item'));
+                const hidden = items.filter(item => !item.querySelector('.bets__detail'));
+                hidden.forEach(item => item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+                if (hidden.length) await sleep(150);
+                for (const item of items) {
+                    beforeReceipts.items.add(item);
+                    const receipt = readBetReceipt(item);
+                    if (receipt?.id) beforeReceipts.ids.add(receipt.id);
+                    else beforeReceipts.unreadable.add(item);
+                }
+            }
+        }
         if (expectedBetZero) {
             // BetZero takes 1-4 numbers: the main prediction places 4, the BZ Single Rollover 1.
             const count = expectedBetZero.numbers.length;
@@ -385,7 +432,8 @@ async function placeBet(expectedBetZero = null) {
                 const refreshBtn = document.querySelector('.rs-menu__balance--refresh');
                 if (refreshBtn) safeClick(refreshBtn);
             }
-            if (expectedBetZero && matchingNewBetZeroReceipt(expectedBetZero, beforeReceipts)) {
+            if ((expectedBetZero && matchingNewBetZeroReceipt(expectedBetZero, beforeReceipts))
+                || (expectedReceipt && matchingNewBetReceipt(expectedReceipt, beforeReceipts))) {
                 betBalanceUnconfirmed = false;
                 placementFailureReason = '';
                 executionNotice = '';
