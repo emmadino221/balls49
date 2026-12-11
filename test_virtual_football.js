@@ -222,4 +222,12 @@ test('assistant facts give the open round picks and each market record', t => {
     ]));
     assert.equal(facts.picks.length, 4);
     assert.equal(facts.record.Win.rounds, 5, 'open picks are not counted in the record');
+    assert.match(facts.round.id, /^virtual-tests:a{32}$/);
+    // Only the markets the member picked.
+    const onlyOver = virtualFootball.assistantFacts(now, ['over', 'under']);
+    assert.deepEqual(onlyOver.picks.map(p => p.market).sort(), ['Over 1.5', 'Over 1.5', 'Under 1.5']);
+    assert.deepEqual(Object.keys(onlyOver.record), ['Over 1.5', 'Under 1.5']);
+    const onlyGG = virtualFootball.assistantFacts(now, ['gg']);
+    assert.deepEqual(onlyGG.picks, []);
+    assert.equal(onlyGG.round.week, 'Wk 2', 'the round is still named when no pick matches');
 });

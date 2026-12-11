@@ -501,6 +501,21 @@ function assistantPlanMarkets(session) {
 // The games the member picked in the chat: a list, or one comma-separated string. Empty = all games.
 // 'vfootball' is Virtual Football: its own picks and record, not a Balls49 market.
 const VFOOTBALL = 'vfootball';
+// The Virtual Football markets the member picked in the chat (win, over, ...); empty = all.
+function footballFocus(value) {
+    const wanted = (Array.isArray(value) ? value : String(value || '').split(',')).map(v => String(v).trim());
+    return virtualFootball.MARKETS.filter(market => wanted.includes(market));
+}
+const FOOTBALL_NAMES = { win: 'Win', over: 'Over 1.5', over25: 'Over 2.5', under: 'Under 1.5', gg: 'GG', ng: 'NG' };
+// The football part of an auto tip: the open round's picks for the member's markets and their record.
+function footballTip(markets) {
+    try {
+        const facts = virtualFootball.assistantFacts(Date.now(), markets);
+        if (facts.feed !== 'live' || !facts.round) return null;
+        return { round: facts.round.id, week: facts.round.week, markets: markets.map(m => FOOTBALL_NAMES[m]), picks: facts.picks,
+            record: Object.fromEntries(Object.entries(facts.record).map(([name, r]) => [name, { rounds: r.rounds, winRate: r.winRate, now: r.currentLosingRun, worst: r.worstLosingRun }])) };
+    } catch (error) { console.warn('[assistant] football tip:', error.message); return null; }
+}
 function assistantFocus(value) {
     // In the order the member sent them (the chat's button order), each game once.
     const wanted = (Array.isArray(value) ? value : String(value || '').split(',')).map(v => String(v).trim());
@@ -4498,9 +4513,10 @@ async function handleHttpRequest(req, res) {
         // Auto tips are per Balls49 draw: Virtual Football has no tip of its own.
         const picked = assistantFocus(parsedUrl.searchParams.get('market'));
         const focus = picked.filter(market => market !== VFOOTBALL);
-        if (picked.length && !focus.length) return sendJson(res, 200, { ready: false });
+        const football = picked.includes(VFOOTBALL) ? footballTip(footballFocus(parsedUrl.searchParams.get('football'))) : null;
+        if (picked.length && !focus.length) return sendJson(res, 200, { ready: false, football });
         const live = assistantLiveDraw(session, insights, focus.length ? focus : ASSISTANT_MARKETS);
-        if (!live.markets) return sendJson(res, 200, { ready: false });
+        if (!live.markets) return sendJson(res, 200, { ready: false, football });
         // Losing streaks for the game: now, usual, the one to be ready for (9 in 10 ended by then), worst seen.
         const streakOf = market => {
             const m = insights?.markets?.[market];
@@ -4528,7 +4544,7 @@ async function handleHttpRequest(req, res) {
             const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && Number(automation.stakes[market]) > 0 && require('./ai-assistant').playText(market, picks[market]));
             extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
         }
-        return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tips, extension });
+        return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tips, extension, football });
     }
 
     // AI assistant chat. The owner always has it; a member once the owner turns it on for them.
@@ -4560,13 +4576,14 @@ async function handleHttpRequest(req, res) {
         const ballsFocus = focus.filter(market => market !== VFOOTBALL);
         const focusMarkets = ballsFocus.length ? ballsFocus : football ? [] : ASSISTANT_MARKETS;
         let footballFacts = null;
-        if (football) { try { footballFacts = virtualFootball.assistantFacts(); } catch (error) { console.warn('[assistant] virtual football facts:', error.message); footballFacts = { feed: 'unavailable' }; } }
+        const footballMarkets = footballFocus(data?.footballMarkets);
+        if (football) { try { footballFacts = virtualFootball.assistantFacts(Date.now(), footballMarkets); } catch (error) { console.warn('[assistant] virtual football facts:', error.message); footballFacts = { feed: 'unavailable' }; } }
         const insights = require('./assistant-insights').cachedInsights(predictionLog);
         // The assistant decides from its own figures: AI Optimize's record is left out.
         const siteFacts = { ...insights, markets: Object.fromEntries(focusMarkets.map(m => {
             const { aiOptimizeRecord, ...rest } = insights.markets[m]; return [m, rest]; })) };
         const context = {
-            focus: focus.length ? focus.map(m => m === VFOOTBALL ? 'Virtual Football' : require('./assistant-insights').MARKET_NAMES[m]).join(', ') : 'All games',
+            focus: focus.length ? focus.map(m => m === VFOOTBALL ? `Virtual Football (${footballMarkets.length ? footballMarkets.map(k => FOOTBALL_NAMES[k]).join(', ') : 'all markets'})` : require('./assistant-insights').MARKET_NAMES[m]).join(', ') : 'All games',
             football: footballFacts,
             site: siteFacts,
             live: assistantLiveDraw(session, insights, focusMarkets),

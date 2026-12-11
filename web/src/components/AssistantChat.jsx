@@ -33,6 +33,13 @@ const GAMES = [
   ['vfootball', '⚽', 'Virtual Football'],
 ];
 const GAME_IDS = GAMES.map(([id]) => id).filter(Boolean);
+// The Virtual Football predictions the member wants, shown when Virtual Football is picked. None = all.
+const FOOTBALL_KEY = 'emmy-assistant-football';
+const FOOTBALL = [['', 'All markets'], ['win', 'Win'], ['over', 'Over 1.5'], ['over25', 'Over 2.5'], ['under', 'Under 1.5'], ['gg', 'GG'], ['ng', 'NG']];
+const FOOTBALL_IDS = FOOTBALL.map(([id]) => id).filter(Boolean);
+function loadFootball() {
+  try { const saved = (sessionStorage.getItem(FOOTBALL_KEY) || '').split(','); return FOOTBALL_IDS.filter(id => saved.includes(id)); } catch { return []; }
+}
 // Saved as a comma list ('' = all games). The older single-game value reads the same way.
 function loadGames() {
   try { const saved = (sessionStorage.getItem(GAME_KEY) || '').split(','); return GAME_IDS.filter(id => saved.includes(id)); } catch { return []; }
@@ -64,7 +71,8 @@ function loadChat() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
     return Array.isArray(saved) ? saved.filter(m => ((m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content)
-      || (m.role === 'tip' && m.tip && Number.isFinite(m.draw))) : [];
+      || (m.role === 'tip' && (m.tip || m.tips) && Number.isFinite(m.draw))
+      || (m.role === 'ftip' && m.football && Array.isArray(m.football.picks))) : [];
   } catch { return []; }
 }
 
@@ -109,6 +117,29 @@ function TipCard({ draw, tips, tip, extension }) {
   </div>;
 }
 
+// A Virtual Football tip for a new round: the site's published picks for the member's markets and
+// each market's record. No PLAY / WAIT: the assistant makes no call of its own for football.
+const percent = rate => rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
+function FootballTipCard({ football }) {
+  const { week, picks, record, markets } = football;
+  const recordLine = name => {
+    const r = record?.[name];
+    if (!r || !r.rounds) return <p>📊 No settled rounds yet for {name}.</p>;
+    return <p>📊 Won {percent(r.winRate)} of {r.rounds} rounds · losses in a row now: <strong>{r.now}</strong> (worst {r.worst})</p>;
+  };
+  const byMarket = [...new Set(picks.map(p => p.market))];
+  return <div className="assistant-tip is-football" role="status">
+    <p className="assistant-tip-head">🔔 ⚽ Virtual Football – {week}</p>
+    {!picks.length && <p>No {markets?.length ? markets.join(' / ') : ''} pick this round. I'll show the next one when it comes out.</p>}
+    {byMarket.map(market => <div key={market} className="assistant-tip-game">
+      <p className="assistant-tip-game-name">{market}</p>
+      {picks.filter(p => p.market === market).map(p => <p key={p.match}>⚽ {p.match}: <strong>{p.pick}</strong>{p.confidence !== null ? ` · ${p.confidence}% confidence` : ''}{p.odds ? ` · odds ${p.odds.toFixed(2)}` : ''}</p>)}
+      {recordLine(market)}
+    </div>)}
+    <p className="assistant-tip-warn">⚠️ Site model picks, not guaranteed.</p>
+  </div>;
+}
+
 // Bold (**text**) inside a line, without inserting HTML.
 function Inline({ text }) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -141,6 +172,10 @@ export default function AssistantChat({ session }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadChat);
   const [games, setGames] = useState(loadGames);
+  const [football, setFootball] = useState(loadFootball);
+  const footballKey = football.join(',');     // '' = all football markets
+  const pickFootball = id => setFootball(current => !id ? [] : current.includes(id) ? current.filter(m => m !== id) : FOOTBALL_IDS.filter(m => m === id || current.includes(m)));
+  const footballRound = useRef(null);
   const game = games.join(',');               // '' = all games
   // All games clears the picks; any other game is added or removed.
   const pickGame = id => setGames(current => !id ? [] : current.includes(id) ? current.filter(g => g !== id) : GAME_IDS.filter(g => g === id || current.includes(g)));
@@ -212,8 +247,9 @@ export default function AssistantChat({ session }) {
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40))); } catch { /* the chat still works without storage */ }
   }, [messages]);
 
-  useEffect(() => { try { sessionStorage.setItem(GAME_KEY, game); } catch { /* optional */ } tipDraw.current = null; }, [game]);
-  useEffect(() => { try { localStorage.setItem(TIPS_KEY, autoTips ? 'on' : 'off'); } catch { /* optional */ } tipDraw.current = null; }, [autoTips]);
+  useEffect(() => { try { sessionStorage.setItem(GAME_KEY, game); } catch { /* optional */ } tipDraw.current = null; footballRound.current = null; }, [game]);
+  useEffect(() => { try { sessionStorage.setItem(FOOTBALL_KEY, footballKey); } catch { /* optional */ } footballRound.current = null; }, [footballKey]);
+  useEffect(() => { try { localStorage.setItem(TIPS_KEY, autoTips ? 'on' : 'off'); } catch { /* optional */ } tipDraw.current = null; footballRound.current = null; }, [autoTips]);
   useEffect(() => { busyRef.current = busy; }, [busy]);
   useEffect(() => { openRef.current = open; if (open) { setUnseen(0); input.current?.focus(); } }, [open]);
   // Auto tips: ask the server every few seconds while the page is visible; add a tip when a new draw opens.
@@ -225,11 +261,22 @@ export default function AssistantChat({ session }) {
       if (!active) return;
       if (document.visibilityState === 'visible' && !busyRef.current) {
         try {
-          const result = await apiRequest(`/account/assistant/tip${game ? `?market=${game}` : ''}`);
+          const query = new URLSearchParams();
+          if (game) query.set('market', game);
+          if (games.includes('vfootball') && footballKey) query.set('football', footballKey);
+          const result = await apiRequest(`/account/assistant/tip${query.size ? `?${query}` : ''}`);
           if (active && result.ready && result.draw !== tipDraw.current && !busyRef.current) {
             tipDraw.current = result.draw;
             setMessages(current => current.some(m => m.role === 'tip' && m.draw === result.draw && m.game === game) ? current
               : [...current, { role: 'tip', draw: result.draw, game, tips: result.tips || [result.tip], extension: result.extension ?? result.tip?.extension }]);
+            if (!openRef.current) setUnseen(count => count + 1);
+          }
+          // Virtual Football: one card per new round.
+          const fb = result.football;
+          if (active && fb?.round && fb.round !== footballRound.current && !busyRef.current) {
+            footballRound.current = fb.round;
+            const key = `${fb.round}|${footballKey}`;
+            setMessages(current => current.some(m => m.role === 'ftip' && m.key === key) ? current : [...current, { role: 'ftip', key, football: fb }]);
             if (!openRef.current) setUnseen(count => count + 1);
           }
         } catch { /* try again on the next round */ }
@@ -238,7 +285,7 @@ export default function AssistantChat({ session }) {
     }
     poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [autoTips, game, status?.available]);
+  }, [autoTips, game, footballKey, status?.available]);
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, waiting, open]);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -272,7 +319,8 @@ export default function AssistantChat({ session }) {
       const response = await fetch(`${API_BASE}/account/assistant`, {
         method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: conversation.slice(-12), markets: games.length ? games : undefined }),
+        body: JSON.stringify({ messages: conversation.slice(-12), markets: games.length ? games : undefined,
+          footballMarkets: games.includes('vfootball') && football.length ? football : undefined }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -348,12 +396,18 @@ export default function AssistantChat({ session }) {
         {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
           onClick={() => pickGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
       </div>
+      {games.includes('vfootball') && <div className="assistant-games is-football" role="group" aria-label="Virtual Football predictions to get (pick one or more)">
+        <span className="assistant-games-label" aria-hidden="true">⚽</span>
+        {FOOTBALL.map(([id, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? football.includes(id) : !football.length} disabled={busy}
+          onClick={() => pickFootball(id)}>{name}</button>)}
+      </div>}
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
           <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
           <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
+          if (message.role === 'ftip') return <FootballTipCard key={i} football={message.football} />;
           if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tips={message.tips} tip={message.tip} extension={message.extension} />;
           if (!message.content) return null;
           if (message.role === 'user') return <div key={i} className="assistant-message is-user"><p>{message.content}</p></div>;

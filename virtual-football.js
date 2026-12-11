@@ -201,20 +201,22 @@ function createVirtualFootball(db) {
             : market === 'over' && match.goals15 != null ? match.over15Confidence : match.bttsConfidence;
         return Number.isFinite(value) ? Math.round(value) : null;
     }
-    function assistantFacts(now = Date.now()) {
+    // markets: the market keys the member picked (win, over, over25, under, gg, ng); empty = all.
+    function assistantFacts(now = Date.now(), markets = []) {
+        const wanted = HISTORY_MARKETS.filter(market => !markets.length || markets.includes(market));
         const live = view();
         const open = live.matches.filter(m => m.status === 'UPCOMING' && m.roundId && Array.isArray(m.selectedMarkets) && m.selectedMarkets.length);
         const newest = open[0];
         const round = newest ? open.filter(m => m.roundId === newest.roundId && m.id.split(':')[0] === newest.id.split(':')[0]) : [];
         const picks = [];
         for (const match of round) for (const market of match.selectedMarkets) {
-            const pick = MARKET_NAMES[market] && pickText(match, market);
+            const pick = wanted.includes(market) && pickText(match, market);
             if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence: confidenceOf(match, market),
                 ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}) });
         }
         const past = history();
         const record = {};
-        for (const market of HISTORY_MARKETS) {
+        for (const market of wanted) {
             const s = past.markets[market], settled = s.wins + s.losses;
             record[MARKET_NAMES[market]] = { rounds: settled, wins: s.wins, losses: s.losses, winRate: settled ? Math.round(s.wins / settled * 100) / 100 : null,
                 currentLosingRun: s.current, worstLosingRun: s.worst,
@@ -222,12 +224,12 @@ function createVirtualFootball(db) {
         }
         return {
             feed: live.stale ? 'not updating right now' : 'live',
-            round: newest ? { week: newest.week, publishedSecondsAgo: Math.max(0, Math.round((now - newest.createdAt) / 1000)) } : null,
+            round: newest ? { id: `${newest.id.split(':')[0]}:${newest.roundId}`, week: newest.week, publishedSecondsAgo: Math.max(0, Math.round((now - newest.createdAt) / 1000)) } : null,
             picks,
             record,
             recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
         };
     }
-    return { ingest, view, history, assistantFacts };
+    return { ingest, view, history, assistantFacts, MARKETS: HISTORY_MARKETS };
 }
 module.exports = { createVirtualFootball };
