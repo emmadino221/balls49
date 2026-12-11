@@ -222,4 +222,4 @@ function checkExposure(s, payload, exposure) {
     s.stats.isHalted = true; s.stats.haltReason = reason; s.pendingBetPayload = null;
     return false;
 }
-module.exports = { preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly };
+module.exports = { reserve, preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly };

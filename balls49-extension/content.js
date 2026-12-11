@@ -1677,7 +1677,7 @@ async function startApp() {
             'enabledGames', 'schedule', 'telegramChatId', 'step1Only', 
             'hiloStrategy', 'flatBetting', 'sniperSettings', 'sniperMode', 'sniperStep', 'sniperResetLosses',
             'dynamicStakePercent', 'cbMaxLosses', 'cbCooldown',
-            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'strategyFilters'
+            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'strategyFilters'
         ], (data) => {
             if (data) {
                 data.unifiedMode = false;

@@ -202,6 +202,13 @@
             <p class="sniper-help">Choose which saved summary label permits each market to trade. Summary HOLD trades the prediction when its label is HOLD; Summary ENTER requires ENTER. LEARNING or missing summary data pauses either gate. Sniper, stake and stop rules still apply. Individual games do not require a confidence score to enter. Save settings to apply; a bet already queued is not recalled.</p>
 
             <div class="sniper-settings-heading">
+                <span>🤖 Follow the auto tip</span>
+                <span>Off by default</span>
+            </div>
+            <label class="summary-market-select" style="margin-bottom: 4px;">Bet only on auto tip PLAY<select id="tip-follow"><option value="off">Off</option><option value="chosen">Chosen games (each game follows its own tip)</option><option value="all">All games (only the best PLAY each draw)</option></select></label>
+            <p class="sniper-help">The same tip the website chat shows each draw. On WAIT draws no bet is placed and the step stays where it is. Bets less often, not with better odds: on past draws PLAY won about as often as all draws. Can't be used with AI Optimize entry or gap windows. Try it on Demo first. Save settings to apply.</p>
+
+            <div class="sniper-settings-heading">
                 <span>AI Optimize entry (PLAY only)</span>
                 <span>Off by default</span>
             </div>

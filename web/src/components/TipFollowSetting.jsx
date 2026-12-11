@@ -1,0 +1,46 @@
+import React, { useEffect, useState } from 'react';
+import { apiRequest } from '../auth.js';
+
+// Follow the auto tip: Off, Chosen games, or All games (best one). With it on, each enabled game
+// shows how long a bad losing run gets, and warns when its max steps would stop before that.
+const GAMES = [['betzero', 'BetZero'], ['bet49', 'Bet49'], ['rainbow', 'Rainbow'], ['hilo', 'High / Low'], ['totalColor', 'Total Color 3-way'], ['totalColor1', 'Winning Color']];
+const MODES = [
+  ['off', 'Off', 'Bet the way your other settings say.'],
+  ['chosen', 'Chosen games', 'Each game you tick bets only when its own tip says PLAY.'],
+  ['all', 'All games (best one)', 'Each draw, only the ticked game with the strongest PLAY bets. One bet at most.']
+];
+const naira = n => `₦${Math.round(n).toLocaleString('en-NG')}`;
+
+export default function TipFollowSetting({ draft, onChange }) {
+  const mode = draft.tipFollow || 'off';
+  const [runs, setRuns] = useState(null);
+  useEffect(() => {
+    if (mode === 'off' || runs) return;
+    apiRequest('/account/loss-runs').then(result => setRuns(result.markets || {})).catch(() => setRuns({}));
+  }, [mode, runs]);
+
+  const notes = mode === 'off' || !runs ? [] : GAMES.filter(([id]) => draft.enabledGames?.[id] && runs[id]).map(([id, label]) => {
+    const run = runs[id], steps = Number(draft.gameSteps?.[id]) || 0, base = Number(draft.stakes?.[id]) || 0;
+    const short = steps > 0 && steps < run.bad;
+    const money = run.cost100 === null ? ' At that length the stakes go past the ₦50,000 limit.'
+      : base > 0 ? ` That run costs about ${naira(run.cost100 * base / 100)} at your ${naira(base)} stake.` : '';
+    return { id, short, text: `${label}: be ready for up to ${run.bad} losses in a row (worst seen ${run.worst}).${short ? ` Your max steps is ${steps}, so it may stop before a normal bad run ends.` : ''}${money}` };
+  });
+  const clash = mode !== 'off' && (Object.values(draft.optimizerGate || {}).some(v => v === true) || Object.values(draft.gapEntry || {}).some(v => v?.enabled));
+
+  return <section className="content-card automation-tip-follow">
+    <fieldset>
+      <legend><span aria-hidden="true">🤖</span> Follow the auto tip</legend>
+      {MODES.map(([id, label, help]) => <label key={id} className="automation-check">
+        <input type="radio" name="tip-follow" value={id} checked={mode === id} onChange={() => onChange(id)} />
+        <span><strong>{label}</strong> – {help}</span>
+      </label>)}
+    </fieldset>
+    {mode !== 'off' && <>
+      <p className="automation-help">The tip is the same one the chat shows each draw. On a WAIT draw the game places no bet and its step stays where it is. Stop-loss, max steps, the daily loss limit and the owner pause still apply.</p>
+      <p className="automation-warning">This bets less often, not with better odds: on 1,497 past draws, PLAY draws won about as often as all draws. Try it on a Demo account first.</p>
+    </>}
+    {clash && <p className="automation-warning" role="alert">Untick AI Optimize entry and turn off gap playing windows on every game. They also decide when to bet, so they can't be used with this.</p>}
+    {notes.map(note => <p key={note.id} className={note.short ? 'automation-warning' : 'automation-help'}>📉 {note.text}</p>)}
+  </section>;
+}

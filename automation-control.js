@@ -2,6 +2,7 @@
 const accumulatingProfit = require('./accumulating-profit');
 const strategy = require('./automation-strategy');
 const gapEntry = require('./automation-gap-entry');
+const tipFollow = require('./tip-follow');
 const rollover = require('./betzero-rollover');
 const { getTotalColorOutcome } = require('./total-color');
 const { presetSessionBusy } = require('./preset-history');
@@ -23,7 +24,7 @@ function heartbeat(s, token, runtimeStartedAt = null) {
 function settings(s) {
  const out = { stakes: {}, gameSteps: {}, enabledGames: {} };
  for (const [key, name] of Object.entries(aliases)) { out.stakes[name] = s.config.initialStakes[key]; out.gameSteps[name] = s.config.maxSteps[key]; out.enabledGames[name] = !!s.config.enabledGames[key]; }
- for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking']) out[key] = s.config[key];
+ for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking']) out[key] = s.config[key];
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
  out.rollover = { ...rollover.config(s) };
  return out;
@@ -37,6 +38,8 @@ function conflict(c) {
  if (accumulated && (c.flatBetting || c.weightedStaking || c.bzRbRollover || (c.accumulatingProfit?.hilo && c.hiloRollover))) return 'Accumulating profit requires ordinary recovery: turn off flat betting, weighted staking and the affected market rollover.';
  const gap = Object.values(c.gapEntry || {}).some(v => v?.enabled);
  if (gap && (c.shadowMode || c.bzRbRollover || c.hiloRollover || c.tc3Rollover)) return 'Gap playing windows cannot be used with Shadow mode or the BetZero / Rainbow, High / Low or 3-way rollovers: a game with gap windows would never play. Turn those off, or turn gap windows off.';
+ if (tipFollow.isOn(c.tipFollow) && Object.values(c.optimizerGate || {}).some(v => v === true)) return 'Follow the auto tip and AI Optimize entry both decide when to bet. Untick AI Optimize entry on every game, or set Follow the auto tip to Off.';
+ if (tipFollow.isOn(c.tipFollow) && gap) return 'Follow the auto tip and gap playing windows both decide when to bet. Turn gap windows off, or set Follow the auto tip to Off.';
  if (c.shadowMode && !(Number(c.cbMaxLosses) > 0)) return 'Shadow mode needs Circuit-breaker losses above 0: it starts after that many losses in a row, so with 0 it never starts.';
  if (Number(c.cbMaxLosses) > 0 && !c.shadowMode && !(Number(c.cbCooldown) > 0)) return 'The circuit breaker needs Cooldown draws above 0 (or Shadow mode on): with 0 cooldown draws it never pauses anything.';
  return null;
@@ -60,10 +63,12 @@ function normalize(input) {
  out.gapEntry = gapEntry.normalize(input.gapEntry);
  if (Object.values(out.gapEntry).some(v => v.enabled && v.policy !== 'CONTINUOUS_GAP_WINDOWS_V2')) throw fail('Review and confirm continuous gap windows on the updated website before saving.');
  out.rollover = rollover.normalize(input.rollover || {});
+ if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games or All games for Follow the auto tip.');
+ out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
+ out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
  const problem = conflict(out); if (problem) throw fail(problem);
  out.summaryModelMarkets = {}; out.summaryModelTargets = {};
  for (const key of ['u4','color','sum','totalColor']) { out.summaryModelMarkets[key] = input.summaryModelMarkets?.[key] === true; out.summaryModelTargets[key] = input.summaryModelTargets?.[key] === 'HOLD' ? 'HOLD' : 'ENTER'; }
- out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
  out.optimizerLossPlay = require('./prediction-optimizer').normalizeLossPlay(input.optimizerLossPlay);
  return out;
 }
@@ -88,7 +93,8 @@ function command(s, cfg, busy, records = []) {
    const problem = conflict({ accumulatingProfit: pick('accumulatingProfit'), flatBetting: pick('flatBetting'), weightedStaking: pick('weightedStaking'), gapEntry: cfg.gapEntry !== undefined ? gapEntry.normalize(cfg.gapEntry) : s.config.gapEntry, shadowMode: pick('shadowMode'), cbMaxLosses: pick('cbMaxLosses'), cbCooldown: pick('cbCooldown'),
     bzRbRollover: pick('bzRbRollover'), hiloRollover: pick('hiloRollover'), tc3Rollover: pick('tc3Rollover'),
     enabledGames: { bet49: cfg.enabledGames?.bet49 !== undefined ? cfg.enabledGames.bet49 === true : !!s.config.enabledGames?.bet49 },
-    rollover: cfg.rollover !== undefined ? rollover.normalize(cfg.rollover) : rollover.config(s) });
+    rollover: cfg.rollover !== undefined ? rollover.normalize(cfg.rollover) : rollover.config(s),
+    tipFollow: pick('tipFollow'), optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });
    if (problem) throw fail(problem);
   }
   return null;

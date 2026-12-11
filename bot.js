@@ -1,5 +1,6 @@
 const retiredMarkets = require('./retired-markets');
 const gapEntry = require('./automation-gap-entry');
+const tipFollow = require('./tip-follow');
 const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
@@ -311,7 +312,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
-    'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /admin/assistant', 'POST /admin/assistant',
+    'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /account/loss-runs', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
     'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
@@ -497,6 +498,26 @@ function assistantPlanMarkets(session) {
 // The draw being played now, for the assistant: for each market in the member's plan, the pick in
 // plain words and the assistant's own PLAY / WAIT call (from assistant-insights, not AI Optimize).
 // Nothing live for markets outside the plan. markets: the markets to include.
+function savedTips(drawId) {
+    return tipFollow.clean(predictionLog.find(record => String(record?.drawId) === String(drawId))?.tip);
+}
+// A member's automation as the chat's tip card needs it: running, Follow the auto tip mode and
+// enabled games. Asked of the worker at most every 30 seconds per member.
+const assistantAutomationCache = new Map();
+async function assistantAutomation(account) {
+    const hit = assistantAutomationCache.get(account);
+    if (hit && Date.now() - hit.at < 30000) return hit.value;
+    let value = null;
+    try {
+        const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
+        const control = status?.linked ? status.control : null;
+        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {} };
+    } catch { /* not linked or worker unavailable */ }
+    assistantAutomationCache.delete(account);
+    assistantAutomationCache.set(account, { at: Date.now(), value });
+    if (assistantAutomationCache.size > 1000) assistantAutomationCache.delete(assistantAutomationCache.keys().next().value);
+    return value;
+}
 function assistantLiveDraw(session, insights, markets = ASSISTANT_MARKETS) {
     const clockFresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
     const live = lastPrediction?.pred;
@@ -505,11 +526,15 @@ function assistantLiveDraw(session, insights, markets = ASSISTANT_MARKETS) {
     }
     const secondsLeft = Math.max(0, publicClock.timeLeftSeconds - Math.floor((Date.now() - publicClock.observedAt) / 1000));
     const picks = publicLivePicks(live), permitted = assistantPlanMarkets(session);
+    const saved = savedTips(lastPrediction.drawId);
     const out = {};
     for (const market of markets) {
         if (!permitted.includes(market)) { out[market] = { in_plan: false }; continue; }
         const play = require('./ai-assistant').playText(market, picks[market]);
-        const own = insights?.markets?.[market]?.ownCall;
+        // The call saved with the draw (what Follow the auto tip bets on); worked out here only for older draws.
+        const tip = saved?.[market];
+        const own = tip ? { call: tip.call, score: tip.score, reasons: tip.call === 'PLAY' ? tip.why : [], against: tip.call === 'WAIT' ? tip.why : [] }
+            : insights?.markets?.[market]?.ownCall;
         out[market] = { in_plan: true, play: play || 'No pick for this draw (SKIP)',
             call: play ? own?.call || 'WAIT' : 'WAIT', score: play ? own?.score ?? 0 : null, why: play ? own?.reasons || [] : ['no pick this draw'], against: play ? own?.against || [] : [] };
     }
@@ -663,6 +688,7 @@ function getSession(clientId) {
                 dailyLossLimit: false,
                 optimizerGate: predictionOptimizer.normalizeGate(),
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
+                tipFollow: 'off',
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1008,6 +1034,7 @@ function buildPublicFeedHistory() {
         settledAt: record.settledAt || null,
         summaryModel: getRecordSummaryModel(record),
         optimizer: predictionOptimizer.clean(record.optimizer),
+        tip: tipFollow.clean(record.tip),
         strategyResults: getStrategyResults(record),
         steps: record.steps && typeof record.steps === 'object' ? {
             bet49: safePublicCount(record.steps.bet49)
@@ -1635,6 +1662,20 @@ function getShadowModelDecision(key, pred, score, currentStep) {
 function passesSummaryModelGate(session, key, prediction = lastPrediction) {
     if (getSummaryGateTarget(session.config, key) === null) return true;
     return summaryGateAllows(session.config, key, getIssuedSummaryLabels(prediction, predictionLog));
+}
+
+// Follow the auto tip: the enabled games with a pick this draw, and whether this game may bet.
+// On a WAIT draw the game places no bet and its step is held, as with AI Optimize entry.
+function tipActiveKeys(session, p) {
+    if (!p) return [];
+    const active = { u4: p.betzeroStatus === 'ACTIVE' && p.unlikely4?.length === 4, bet49: bet49Numbers(p.bet49Pick).length > 0,
+        color: p.rainbowStatus === 'ACTIVE', sum: p.hiloStatus === 'ACTIVE', totalColor: p.totalColorPred?.status === 'ACTIVE', totalColor1: p.totalColor1Pred?.status === 'ACTIVE' };
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key]);
+}
+function passesTipGate(session, key, prediction = lastPrediction) {
+    if (!tipFollow.isOn(session.config.tipFollow)) return true;
+    const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
+    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred));
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
@@ -2511,6 +2552,10 @@ async function sendPrediction(drawId, drawDate, pred) {
     };
     // AI Optimize: PLAY / WAIT per market, decided now from earlier draws only, and kept with the record.
     predictionRecord.optimizer = predictionOptimizer.optimize(predictionRecord, predictionLog);
+    // Auto tip: PLAY / WAIT per market from earlier draws only, kept with the record so the chat's
+    // tip and Follow the auto tip read the same call. A failure here never blocks the prediction.
+    try { predictionRecord.tip = tipFollow.callsFor(require('./assistant-insights').cachedInsights(predictionLog)); }
+    catch (error) { predictionRecord.tip = null; console.warn('Auto tip not saved:', error.message); }
     const betzeroPickText = pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4
         ? pred.unlikely4.map(x => `${getBallEmoji(x.number)} <b>${x.number}</b>`).join(' · ') : '';
     const rainbowPickText = pred.rainbowStatus === 'ACTIVE'
@@ -3869,6 +3914,9 @@ async function tick() {
                             if (isActivePrediction && !passesOptimizerGate(session, key)) {
                                 isActivePrediction = false;
                             }
+                            if (isActivePrediction && !passesTipGate(session, key)) {
+                                isActivePrediction = false;
+                            }
 
                             if (isActivePrediction && !isCoolingDown) {
                                 if (!state.active) {
@@ -4166,6 +4214,7 @@ async function handleHttpRequest(req, res) {
                     settledAt: safeText(record.settledAt, 64),
                     summaryModel: buildPublicSummaryModel(record.summaryModel),
                     optimizer: predictionOptimizer.clean(record.optimizer),
+                    tip: tipFollow.clean(record.tip),
                     strategyResults: getStrategyResults({ strategyResults: record.strategyResults }),
                     steps: {
                         bet49: safePublicCount(record.steps?.bet49)
@@ -4411,6 +4460,23 @@ async function handleHttpRequest(req, res) {
     // Auto tips: the assistant's own call for the open draw, worked out on the server without Claude,
     // so it is free and does not count towards the daily questions. The chat asks every few seconds
     // while auto tips are on and shows a tip when a new draw opens.
+    // Losing runs per game for the Automation page's max-steps warning: usual, the run to be ready
+    // for (9 in 10 past losing runs ended by it), worst seen, and what that run costs at a 100 stake.
+    if (parsedUrl.pathname === '/account/loss-runs' && req.method === 'GET') {
+        const session = siteSession(req);
+        const account = session?.admin ? 'owner' : session?.email;
+        if (!account) return sendJson(res, 401, { error: 'Sign in first.' });
+        if (!allowSiteAuthAttempt(req, res, [{ scope: 'loss-runs', identity: account, limit: 20, windowMs: 60000 }])) return;
+        const insights = require('./assistant-insights').cachedInsights(predictionLog);
+        const markets = {};
+        for (const market of tipFollow.MARKETS) {
+            const m = insights?.markets?.[market];
+            if (!m?.completedRuns || !m.badLosingRun) continue;
+            const cost = automationStrategy.reserve(market, 100, m.badLosingRun);
+            markets[market] = { usual: Math.max(1, Math.round(m.averageLosingRun)), bad: m.badLosingRun, worst: m.longestLosses, cost100: Number.isFinite(cost) ? cost : null };
+        }
+        return sendJson(res, 200, { markets });
+    }
     if (parsedUrl.pathname === '/account/assistant/tip' && req.method === 'GET') {
         const session = siteSession(req);
         const account = session?.admin ? aiAssistant.OWNER : session?.email;
@@ -4439,6 +4505,14 @@ async function handleHttpRequest(req, res) {
             const plays = Object.entries(live.markets).filter(([, m]) => m.in_plan && m.call === 'PLAY').sort((a, b) => b[1].score - a[1].score);
             chosen = plays.length ? tip(plays[0][0], plays[0][1])
                 : { market: null, name: 'All games', inPlan: true, play: null, call: 'WAIT', why: ['no game has a clear edge over luck this draw'] };
+        }
+        // What the member's extension does this draw, when it follows the auto tip and is running.
+        const automation = session.admin ? null : await assistantAutomation(account);
+        const saved = savedTips(live.draw);
+        if (automation?.running && automation.mode !== 'off' && saved) {
+            const picks = publicLivePicks(lastPrediction.pred);
+            const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && require('./ai-assistant').playText(market, picks[market]));
+            chosen.extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
         }
         return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tip: chosen });
     }
@@ -5548,10 +5622,13 @@ async function handleHttpRequest(req, res) {
                 && !passesStrategyFilter(session, key, lastPredData));
             const optimizerBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesOptimizerGate(session, key, lastPredData));
+            const tipBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
+                && !passesTipGate(session, key, lastPredData));
             const readyKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && passesSummaryModelGate(session, key, lastPredData)
                 && passesStrategyFilter(session, key, lastPredData)
                 && passesOptimizerGate(session, key, lastPredData)
+                && passesTipGate(session, key, lastPredData)
                 && !gapEntry.reason(session, key, lastPrediction?.drawId));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
@@ -5569,6 +5646,10 @@ async function handleHttpRequest(req, res) {
                 const lost = waitAfter ? predictionOptimizer.lossStreak(predictionLog, predictionOptimizer.GATE_MARKETS[optimizerBlockedKey], lastPredData?.drawId) : 0;
                 decisionReason = `${decisionLabels[optimizerBlockedKey]} is waiting for AI Optimize PLAY${waitAfter ? ` or ${waitAfter} prediction losses in a row (${lost} so far)` : ''}. Progression is held.`;
 
+            } else if (tipBlockedKey && !readyKey) {
+                decisionReason = session.config.tipFollow === 'all'
+                    ? 'Follow the auto tip (all games): no enabled game has a PLAY tip this draw. Progression is held.'
+                    : `${decisionLabels[tipBlockedKey]} is waiting for the auto tip to say PLAY. Progression is held.`;
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
             } else if (readyKey) {
@@ -6013,6 +6094,7 @@ async function handleHttpRequest(req, res) {
                 if (cfg.optimizerGate && typeof cfg.optimizerGate === 'object' && !Array.isArray(cfg.optimizerGate)) {
                     session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });
                 }
+                if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
                 if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
                     session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
                 }

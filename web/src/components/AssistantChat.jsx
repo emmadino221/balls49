@@ -70,6 +70,9 @@ function TipCard({ draw, tip }) {
       : <p>🔴 <strong>WAIT</strong>{noPick ? '' : ' this draw'}</p>}
     {tip.why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
     {tip.streak && <Streak streak={tip.streak} />}
+    {tip.extension && <p className="assistant-tip-extension">{tip.extension.plays.length
+      ? <>🤖 Your extension plays <strong>{tip.extension.plays.join(' + ')}</strong> this draw</>
+      : <>⏸ Your extension skips this draw</>}</p>}
   </div>;
 }
 

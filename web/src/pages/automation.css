@@ -144,3 +144,13 @@
 .automation-next-step span { font-size:10px; letter-spacing:.06em; font-weight:700; color:var(--green); flex-shrink:0; }
 .automation-next-step p { font-size:12px; margin:0; color:var(--ink); line-height:1.5; }
 @media(max-width:520px) { .automation-next-step { align-items:flex-start; flex-direction:column; gap:5px; } }
+/* Follow the auto tip */
+.automation-tip-follow { margin-bottom: 20px; }
+.automation-tip-follow fieldset { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; border: 0; }
+.automation-tip-follow legend { margin-bottom: 8px; padding: 0; font-size: 18px; font-weight: 700; }
+.automation-page .automation-tip-follow .automation-check { align-items: flex-start; margin: 0; padding: 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); line-height: 1.45; cursor: pointer; }
+.automation-page .automation-tip-follow .automation-check:has(input:checked) { border-color: var(--green); background: color-mix(in srgb, var(--green) 7%, var(--surface)); }
+.automation-page .automation-tip-follow input[type=radio] { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; flex: 0 0 18px; accent-color: var(--green); }
+.automation-page .automation-tip-follow p.automation-warning { padding: 12px 14px; }
+.automation-tip-follow p { margin: 0 0 10px; }
+.automation-tip-follow p:last-child { margin-bottom: 0; }
