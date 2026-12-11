@@ -511,7 +511,7 @@ async function assistantAutomation(account) {
     try {
         const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
         const control = status?.linked ? status.control : null;
-        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {} };
+        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {} };
     } catch { /* not linked or worker unavailable */ }
     assistantAutomationCache.delete(account);
     assistantAutomationCache.set(account, { at: Date.now(), value });
@@ -1670,7 +1670,9 @@ function tipActiveKeys(session, p) {
     if (!p) return [];
     const active = { u4: p.betzeroStatus === 'ACTIVE' && p.unlikely4?.length === 4, bet49: bet49Numbers(p.bet49Pick).length > 0,
         color: p.rainbowStatus === 'ACTIVE', sum: p.hiloStatus === 'ACTIVE', totalColor: p.totalColorPred?.status === 'ACTIVE', totalColor1: p.totalColor1Pred?.status === 'ACTIVE' };
-    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key]);
+    // A game with no stake cannot bet, so All games never picks it.
+    const staked = key => Number(session.config.initialStakes?.[key]) > 0 || (session.config.dynamicStakePercent > 0 && session.wallets?.[key]?.bankroll > 0);
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key));
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
     if (!tipFollow.isOn(session.config.tipFollow)) return true;
@@ -4511,7 +4513,7 @@ async function handleHttpRequest(req, res) {
         const saved = savedTips(live.draw);
         if (automation?.running && automation.mode !== 'off' && saved) {
             const picks = publicLivePicks(lastPrediction.pred);
-            const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && require('./ai-assistant').playText(market, picks[market]));
+            const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && Number(automation.stakes[market]) > 0 && require('./ai-assistant').playText(market, picks[market]));
             chosen.extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
         }
         return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tip: chosen });

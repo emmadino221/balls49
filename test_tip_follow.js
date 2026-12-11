@@ -102,14 +102,18 @@ test('worker gate: bets only what the saved tip allows; no saved tip means no be
     const pred = { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4], rainbowStatus: 'ACTIVE', hiloStatus: 'ACTIVE', totalColorPred: { status: 'SKIP' }, bet49Pick: null };
     const prediction = { drawId: 700, pred };
     context.predictionLog.push({ drawId: 700, tip: { betzero: { call: 'PLAY', score: 1 }, rainbow: { call: 'PLAY', score: 3 }, hilo: { call: 'WAIT', score: 0 } } });
-    const session = mode => ({ config: { tipFollow: mode, enabledGames: { u4: true, color: true, sum: true } } });
+    const stakes = { u4: 100, color: 100, sum: 100 };
+    const session = mode => ({ config: { tipFollow: mode, enabledGames: { u4: true, color: true, sum: true }, initialStakes: stakes } });
     const gate = (mode, key) => context.passesTipGate(session(mode), key, prediction);
     assert.deepEqual(['u4', 'color', 'sum'].map(k => gate('off', k)), [true, true, true]);
     assert.deepEqual(['u4', 'color', 'sum'].map(k => gate('chosen', k)), [true, true, false]);
     assert.deepEqual(['u4', 'color', 'sum'].map(k => gate('all', k)), [false, true, false]);
     // Rainbow turned off by the member: All games picks the best of what is left.
-    const noRainbow = { config: { tipFollow: 'all', enabledGames: { u4: true, sum: true } } };
+    const noRainbow = { config: { tipFollow: 'all', enabledGames: { u4: true, sum: true }, initialStakes: stakes } };
     assert.equal(context.passesTipGate(noRainbow, 'u4', prediction), true);
+    // Rainbow on but with no stake: it cannot bet, so All games picks BetZero instead of nothing.
+    const rainbowNoStake = { config: { tipFollow: 'all', enabledGames: { u4: true, color: true }, initialStakes: { u4: 100, color: 0 } } };
+    assert.equal(context.passesTipGate(rainbowNoStake, 'u4', prediction), true);
     // A draw from before the update (no saved tip): nothing bets.
     assert.equal(context.passesTipGate(session('chosen'), 'u4', { drawId: 699, pred }), false);
 });
