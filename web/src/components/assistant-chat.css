@@ -384,3 +384,4 @@
 .assistant-games.is-football { align-items: center; padding-top: 6px; padding-bottom: 8px; }
 .assistant-games.is-football button { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
 .assistant-games-label { flex-shrink: 0; font-size: 15px; line-height: 1; }
+.assistant-tip p.assistant-tip-note { color: var(--muted); font-size: 13px; }

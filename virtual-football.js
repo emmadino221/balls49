@@ -202,6 +202,50 @@ function createVirtualFootball(db) {
         return Number.isFinite(value) ? Math.round(value) : null;
     }
     // markets: the market keys the member picked (win, over, over25, under, gg, ng); empty = all.
+    // PLAY / WAIT for football, only where a backtest on the saved picks (scripts/vf-pick-backtest.js,
+    // 11 December 2026, about 9,400 rounds a market) found that higher model confidence won more
+    // often in both halves of the history: Win 54%+ (52.7% vs 44.6%), Over 2.5 60%+ (62.9% vs 57.3%),
+    // GG 58%+ (58.5% vs 56.0%). Over 1.5, NG and Under 1.5 showed no reliable difference, so no call.
+    const CALL_FROM = { win: 54, over25: 60, gg: 58 };
+    const NO_CALL = { over: "confidence doesn't change the results here", ng: "confidence doesn't change the results here", under: 'no PLAY / WAIT: this market loses most rounds' };
+    const CALL_MIN_ROUNDS = 50;
+    // How the PLAY and WAIT sides of each rule did on the saved results, recalculated at most once a minute.
+    let callCache = null;
+    function callStats() {
+        if (callCache && Date.now() - callCache.at < 60000) return callCache.value;
+        const historyStart = db.prepare('SELECT started_at FROM site_virtual_history_epoch WHERE id=1').get()?.started_at || 0;
+        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0 } }]));
+        for (const { payload } of db.prepare(`SELECT payload FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED}`).all(historyStart)) {
+            const match = JSON.parse(payload);
+            if (match.status !== 'REPORTED' || !match.roundId) continue;
+            for (const market of match.selectedMarkets) {
+                if (!sides[market] || !pickText(match, market)) continue;
+                const conf = confidenceOf(match, market), result = settle(match, market);
+                if (conf === null || result === 'NO SCORE') continue;
+                const side = sides[market][conf >= CALL_FROM[market] ? 'play' : 'wait'];
+                side.n += 1; if (result === 'WIN') side.w += 1;
+                if (market === 'win' && match.winOdds > 1) { side.priced += 1; if (result === 'WIN') side.paid += match.winOdds; }
+            }
+        }
+        const value = {};
+        for (const [market, { play, wait }] of Object.entries(sides)) {
+            const summary = s => ({ rounds: s.n, winRate: s.n ? Math.round(s.w / s.n * 1000) / 1000 : null,
+                ...(market === 'win' ? { returnPer100: s.priced ? Math.round(s.paid / s.priced * 100) : null } : {}) });
+            value[market] = { playFrom: CALL_FROM[market], play: summary(play), wait: summary(wait) };
+        }
+        callCache = { at: Date.now(), value };
+        return value;
+    }
+    function callFor(market, conf, stats) {
+        if (!CALL_FROM[market]) return { call: null, why: NO_CALL[market] || null };
+        const s = stats[market];
+        if (conf === null) return { call: null, why: 'no confidence for this pick' };
+        if (s.play.rounds < CALL_MIN_ROUNDS || s.wait.rounds < CALL_MIN_ROUNDS) return { call: null, why: 'not enough settled results yet for PLAY / WAIT' };
+        const p = r => `${(r * 100).toFixed(1)}%`;
+        const money = market === 'win' && s.play.returnPer100 !== null ? `; ₦100 on each PLAY pick returned ₦${s.play.returnPer100}` : '';
+        return { call: conf >= s.playFrom ? 'PLAY' : 'WAIT',
+            why: `${Math.round(conf)}% confidence; picks at ${s.playFrom}%+ won ${p(s.play.winRate)} vs ${p(s.wait.winRate)} below${money}` };
+    }
     function assistantFacts(now = Date.now(), markets = []) {
         const wanted = HISTORY_MARKETS.filter(market => !markets.length || markets.includes(market));
         const live = view();
@@ -209,10 +253,12 @@ function createVirtualFootball(db) {
         const newest = open[0];
         const round = newest ? open.filter(m => m.roundId === newest.roundId && m.id.split(':')[0] === newest.id.split(':')[0]) : [];
         const picks = [];
+        const stats = callStats();
         for (const match of round) for (const market of match.selectedMarkets) {
             const pick = wanted.includes(market) && pickText(match, market);
-            if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence: confidenceOf(match, market),
-                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}) });
+            const confidence = confidenceOf(match, market);
+            if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence,
+                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}), ...callFor(market, confidence, stats) });
         }
         const past = history();
         const record = {};
@@ -227,6 +273,7 @@ function createVirtualFootball(db) {
             round: newest ? { id: `${newest.id.split(':')[0]}:${newest.roundId}`, week: newest.week, publishedSecondsAgo: Math.max(0, Math.round((now - newest.createdAt) / 1000)) } : null,
             picks,
             record,
+            playWaitRules: Object.fromEntries(Object.entries(stats).filter(([m]) => wanted.includes(m)).map(([m, v]) => [MARKET_NAMES[m], v])),
             recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
         };
     }

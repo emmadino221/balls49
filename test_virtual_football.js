@@ -215,10 +215,10 @@ test('assistant facts give the open round picks and each market record', t => {
     assert.equal(facts.round.publishedSecondsAgo, 30);
     const order = list => [...list].sort((a, b) => `${a.match}${a.market}`.localeCompare(`${b.match}${b.market}`));
     assert.deepEqual(order(facts.picks), order([
-        { market: 'Over 1.5', match: 'Arsenal v Chelsea', pick: 'Over 1.5 goals', confidence: 75 },
-        { market: 'Win', match: 'Arsenal v Chelsea', pick: 'Home · Arsenal', confidence: 70, odds: 2.1 },
-        { market: 'Over 1.5', match: 'Leeds v Fulham', pick: 'Over 1.5 goals', confidence: 68 },
-        { market: 'Under 1.5', match: 'Spurs v Wolves', pick: 'Under 1.5 goals', confidence: 42 }
+        { market: 'Over 1.5', match: 'Arsenal v Chelsea', pick: 'Over 1.5 goals', confidence: 75, call: null, why: "confidence doesn't change the results here" },
+        { market: 'Win', match: 'Arsenal v Chelsea', pick: 'Home · Arsenal', confidence: 70, odds: 2.1, call: null, why: 'not enough settled results yet for PLAY / WAIT' },
+        { market: 'Over 1.5', match: 'Leeds v Fulham', pick: 'Over 1.5 goals', confidence: 68, call: null, why: "confidence doesn't change the results here" },
+        { market: 'Under 1.5', match: 'Spurs v Wolves', pick: 'Under 1.5 goals', confidence: 42, call: null, why: 'no PLAY / WAIT: this market loses most rounds' }
     ]));
     assert.equal(facts.picks.length, 4);
     assert.equal(facts.record.Win.rounds, 5, 'open picks are not counted in the record');
@@ -230,4 +230,50 @@ test('assistant facts give the open round picks and each market record', t => {
     const onlyGG = virtualFootball.assistantFacts(now, ['gg']);
     assert.deepEqual(onlyGG.picks, []);
     assert.equal(onlyGG.round.week, 'Wk 2', 'the round is still named when no pick matches');
+});
+
+test('football PLAY / WAIT follows the confidence rules and reports their live record', t => {
+    const previousSecret = process.env.VIRTUAL_FEED_SECRET;
+    const secret = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.VIRTUAL_FEED_SECRET = secret;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-virtual-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    const virtualFootball = createVirtualFootball(db);
+    t.after(() => {
+        db.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+        if (previousSecret === undefined) delete process.env.VIRTUAL_FEED_SECRET;
+        else process.env.VIRTUAL_FEED_SECRET = previousSecret;
+    });
+    const now = Date.now(), matches = [];
+    // 120 settled rounds. Win: at 60% confidence it wins 2 in 3 at odds 2.0; at 50% it wins 1 in 3.
+    // GG at 62% wins every other round; at 55% never.
+    for (let r = 0; r < 120; r++) {
+        const roundId = r.toString(16).padStart(32, '0'), createdAt = now - (130 - r) * 60000, high = r % 2 === 0;
+        const winWon = high ? r % 3 !== 0 : r % 3 === 0;
+        matches.push({ id: r * 2 + 1, home: 'H', away: 'A', week: 'W', createdAt, roundId, pick: 'HOME', goals15: null, btts: 'GG', confidence: high ? 60 : 50, winOdds: 2,
+            selectedMarkets: ['win'], status: 'REPORTED', score: winWon ? '2-0' : '0-1' });
+        matches.push({ id: r * 2 + 2, home: 'H', away: 'A', week: 'W', createdAt, roundId, pick: null, goals15: null, btts: 'GG', bttsConfidence: high ? 62 : 55,
+            selectedMarkets: ['gg'], status: 'REPORTED', score: high && r % 4 === 0 ? '1-1' : '1-0' });
+    }
+    const roundId = 'b'.repeat(32), createdAt = now - 20000;
+    matches.push({ id: 501, home: 'Arsenal', away: 'Chelsea', week: 'W2', createdAt, roundId, pick: 'AWAY', goals15: null, btts: 'GG', confidence: 56, winOdds: 2.3, bttsConfidence: 57, selectedMarkets: ['win', 'gg'], status: 'UPCOMING', score: null });
+    matches.push({ id: 502, home: 'Leeds', away: 'Fulham', week: 'W2', createdAt, roundId, pick: null, goals15: null, btts: 'NG', bttsConfidence: 60, selectedMarkets: ['ng'], status: 'UPCOMING', score: null });
+    const body = JSON.stringify({ version: 1, sourceId: 'virtual-tests', sourceAt: now, matches });
+    const timestamp = String(Date.now());
+    virtualFootball.ingest(body, { 'x-virtual-timestamp': timestamp, 'x-virtual-signature': crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') });
+
+    const facts = virtualFootball.assistantFacts(now);
+    const pick = market => facts.picks.find(p => p.market === market);
+    // Win: 60 PLAY rounds won 40 (66.7%), 60 WAIT rounds won 20 (33.3%); ₦100 each PLAY pick returns 40 * 2 / 60 = ₦133.
+    assert.deepEqual(facts.playWaitRules.Win, { playFrom: 54, play: { rounds: 60, winRate: 0.667, returnPer100: 133 }, wait: { rounds: 60, winRate: 0.333, returnPer100: 67 } });
+    assert.equal(pick('Win').call, 'PLAY');
+    assert.equal(pick('Win').why, '56% confidence; picks at 54%+ won 66.7% vs 33.3% below; ₦100 on each PLAY pick returned ₦133');
+    assert.equal(pick('GG').call, 'WAIT', '57% is under the 58% GG cut-off');
+    assert.match(pick('GG').why, /^57% confidence; picks at 58%\+ won 50\.0% vs 0\.0% below$/);
+    assert.equal(pick('NG').call, null);
+    assert.deepEqual(Object.keys(facts.playWaitRules), ['Win', 'Over 2.5', 'GG']);
+    assert.equal(facts.playWaitRules['Over 2.5'].play.rounds, 0);
+    // Picking one market keeps its call.
+    assert.equal(virtualFootball.assistantFacts(now, ['win']).picks[0].call, 'PLAY');
 });

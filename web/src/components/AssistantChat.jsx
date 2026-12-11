@@ -117,8 +117,8 @@ function TipCard({ draw, tips, tip, extension }) {
   </div>;
 }
 
-// A Virtual Football tip for a new round: the site's published picks for the member's markets and
-// each market's record. No PLAY / WAIT: the assistant makes no call of its own for football.
+// A Virtual Football tip for a new round: the site's published picks for the member's markets, a
+// PLAY / WAIT where a tested confidence rule exists (Win, Over 2.5, GG), and each market's record.
 const percent = rate => rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
 function FootballTipCard({ football }) {
   const { week, picks, record, markets } = football;
@@ -133,7 +133,11 @@ function FootballTipCard({ football }) {
     {!picks.length && <p>No {markets?.length ? markets.join(' / ') : ''} pick this round. I'll show the next one when it comes out.</p>}
     {byMarket.map(market => <div key={market} className="assistant-tip-game">
       <p className="assistant-tip-game-name">{market}</p>
-      {picks.filter(p => p.market === market).map(p => <p key={p.match}>⚽ {p.match}: <strong>{p.pick}</strong>{p.confidence !== null ? ` · ${p.confidence}% confidence` : ''}{p.odds ? ` · odds ${p.odds.toFixed(2)}` : ''}</p>)}
+      {picks.filter(p => p.market === market).map(p => <React.Fragment key={p.match}>
+        <p>{p.call === 'PLAY' ? <>🟢 <strong>PLAY</strong> – </> : p.call === 'WAIT' ? <>🔴 <strong>WAIT</strong> – </> : '⚽ '}{p.match}: <strong>{p.pick}</strong>{p.call ? '' : p.confidence !== null ? ` · ${p.confidence}% confidence` : ''}{p.odds ? ` · odds ${p.odds.toFixed(2)}` : ''}</p>
+        {p.call && p.why && <p>💡 {p.why.charAt(0).toUpperCase() + p.why.slice(1)}.</p>}
+      </React.Fragment>)}
+      {[...new Set(picks.filter(p => p.market === market && !p.call && p.why).map(p => p.why))].map(why => <p key={why} className="assistant-tip-note">ℹ️ {why.charAt(0).toUpperCase() + why.slice(1)}.</p>)}
       {recordLine(market)}
     </div>)}
     <p className="assistant-tip-warn">⚠️ Site model picks, not guaranteed.</p>
