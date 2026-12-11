@@ -7,6 +7,19 @@ import './assistant-chat.css';
 // no copy. Answers stream in as they are written.
 const STORAGE_KEY = 'emmy-assistant-chat', GAME_KEY = 'emmy-assistant-game', TIPS_KEY = 'emmy-assistant-auto-tips';
 const TIP_POLL_MS = 5000;
+// On wider screens the member can drag the window by its header and resize it from any corner.
+// The place and size are kept in this browser. Phones keep the bottom sheet.
+const LAYOUT_KEY = 'emmy-assistant-layout', WIDE = '(min-width: 768px)';
+const MIN_W = 320, MIN_H = 360, EDGE = 8;
+const CORNERS = ['nw', 'ne', 'sw', 'se'];
+function fitLayout(l) {
+  if (!l || ![l.left, l.top, l.width, l.height].every(Number.isFinite)) return null;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const width = Math.min(Math.max(l.width, MIN_W), vw - 2 * EDGE), height = Math.min(Math.max(l.height, MIN_H), vh - 2 * EDGE);
+  return { width, height, left: Math.min(Math.max(l.left, EDGE), vw - width - EDGE), top: Math.min(Math.max(l.top, EDGE), vh - height - EDGE) };
+}
+function loadLayout() { try { return fitLayout(JSON.parse(localStorage.getItem(LAYOUT_KEY))); } catch { return null; } }
+function isWide() { try { return window.matchMedia(WIDE).matches; } catch { return true; } }
 // The games the member wants suggestions for: any number of them. None picked = all games.
 const GAMES = [
   ['', '🎲', 'All games'],
@@ -138,6 +151,54 @@ export default function AssistantChat({ session }) {
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
   const launcher = useRef(null), input = useRef(null), log = useRef(null), abort = useRef(null);
+  const panel = useRef(null), gesture = useRef(null);
+  const [layout, setLayout] = useState(loadLayout);
+  const [wide, setWide] = useState(isWide);
+  const [moving, setMoving] = useState(false);
+
+  // Keep the window on screen when the browser is resized; phones go back to the bottom sheet.
+  useEffect(() => {
+    const media = window.matchMedia?.(WIDE);
+    const refit = () => { setWide(isWide()); setLayout(current => fitLayout(current)); };
+    window.addEventListener('resize', refit);
+    media?.addEventListener?.('change', refit);
+    return () => { window.removeEventListener('resize', refit); media?.removeEventListener?.('change', refit); };
+  }, []);
+
+  function startGesture(event, mode) {
+    if (!wide || event.button !== 0 || !panel.current) return;
+    if (mode === 'move' && event.target.closest('button, a, input, textarea, select')) return;
+    event.preventDefault();
+    const r = panel.current.getBoundingClientRect();
+    gesture.current = { mode, x: event.clientX, y: event.clientY, l: r.left, t: r.top, r: r.right, b: r.bottom, id: event.pointerId };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setMoving(true);
+  }
+  function moveGesture(event) {
+    const g = gesture.current;
+    if (!g || event.pointerId !== g.id) return;
+    const dx = event.clientX - g.x, dy = event.clientY - g.y, vw = window.innerWidth, vh = window.innerHeight;
+    if (g.mode === 'move') { setLayout(fitLayout({ left: g.l + dx, top: g.t + dy, width: g.r - g.l, height: g.b - g.t })); return; }
+    let { l, t, r, b } = g;
+    if (g.mode.includes('w')) l = Math.min(Math.max(l + dx, EDGE), r - MIN_W);
+    if (g.mode.includes('e')) r = Math.max(Math.min(r + dx, vw - EDGE), l + MIN_W);
+    if (g.mode.includes('n')) t = Math.min(Math.max(t + dy, EDGE), b - MIN_H);
+    if (g.mode.includes('s')) b = Math.max(Math.min(b + dy, vh - EDGE), t + MIN_H);
+    setLayout({ left: l, top: t, width: r - l, height: b - t });
+  }
+  function endGesture(event) {
+    const g = gesture.current;
+    if (!g || event.pointerId !== g.id) return;
+    gesture.current = null;
+    setMoving(false);
+    setLayout(current => { try { if (current) localStorage.setItem(LAYOUT_KEY, JSON.stringify(current)); } catch { /* optional */ } return current; });
+  }
+  function resetLayout() {
+    setLayout(null);
+    try { localStorage.removeItem(LAYOUT_KEY); } catch { /* optional */ }
+  }
+  const gestureEvents = { onPointerMove: moveGesture, onPointerUp: endGesture, onPointerCancel: endGesture };
+  const placed = wide && layout ? { left: layout.left, top: layout.top, width: layout.width, height: layout.height, right: 'auto', bottom: 'auto' } : undefined;
 
   useEffect(() => {
     if (!signedIn) { setStatus(null); return undefined; }
@@ -261,9 +322,13 @@ export default function AssistantChat({ session }) {
       {!open && unseen > 0 && <b className="assistant-badge" aria-label={`${unseen} new ${unseen === 1 ? 'tip' : 'tips'}`}>{unseen > 9 ? '9+' : unseen}</b>}
     </button>
     {open && <div className="assistant-backdrop" aria-hidden="true" onClick={close} />}
-    {open && <section id="assistant-panel" className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title"
+    {open && <section ref={panel} id="assistant-panel" className={`assistant-panel${moving ? ' is-moving' : ''}`} style={placed} role="dialog" aria-modal="false" aria-labelledby="assistant-title"
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
-      <header className="assistant-head">
+      {wide && CORNERS.map(corner => <span key={corner} className={`assistant-resize is-${corner}`} aria-hidden="true"
+        onPointerDown={event => startGesture(event, corner)} {...gestureEvents} />)}
+      <header className="assistant-head" title={wide ? 'Drag to move. Double-click to put it back.' : undefined}
+        onPointerDown={event => startGesture(event, 'move')} {...gestureEvents}
+        onDoubleClick={event => { if (wide && !event.target.closest('button')) resetLayout(); }}>
         <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
         <div className="assistant-head-actions">
           <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} aria-label={`Auto tips: ${autoTips ? 'On' : 'Off'}`}

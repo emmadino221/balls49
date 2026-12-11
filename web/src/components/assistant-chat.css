@@ -354,3 +354,28 @@
 .assistant-tip p.assistant-tip-extension { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-weight: 600; }
 .assistant-tip-game { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .assistant-tip p.assistant-tip-game-name { font-weight: 700; }
+
+/* Move and resize (wider screens only) */
+@media (min-width: 768px) {
+  .assistant-head { cursor: grab; touch-action: none; user-select: none; }
+  .assistant-head :is(button, a) { cursor: pointer; }
+  .assistant-panel.is-moving { user-select: none; }
+  .assistant-panel.is-moving .assistant-head { cursor: grabbing; }
+  .assistant-resize { position: absolute; z-index: 2; width: 22px; height: 22px; touch-action: none; }
+  .assistant-resize.is-nw { top: 0; left: 0; cursor: nwse-resize; }
+  .assistant-resize.is-ne { top: 0; right: 0; cursor: nesw-resize; }
+  .assistant-resize.is-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+  .assistant-resize.is-se { right: 0; bottom: 0; cursor: nwse-resize; }
+  .assistant-resize.is-se::after {
+    content: '';
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    opacity: .5;
+  }
+  .assistant-panel:hover .assistant-resize.is-se::after { opacity: .9; }
+}
