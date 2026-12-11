@@ -352,3 +352,5 @@
 }
 .assistant-tip p.assistant-tip-warn { margin-top: 6px; }
 .assistant-tip p.assistant-tip-extension { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-weight: 600; }
+.assistant-tip-game { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.assistant-tip p.assistant-tip-game-name { font-weight: 700; }

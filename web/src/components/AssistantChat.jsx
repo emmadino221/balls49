@@ -7,7 +7,7 @@ import './assistant-chat.css';
 // no copy. Answers stream in as they are written.
 const STORAGE_KEY = 'emmy-assistant-chat', GAME_KEY = 'emmy-assistant-game', TIPS_KEY = 'emmy-assistant-auto-tips';
 const TIP_POLL_MS = 5000;
-// The game the member wants suggestions for. '' = all games.
+// The games the member wants suggestions for: any number of them. None picked = all games.
 const GAMES = [
   ['', '🎲', 'All games'],
   ['hilo', '↕️', 'High / Low'],
@@ -18,9 +18,12 @@ const GAMES = [
   ['betzeroSingle', '1️⃣', 'BetZero Single'],
   ['bet49', '🎱', 'Bet49'],
 ];
-function loadGame() {
-  try { const saved = sessionStorage.getItem(GAME_KEY) || ''; return GAMES.some(([id]) => id === saved) ? saved : ''; } catch { return ''; }
+const GAME_IDS = GAMES.map(([id]) => id).filter(Boolean);
+// Saved as a comma list ('' = all games). The older single-game value reads the same way.
+function loadGames() {
+  try { const saved = (sessionStorage.getItem(GAME_KEY) || '').split(','); return GAME_IDS.filter(id => saved.includes(id)); } catch { return []; }
 }
+const gameNames = games => games.length ? games.map(id => GAMES.find(([g]) => g === id)[2]).join(', ') : 'All games';
 const STARTERS = [
   ['🎯', 'What should I play now?'],
   ['⏭️', 'Play or wait on the next 2 draws?'],
@@ -61,17 +64,33 @@ function Streak({ streak }) {
   </>;
 }
 
-function TipCard({ draw, tip }) {
+function TipGame({ tip, compact }) {
   const noPick = !tip.play || /^No pick/.test(tip.play);
-  return <div className="assistant-tip" role="status">
-    <p className="assistant-tip-head">🔔 Draw #{draw} – {tip.name}</p>
+  const why = compact ? tip.why.slice(0, 1) : tip.why;
+  return <>
     {!tip.inPlan ? <p>🔒 The live pick for this game comes with a plan that includes it.</p>
       : tip.call === 'PLAY' ? <p>🟢 <strong>PLAY</strong> – {tip.play}</p>
       : <p>🔴 <strong>WAIT</strong>{noPick ? '' : ' this draw'}</p>}
-    {tip.why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
-    {tip.streak && <Streak streak={tip.streak} />}
-    {tip.extension && <p className="assistant-tip-extension">{tip.extension.plays.length
-      ? <>🤖 Your extension plays <strong>{tip.extension.plays.join(' + ')}</strong> this draw</>
+    {why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
+    {tip.streak && (compact
+      ? <p>📉 Losses in a row now: <strong>{tip.streak.now}</strong>{tip.streak.bad ? <> · be ready for up to <strong>{tip.streak.bad}</strong></> : ''}</p>
+      : <Streak streak={tip.streak} />)}
+  </>;
+}
+
+// One card per draw: one section per picked game (or the best game for All games).
+function TipCard({ draw, tips, tip, extension }) {
+  const list = tips || [tip];
+  const ext = extension ?? tip?.extension;
+  const several = list.length > 1;
+  return <div className="assistant-tip" role="status">
+    <p className="assistant-tip-head">🔔 Draw #{draw}{several ? '' : ` – ${list[0].name}`}</p>
+    {several ? list.map(item => <div key={item.market || item.name} className="assistant-tip-game">
+      <p className="assistant-tip-game-name">{item.name}</p>
+      <TipGame tip={item} compact />
+    </div>) : <TipGame tip={list[0]} />}
+    {ext && <p className="assistant-tip-extension">{ext.plays.length
+      ? <>🤖 Your extension plays <strong>{ext.plays.join(' + ')}</strong> this draw</>
       : <>⏸ Your extension skips this draw</>}</p>}
   </div>;
 }
@@ -107,7 +126,10 @@ export default function AssistantChat({ session }) {
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadChat);
-  const [game, setGame] = useState(loadGame);
+  const [games, setGames] = useState(loadGames);
+  const game = games.join(',');               // '' = all games
+  // All games clears the picks; any other game is added or removed.
+  const pickGame = id => setGames(current => !id ? [] : current.includes(id) ? current.filter(g => g !== id) : GAME_IDS.filter(g => g === id || current.includes(g)));
   const [autoTips, setAutoTips] = useState(() => { try { return localStorage.getItem(TIPS_KEY) === 'on'; } catch { return false; } });
   const [unseen, setUnseen] = useState(0);
   const busyRef = useRef(false), openRef = useRef(false), tipDraw = useRef(null);
@@ -145,7 +167,7 @@ export default function AssistantChat({ session }) {
           if (active && result.ready && result.draw !== tipDraw.current && !busyRef.current) {
             tipDraw.current = result.draw;
             setMessages(current => current.some(m => m.role === 'tip' && m.draw === result.draw && m.game === game) ? current
-              : [...current, { role: 'tip', draw: result.draw, game, tip: result.tip }]);
+              : [...current, { role: 'tip', draw: result.draw, game, tips: result.tips || [result.tip], extension: result.extension ?? result.tip?.extension }]);
             if (!openRef.current) setUnseen(count => count + 1);
           }
         } catch { /* try again on the next round */ }
@@ -188,7 +210,7 @@ export default function AssistantChat({ session }) {
       const response = await fetch(`${API_BASE}/account/assistant`, {
         method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: conversation.slice(-12), market: game || undefined }),
+        body: JSON.stringify({ messages: conversation.slice(-12), markets: games.length ? games : undefined }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -245,7 +267,7 @@ export default function AssistantChat({ session }) {
         <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
         <div className="assistant-head-actions">
           <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} aria-label={`Auto tips: ${autoTips ? 'On' : 'Off'}`}
-            title={autoTips ? `A tip for ${GAMES.find(([id]) => id === game)[2]} appears every new draw. Tap to turn off.` : 'Turn on for a free tip every draw.'}
+            title={autoTips ? `A tip for ${gameNames(games)} appears every new draw. Tap to turn off.` : 'Turn on for a free tip every draw.'}
             onClick={() => setAutoTips(on => !on)}>
             <span aria-hidden="true">{autoTips ? '🔔' : '🔕'}</span>Tips
           </button>
@@ -256,17 +278,17 @@ export default function AssistantChat({ session }) {
         </div>
         <p>Tips from past results. Draws are random, so nothing is certain.</p>
       </header>
-      <div className="assistant-games" role="group" aria-label="Game to get suggestions for">
-        {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={game === id} disabled={busy}
-          onClick={() => setGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
+      <div className="assistant-games" role="group" aria-label="Games to get suggestions for (pick one or more)">
+        {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
+          onClick={() => pickGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
       </div>
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
-          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick a game above, then ask me what to play, how your sessions went, or how a feature works.</p>
+          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
           <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
-          if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tip={message.tip} />;
+          if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tips={message.tips} tip={message.tip} extension={message.extension} />;
           if (!message.content) return null;
           if (message.role === 'user') return <div key={i} className="assistant-message is-user"><p>{message.content}</p></div>;
           const last = i === messages.findLastIndex(m => m.role === 'assistant');

@@ -498,6 +498,12 @@ function assistantPlanMarkets(session) {
 // The draw being played now, for the assistant: for each market in the member's plan, the pick in
 // plain words and the assistant's own PLAY / WAIT call (from assistant-insights, not AI Optimize).
 // Nothing live for markets outside the plan. markets: the markets to include.
+// The games the member picked in the chat: a list, or one comma-separated string. Empty = all games.
+function assistantFocus(value) {
+    // In the order the member sent them (the chat's button order), each game once.
+    const wanted = (Array.isArray(value) ? value : String(value || '').split(',')).map(v => String(v).trim());
+    return [...new Set(wanted)].filter(market => ASSISTANT_MARKETS.includes(market));
+}
 function savedTips(drawId) {
     return tipFollow.clean(predictionLog.find(record => String(record?.drawId) === String(drawId))?.tip);
 }
@@ -4487,8 +4493,8 @@ async function handleHttpRequest(req, res) {
         if (!allowSiteAuthAttempt(req, res, [{ scope: 'assistant-tip', identity: account, limit: 40, windowMs: 60000 }])) return;
         const insights = require('./assistant-insights').cachedInsights(predictionLog);
         const names = require('./assistant-insights').MARKET_NAMES;
-        const focus = ASSISTANT_MARKETS.includes(parsedUrl.searchParams.get('market')) ? parsedUrl.searchParams.get('market') : null;
-        const live = assistantLiveDraw(session, insights, focus ? [focus] : ASSISTANT_MARKETS);
+        const focus = assistantFocus(parsedUrl.searchParams.get('market'));
+        const live = assistantLiveDraw(session, insights, focus.length ? focus : ASSISTANT_MARKETS);
         if (!live.markets) return sendJson(res, 200, { ready: false });
         // Losing streaks for the game: now, usual, the one to be ready for (9 in 10 ended by then), worst seen.
         const streakOf = market => {
@@ -4500,23 +4506,24 @@ async function handleHttpRequest(req, res) {
         const tip = (market, m) => ({ market, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
             call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [],
             streak: m.in_plan ? streakOf(market) : null });
-        let chosen;
-        if (focus) chosen = tip(focus, live.markets[focus]);
+        let tips;
+        if (focus.length) tips = focus.map(market => tip(market, live.markets[market]));   // one per picked game
         else {
             // All games: the PLAY with the highest score, else a WAIT for everything.
             const plays = Object.entries(live.markets).filter(([, m]) => m.in_plan && m.call === 'PLAY').sort((a, b) => b[1].score - a[1].score);
-            chosen = plays.length ? tip(plays[0][0], plays[0][1])
-                : { market: null, name: 'All games', inPlan: true, play: null, call: 'WAIT', why: ['no game has a clear edge over luck this draw'] };
+            tips = [plays.length ? tip(plays[0][0], plays[0][1])
+                : { market: null, name: 'All games', inPlan: true, play: null, call: 'WAIT', why: ['no game has a clear edge over luck this draw'] }];
         }
+        let extension = null;
         // What the member's extension does this draw, when it follows the auto tip and is running.
         const automation = session.admin ? null : await assistantAutomation(account);
         const saved = savedTips(live.draw);
         if (automation?.running && automation.mode !== 'off' && saved) {
             const picks = publicLivePicks(lastPrediction.pred);
             const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && Number(automation.stakes[market]) > 0 && require('./ai-assistant').playText(market, picks[market]));
-            chosen.extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
+            extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
         }
-        return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tip: chosen });
+        return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tips, extension });
     }
 
     // AI assistant chat. The owner always has it; a member once the owner turns it on for them.
@@ -4542,15 +4549,15 @@ async function handleHttpRequest(req, res) {
         try { automation = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))]); }
         catch { automation = { unavailable: true }; }
         const user = session.admin ? null : getSiteUser(session.email);
-        // The member can pick one game in the chat; then only that game's figures are sent.
-        const focus = ASSISTANT_MARKETS.includes(data?.market) ? data.market : null;
-        const focusMarkets = focus ? [focus] : ASSISTANT_MARKETS;
+        // The member can pick games in the chat; then only those games' figures are sent.
+        const focus = assistantFocus(data?.markets ?? data?.market);
+        const focusMarkets = focus.length ? focus : ASSISTANT_MARKETS;
         const insights = require('./assistant-insights').cachedInsights(predictionLog);
         // The assistant decides from its own figures: AI Optimize's record is left out.
         const siteFacts = { ...insights, markets: Object.fromEntries(focusMarkets.map(m => {
             const { aiOptimizeRecord, ...rest } = insights.markets[m]; return [m, rest]; })) };
         const context = {
-            focus: focus ? require('./assistant-insights').MARKET_NAMES[focus] : 'All games',
+            focus: focus.length ? focus.map(m => require('./assistant-insights').MARKET_NAMES[m]).join(', ') : 'All games',
             site: siteFacts,
             live: assistantLiveDraw(session, insights, focusMarkets),
             member: require('./ai-assistant').memberSummary({
