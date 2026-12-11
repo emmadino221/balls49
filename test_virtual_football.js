@@ -167,3 +167,59 @@ test('results archive keeps published picks beyond the live feed window', t => {
     assert.equal(recent.markets.win.worst, 1);
     assert.equal(virtualFootball.history({ week: 'Wk 1' }).markets.win.rounds, 10);
 });
+
+test('assistant facts give the open round picks and each market record', t => {
+    const previousSecret = process.env.VIRTUAL_FEED_SECRET;
+    const secret = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.VIRTUAL_FEED_SECRET = secret;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-virtual-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    const virtualFootball = createVirtualFootball(db);
+    t.after(() => {
+        db.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+        if (previousSecret === undefined) delete process.env.VIRTUAL_FEED_SECRET;
+        else process.env.VIRTUAL_FEED_SECRET = previousSecret;
+    });
+    const sendFeed = matches => {
+        const body = JSON.stringify({ version: 1, sourceId: 'virtual-tests', sourceAt: Date.now(), matches });
+        const timestamp = String(Date.now());
+        return virtualFootball.ingest(body, { 'x-virtual-timestamp': timestamp, 'x-virtual-signature': crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') });
+    };
+    const now = Date.now();
+    const base = { pick: 'HOME', goals15: 'OVER', btts: 'GG', confidence: 70, bttsConfidence: 65, over15Confidence: 75, winOdds: 2.1 };
+    const matches = [];
+    // Five settled rounds: the winner loses in the last two.
+    for (let round = 0; round < 5; round++) {
+        const roundId = round.toString(16).padStart(32, '0'), createdAt = now - (6 - round) * 120000;
+        matches.push({ ...base, id: round * 10 + 1, home: 'H', away: 'A', week: 'Wk 1', createdAt, roundId, selectedMarkets: ['win'], status: 'REPORTED', score: round >= 3 ? '0-1' : '2-0' });
+    }
+    // No open round yet.
+    sendFeed(matches);
+    let facts = virtualFootball.assistantFacts();
+    assert.equal(facts.round, null);
+    assert.deepEqual(facts.picks, []);
+    assert.deepEqual(facts.record.Win, { rounds: 5, wins: 3, losses: 2, winRate: 0.6, currentLosingRun: 2, worstLosingRun: 2, last10NewestFirst: 'LLWWW' });
+    assert.equal(facts.record['Over 1.5'].rounds, 0);
+    assert.equal(facts.feed, 'live');
+
+    // The open round: two Over 1.5, one winner, one Under 1.5.
+    const roundId = 'a'.repeat(32), createdAt = now - 30000;
+    sendFeed([...matches,
+        { ...base, id: 101, home: 'Arsenal', away: 'Chelsea', week: 'Wk 2', createdAt, roundId, selectedMarkets: ['over', 'win'], status: 'UPCOMING', score: null },
+        { ...base, id: 102, home: 'Leeds', away: 'Fulham', week: 'Wk 2', createdAt, roundId, selectedMarkets: ['over'], over15Confidence: 68, status: 'UPCOMING', score: null },
+        { ...base, id: 103, home: 'Spurs', away: 'Wolves', week: 'Wk 2', createdAt, roundId, selectedMarkets: ['under'], goals15: 'UNDER', over15Confidence: 58, status: 'UPCOMING', score: null },
+        { ...base, id: 104, home: 'Everton', away: 'Brighton', week: 'Wk 2', createdAt, roundId, selectedMarkets: [], status: 'UPCOMING', score: null }]);
+    facts = virtualFootball.assistantFacts(now);
+    assert.equal(facts.round.week, 'Wk 2');
+    assert.equal(facts.round.publishedSecondsAgo, 30);
+    const order = list => [...list].sort((a, b) => `${a.match}${a.market}`.localeCompare(`${b.match}${b.market}`));
+    assert.deepEqual(order(facts.picks), order([
+        { market: 'Over 1.5', match: 'Arsenal v Chelsea', pick: 'Over 1.5 goals', confidence: 75 },
+        { market: 'Win', match: 'Arsenal v Chelsea', pick: 'Home · Arsenal', confidence: 70, odds: 2.1 },
+        { market: 'Over 1.5', match: 'Leeds v Fulham', pick: 'Over 1.5 goals', confidence: 68 },
+        { market: 'Under 1.5', match: 'Spurs v Wolves', pick: 'Under 1.5 goals', confidence: 42 }
+    ]));
+    assert.equal(facts.picks.length, 4);
+    assert.equal(facts.record.Win.rounds, 5, 'open picks are not counted in the record');
+});

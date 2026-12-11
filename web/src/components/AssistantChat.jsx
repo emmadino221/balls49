@@ -30,6 +30,7 @@ const GAMES = [
   ['betzero', '0️⃣', 'BetZero'],
   ['betzeroSingle', '1️⃣', 'BetZero Single'],
   ['bet49', '🎱', 'Bet49'],
+  ['vfootball', '⚽', 'Virtual Football'],
 ];
 const GAME_IDS = GAMES.map(([id]) => id).filter(Boolean);
 // Saved as a comma list ('' = all games). The older single-game value reads the same way.

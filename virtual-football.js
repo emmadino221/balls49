@@ -191,6 +191,43 @@ function createVirtualFootball(db) {
         historyCache.set(cacheKey, { at: Date.now(), value });
         return value;
     }
-    return { ingest, view, history };
+    // For the AI assistant: the newest open round's published picks and each market's record over
+    // the stored results (up to the last 14 days). Only published (frozen) picks; nothing is made up.
+    const MARKET_NAMES = { win: 'Win', over: 'Over 1.5', over25: 'Over 2.5', under: 'Under 1.5', gg: 'GG', ng: 'NG' };
+    function confidenceOf(match, market) {
+        const value = market === 'win' ? match.confidence
+            : market === 'over25' ? match.over25Confidence
+            : market === 'under' ? (Number.isFinite(match.over15Confidence) ? 100 - match.over15Confidence : null)
+            : market === 'over' && match.goals15 != null ? match.over15Confidence : match.bttsConfidence;
+        return Number.isFinite(value) ? Math.round(value) : null;
+    }
+    function assistantFacts(now = Date.now()) {
+        const live = view();
+        const open = live.matches.filter(m => m.status === 'UPCOMING' && m.roundId && Array.isArray(m.selectedMarkets) && m.selectedMarkets.length);
+        const newest = open[0];
+        const round = newest ? open.filter(m => m.roundId === newest.roundId && m.id.split(':')[0] === newest.id.split(':')[0]) : [];
+        const picks = [];
+        for (const match of round) for (const market of match.selectedMarkets) {
+            const pick = MARKET_NAMES[market] && pickText(match, market);
+            if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence: confidenceOf(match, market),
+                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}) });
+        }
+        const past = history();
+        const record = {};
+        for (const market of HISTORY_MARKETS) {
+            const s = past.markets[market], settled = s.wins + s.losses;
+            record[MARKET_NAMES[market]] = { rounds: settled, wins: s.wins, losses: s.losses, winRate: settled ? Math.round(s.wins / settled * 100) / 100 : null,
+                currentLosingRun: s.current, worstLosingRun: s.worst,
+                last10NewestFirst: s.groups.slice(0, 10).map(g => g.outcome === 'WIN' ? 'W' : g.outcome === 'LOSS' ? 'L' : '-').join('') };
+        }
+        return {
+            feed: live.stale ? 'not updating right now' : 'live',
+            round: newest ? { week: newest.week, publishedSecondsAgo: Math.max(0, Math.round((now - newest.createdAt) / 1000)) } : null,
+            picks,
+            record,
+            recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
+        };
+    }
+    return { ingest, view, history, assistantFacts };
 }
 module.exports = { createVirtualFootball };
