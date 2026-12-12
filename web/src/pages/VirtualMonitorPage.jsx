@@ -68,7 +68,7 @@ function ConfirmDialog({ target, onClose, onDone }) {
 export default function VirtualMonitorPage() {
   const [state, setState] = useState({ loading: true });
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('running');
   const [now, setNow] = useState(Date.now());
   const [refresh, setRefresh] = useState(0);
   const [target, setTarget] = useState(null);
@@ -131,7 +131,7 @@ export default function VirtualMonitorPage() {
 
       {notice && <p className="monitor-notice" role="status">{notice}<button type="button" className="monitor-icon-button" onClick={() => setNotice('')} aria-label="Dismiss">×</button></p>}
       {!overview.rows.length ? <section className="content-card"><h2>No virtual football members yet</h2><p>Members appear here once you issue them a virtual football licence, or once they link a key on their Virtual Automation page.</p></section>
-        : !rows.length ? <section className="content-card"><h2>No members match</h2><p>Nobody matches this search and status.</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
+        : !rows.length ? <section className="content-card"><h2>{filter === 'running' && !query.trim() ? 'No extension is running right now' : 'No members match'}</h2><p>{filter === 'running' && !query.trim() ? 'This page opens on running extensions. Pick another status to see everyone else.' : 'Nobody matches this search and status.'}</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
         : <section className="content-card monitor-table-card">
           <div className="monitor-table-wrap"><table className="monitor-table">
             <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col">Market</th><th scope="col" className="num">Session P/L</th><th scope="col" className="num">Won / lost</th><th scope="col">Current bet</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
