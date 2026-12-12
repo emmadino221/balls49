@@ -123,3 +123,55 @@ test('a licence is not saved when the virtual service is unreachable', async t =
     await assert.rejects(down.issueLicence('m@example.test', 1), { status: 503 });
     assert.deepEqual(down.licences(), []);
 });
+
+test('owner monitor lists every member by status and can start or stop one', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'virtual-monitor-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    const vault = createSiteVault(path.join(directory, 'vault.key'));
+    t.after(() => { db.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+    const now = Date.now() / 1000;
+    const sessions = {
+        'key-running-member': { session: { online: true, lastSeen: now - 2, pending: [], state: { botEnabled: true, bettingMode: '1X2', baseStake: 100, totalProfit: 450, localLossStreak: 2, streakLoss: 200,
+            pendingBet: { stake: 300, mode: '1X2', week: 'Week 4', picks: [{ home: 'ARS', away: 'CHE', pick: 'HOME' }] },
+            betHistory: [{ stake: 100, outcome: 'LOSS', profit: -100 }, { stake: 100, outcome: 'WIN', profit: 110 }, { stake: 100, outcome: 'UNKNOWN' }], extensionVersion: '3.7' } },
+            round: { week: 'Week 4' }, lossStreaks: { '1X2': 2 } },
+        'key-stopped-member': { session: { online: true, lastSeen: now - 1, pending: [{ type: 'START' }], state: { botEnabled: false, bettingMode: 'OU', totalProfit: -300 } } },
+        'key-offline-member': { session: { online: false, lastSeen: now - 3600, pending: [], state: { botEnabled: true, totalProfit: 0 } } },
+        'key-never-member-xx': { session: { online: false, lastSeen: null, pending: [], state: {} } }
+    };
+    const commands = [];
+    const fakeFetch = async (url, init) => {
+        const body = JSON.parse(init.body);
+        const reply = (status, json) => ({ status, json: async () => json });
+        if (url.endsWith('/dashboard/licence')) return reply(200, { ok: true });
+        if (url.endsWith('/dashboard/command')) { commands.push(body); return reply(200, { ok: true }); }
+        return sessions[body.key] ? reply(200, { valid: true, ...sessions[body.key] }) : reply(404, { valid: false });
+    };
+    const automation = createVirtualAutomation(db, vault, { secret: SECRET, fetch: fakeFetch });
+    for (const [account, key] of [['run@example.test', 'key-running-member'], ['stop@example.test', 'key-stopped-member'], ['off@example.test', 'key-offline-member'], ['new@example.test', 'key-never-member-xx'], ['bad@example.test', 'key-not-known-anymore']]) {
+        db.prepare('INSERT INTO site_virtual_automation_links VALUES (?,?,?,?)').run(account, `hash-${account}`, vault.seal(key), Date.now());
+    }
+    // A revoked licence with no link is not watched.
+    db.prepare('INSERT INTO site_virtual_licences VALUES (?,?,?,?,?,?)').run('gone@example.test', 'hash-gone', vault.seal('key-gone'), Date.now() + 1e9, Date.now(), Date.now());
+    const view = await automation.overview();
+    assert.deepEqual(view.rows.map(row => [row.member, row.status]), [
+        ['run@example.test', 'running'], ['stop@example.test', 'connected'], ['off@example.test', 'offline'], ['new@example.test', 'never'], ['bad@example.test', 'invalid']]);
+    const run = view.rows[0];
+    assert.equal(run.modeName, 'Win Single');
+    assert.equal(run.profit, 450);
+    assert.equal(run.lossStreak, 2);
+    assert.equal(run.lostToRecover, 200);
+    assert.equal(run.wins, 1);
+    assert.equal(run.losses, 1);
+    assert.equal(run.pendingBet.stake, 300);
+    assert.equal(run.keyHint, 'mber');
+    assert.ok(!JSON.stringify(view).includes('key-running-member'), 'keys never leave the server');
+    assert.deepEqual(view.rows[1].waitingCommands, ['START']);
+    assert.deepEqual(view.totals, { members: 5, running: 1, connected: 2, profit: 150, inProfit: 1, inLoss: 1, waitingToSettle: 1 });
+    assert.equal(view.round.week, 'Week 4');
+
+    await automation.ownerCommand(run.id, 'stop');
+    assert.deepEqual(commands, [{ key: 'key-running-member', type: 'STOP' }]);
+    await assert.rejects(automation.ownerCommand(run.id, 'RESET'), /Start or Stop/);
+    await assert.rejects(automation.ownerCommand('nope', 'STOP'), /no longer on the monitor/);
+});

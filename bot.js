@@ -299,7 +299,7 @@ if (SITE_PUBLIC_MODE && SITE_ALLOWED_ORIGINS.size === 0) {
 const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/automation', 'POST /account/automation/link', 'POST /account/automation/command', 'POST /account/automation/key',
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
-    'GET /admin/virtual-licences', 'POST /admin/virtual-licence',
+    'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
     'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-clock',
     'GET /admin/betzero-lab', 'GET /admin/betzero-lab/predictions', 'GET /admin/betzero-lab/backtests',
@@ -4972,6 +4972,29 @@ async function handleHttpRequest(req, res) {
             } catch (error) { siteDb.exec('ROLLBACK'); throw error; }
             return sendJson(res, 200, { ok: true, email });
         } catch { return sendJson(res, 503, { error: 'Deletion could not finish. Check the worker connection and retry. Extension access may already be revoked.' }); }
+    }
+
+    // Owner: every member's virtual football extension, read from the virtual service by their
+    // saved key. Names and email addresses show only their first letters, as on the 49ja monitor.
+    if (parsedUrl.pathname === '/admin/virtual-monitor' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        try {
+            const overview = await virtualAutomation.overview();
+            const { maskName, maskEmail } = require('./automation-overview');
+            const rows = overview.rows.map(row => {
+                const user = getSiteUser(row.member);
+                return { ...row, member: maskEmail(row.member), name: user?.name ? maskName(user.name) : null };
+            });
+            return sendJson(res, 200, { ...overview, rows });
+        } catch (error) { return sendJson(res, error.status || 503, { error: error.status ? error.message : 'The virtual football monitor is unavailable right now.' }); }
+    }
+
+    if (parsedUrl.pathname === '/admin/virtual-monitor-command' && req.method === 'POST') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+        try { return sendJson(res, 200, await virtualAutomation.ownerCommand(String(data?.id || ''), data?.type)); }
+        catch (error) { return sendJson(res, error.status || 400, { error: error.status ? error.message : 'The command could not be sent.' }); }
     }
 
     if (parsedUrl.pathname === '/admin/virtual-licences' && req.method === 'GET') {

@@ -56,7 +56,108 @@ function createVirtualAutomation(db, vault, options = {}) {
             .run(account, hashKey(key), vault.seal(key), Date.now());
     }
 
+    // Owner monitor: every member with a virtual licence or a linked key. The key used is the one
+    // their dashboard uses (the linked key), else the issued licence. Rows carry an opaque id (the
+    // key's hash) for owner actions; the key itself never leaves this server.
+    function memberKeys() {
+        const byAccount = new Map();
+        for (const row of db.prepare('SELECT account, key_hash, encrypted_key, expires_at, revoked_at FROM site_virtual_licences').all()) {
+            byAccount.set(row.account, { account: row.account, licence: { status: row.revoked_at ? 'revoked' : row.expires_at > Date.now() ? 'active' : 'expired', expiresAt: row.expires_at }, licenceRow: row });
+        }
+        for (const row of db.prepare('SELECT account, key_hash, encrypted_key FROM site_virtual_automation_links').all()) {
+            const entry = byAccount.get(row.account) || { account: row.account, licence: null };
+            entry.link = row;
+            byAccount.set(row.account, entry);
+        }
+        const members = [];
+        for (const entry of byAccount.values()) {
+            const source = entry.link || (entry.licenceRow && !entry.licenceRow.revoked_at ? entry.licenceRow : null);
+            if (!source) continue;            // revoked and not linked: nothing to watch
+            let key = null;
+            try { key = vault.open(source.encrypted_key); } catch { /* unreadable: shown as such */ }
+            members.push({ id: source.key_hash, account: entry.account, licence: entry.licence, linked: !!entry.link, key });
+        }
+        return members;
+    }
+    const MODE_NAMES = { OU: 'Over 1.5 Double', O25: 'Over 2.5 Single', UN: 'Under 1.5 Single', '1X2': 'Win Single', GG: 'GG Single', NG: 'NG Single' };
+    const num = value => Number.isFinite(Number(value)) ? Number(value) : null;
+    function monitorRow(member, reply, now) {
+        const base = { id: member.id, member: member.account, licence: member.licence, linked: member.linked, keyHint: member.key ? member.key.slice(-4) : '' };
+        if (!member.key) return { ...base, status: 'unreadable' };
+        if (reply.error) return { ...base, status: 'unavailable' };
+        if (reply.status === 404) return { ...base, status: 'invalid' };
+        const session = reply.result.session || {}, state = session.state || {};
+        const lastSeen = num(session.lastSeen) === null ? null : session.lastSeen * 1000;
+        const history = Array.isArray(state.betHistory) ? state.betHistory : [];
+        const settled = history.filter(bet => bet.outcome === 'WIN' || bet.outcome === 'LOSS');
+        const running = !!session.online && state.botEnabled === true;
+        return {
+            ...base,
+            status: !lastSeen ? 'never' : running ? 'running' : session.online ? 'connected' : 'offline',
+            online: !!session.online, running, lastSeen,
+            mode: state.bettingMode || null, modeName: MODE_NAMES[state.bettingMode] || null,
+            baseStake: num(state.baseStake), takeProfit: num(state.takeProfit), stopLoss: num(state.stopLoss),
+            maxLossStreak: num(state.maxLossStreak), maxStake: num(state.maxStake),
+            profit: num(state.totalProfit), lossStreak: num(state.localLossStreak) || 0, lostToRecover: num(state.streakLoss) || 0,
+            winStreak: num(state.winStreak) || 0, worstLossStreak: num(state.maxLossStreakRec) || 0,
+            wins: settled.filter(bet => bet.outcome === 'WIN').length, losses: settled.filter(bet => bet.outcome === 'LOSS').length,
+            pendingBet: state.pendingBet || null,
+            bets: history.slice(0, 10),
+            waitingCommands: Array.isArray(session.pending) ? session.pending.map(c => c.type) : [],
+            extensionVersion: state.extensionVersion || null
+        };
+    }
+    let overviewCache = null;
+    async function overview(now = Date.now()) {
+        if (overviewCache && now - overviewCache.at < 5000) return overviewCache.value;
+        const members = memberKeys();
+        const replies = new Array(members.length);
+        // A few at a time: the football service answers each status from memory.
+        for (let i = 0; i < members.length; i += 5) {
+            await Promise.all(members.slice(i, i + 5).map(async (member, j) => {
+                if (!member.key) { replies[i + j] = {}; return; }
+                try { replies[i + j] = await call('status', { key: member.key }); }
+                catch (error) { if (error.status === 503 && /secret|not configured/.test(error.message)) throw error; replies[i + j] = { error: error.message }; }
+            }));
+        }
+        if (members.length && replies.every(reply => reply.error)) throw failure('The virtual football service did not answer. Check that it is running, then refresh.', 503);
+        const rows = members.map((member, index) => monitorRow(member, replies[index], now));
+        const order = { running: 0, connected: 1, offline: 2, never: 3, invalid: 4, unavailable: 5, unreadable: 6 };
+        rows.sort((a, b) => order[a.status] - order[b.status] || (b.lastSeen || 0) - (a.lastSeen || 0) || a.member.localeCompare(b.member));
+        const live = replies.find(reply => reply?.status === 200)?.result || {};
+        const watched = rows.filter(row => row.profit !== null && row.profit !== undefined && row.status !== 'never');
+        const value = {
+            generatedAt: now,
+            round: live.round ? { week: live.round.week || null } : null,
+            marketLossStreaks: live.lossStreaks || null,
+            totals: {
+                members: rows.length,
+                running: rows.filter(row => row.status === 'running').length,
+                connected: rows.filter(row => row.online).length,
+                profit: watched.reduce((sum, row) => sum + row.profit, 0),
+                inProfit: watched.filter(row => row.profit > 0).length,
+                inLoss: watched.filter(row => row.profit < 0).length,
+                waitingToSettle: rows.filter(row => row.pendingBet).length
+            },
+            rows
+        };
+        overviewCache = { at: now, value };
+        return value;
+    }
+
     return {
+        overview,
+        // Owner: Start or Stop one member's extension from the monitor. id is the row's key hash.
+        async ownerCommand(id, type) {
+            type = String(type || '').toUpperCase();
+            if (!['START', 'STOP'].includes(type)) throw failure('Choose Start or Stop.');
+            const member = memberKeys().find(entry => entry.id === id);
+            if (!member || !member.key) throw failure('That member is no longer on the monitor.', 404);
+            const { status, result } = await call('command', { key: member.key, type });
+            if (status !== 200) throw failure(result.error || 'The command was not accepted.', status === 404 ? 409 : 400);
+            overviewCache = null;
+            return { queued: true, type };
+        },
         // Owner: issue (or renew) a licence key for an account, valid for `months` x 30 days from today.
         // An account keeps the same key when renewed, so the member does not need to re-enter it.
         async issueLicence(account, months) {
