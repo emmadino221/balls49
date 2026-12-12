@@ -96,6 +96,9 @@ function createVirtualAutomation(db, vault, options = {}) {
             status: !lastSeen ? 'never' : running ? 'running' : session.online ? 'connected' : 'offline',
             online: !!session.online, running, lastSeen,
             mode: state.bettingMode || null, modeName: MODE_NAMES[state.bettingMode] || null,
+            // Follow the auto tip (extension 3.8+ reports it; null = an older extension that does not say).
+            followTip: typeof state.followTip === 'boolean' ? state.followTip : null,
+            tipApplies: ['1X2', 'O25', 'GG'].includes(state.bettingMode),
             baseStake: num(state.baseStake), takeProfit: num(state.takeProfit), stopLoss: num(state.stopLoss),
             maxLossStreak: num(state.maxLossStreak), maxStake: num(state.maxStake),
             profit: num(state.totalProfit), lossStreak: num(state.localLossStreak) || 0, lostToRecover: num(state.streakLoss) || 0,

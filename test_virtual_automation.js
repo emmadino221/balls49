@@ -131,7 +131,7 @@ test('owner monitor lists every member by status and can start or stop one', asy
     t.after(() => { db.close(); fs.rmSync(directory, { recursive: true, force: true }); });
     const now = Date.now() / 1000;
     const sessions = {
-        'key-running-member': { session: { online: true, lastSeen: now - 2, pending: [], state: { botEnabled: true, bettingMode: '1X2', baseStake: 100, totalProfit: 450, localLossStreak: 2, streakLoss: 200,
+        'key-running-member': { session: { online: true, lastSeen: now - 2, pending: [], state: { botEnabled: true, bettingMode: '1X2', followTip: true, baseStake: 100, totalProfit: 450, localLossStreak: 2, streakLoss: 200,
             pendingBet: { stake: 300, mode: '1X2', week: 'Week 4', picks: [{ home: 'ARS', away: 'CHE', pick: 'HOME' }] },
             betHistory: [{ stake: 100, outcome: 'LOSS', profit: -100 }, { stake: 100, outcome: 'WIN', profit: 110 }, { stake: 100, outcome: 'UNKNOWN' }], extensionVersion: '3.7' } },
             round: { week: 'Week 4' }, lossStreaks: { '1X2': 2 } },
@@ -158,6 +158,10 @@ test('owner monitor lists every member by status and can start or stop one', asy
         ['run@example.test', 'running'], ['stop@example.test', 'connected'], ['off@example.test', 'offline'], ['new@example.test', 'never'], ['bad@example.test', 'invalid']]);
     const run = view.rows[0];
     assert.equal(run.modeName, 'Win Single');
+    assert.equal(run.followTip, true);
+    assert.equal(run.tipApplies, true);
+    assert.equal(view.rows[1].followTip, null, 'older extension: not reported');
+    assert.equal(view.rows[1].tipApplies, false, 'Over 1.5 has no PLAY / WAIT');
     assert.equal(run.profit, 450);
     assert.equal(run.lossStreak, 2);
     assert.equal(run.lostToRecover, 200);

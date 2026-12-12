@@ -149,6 +149,8 @@ export default function VirtualMonitorPage() {
                   {row.extensionVersion && <small>Extension {row.extensionVersion}</small>}
                 </div></td>
               <td>{row.modeName ? <><b>{row.modeName}</b>
+                {row.followTip === true && <small className="monitor-sub">{row.tipApplies ? '🤖 Follows the auto tip: skips WAIT rounds' : '🤖 Auto tip on, but this market has no PLAY / WAIT: plays every pick'}</small>}
+                {row.followTip === false && row.tipApplies && <small className="monitor-sub">Auto tip off: plays every pick</small>}
                 <small className="monitor-sub">Base {naira(row.baseStake)}{row.maxLossStreak ? ` · stops after ${row.maxLossStreak} losses` : ''}</small>
                 {(row.takeProfit > 0 || row.stopLoss) ? <small className="monitor-sub">{row.takeProfit > 0 ? `TP +${naira(row.takeProfit)}` : ''}{row.takeProfit > 0 && row.stopLoss ? ' · ' : ''}{row.stopLoss ? `SL −${naira(Math.abs(row.stopLoss))}` : ''}</small> : null}</>
                 : <span className="monitor-muted">–</span>}</td>
