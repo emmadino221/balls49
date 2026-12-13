@@ -106,6 +106,8 @@ function createVirtualAutomation(db, vault, options = {}) {
             mode: state.bettingMode || null, modeName: MODE_NAMES[state.bettingMode] || null,
             // Follow the auto tip (extension 3.8+ reports it; null = an older extension that does not say).
             followTip: typeof state.followTip === 'boolean' ? state.followTip : null,
+            // Which rounds it bets when following: PLAY, or WAIT (extension 3.10+). Older ones only follow PLAY.
+            tipSide: state.followTip === true ? (state.tipSide === 'WAIT' ? 'WAIT' : 'PLAY') : null,
             // Over 1.5 and Under 1.5 follow the tip from extension 3.9; NG never has a PLAY / WAIT.
             tipApplies: ['1X2', 'O25', 'GG'].includes(state.bettingMode)
                 || (['OU', 'UN'].includes(state.bettingMode) && versionAtLeast(state.extensionVersion, [3, 9])),

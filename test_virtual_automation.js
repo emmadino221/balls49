@@ -160,6 +160,8 @@ test('owner monitor lists every member by status and can start or stop one', asy
     assert.equal(run.modeName, 'Win Single');
     assert.equal(run.followTip, true);
     assert.equal(run.tipApplies, true);
+    assert.equal(run.tipSide, 'PLAY', 'no side reported: an older extension follows PLAY');
+    assert.equal(view.rows[1].tipSide, null, 'not following');
     assert.equal(view.rows[1].followTip, null, 'older extension: not reported');
     assert.equal(view.rows[1].tipApplies, false, 'Over 1.5 follows the tip only from extension 3.9');
     assert.equal(run.profit, 450);
