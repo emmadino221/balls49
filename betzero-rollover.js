@@ -189,7 +189,8 @@ function observe(s, records) {
 }
 
 // The bet for the upcoming draw, or null. Call after observe().
-function decide(s, drawId, prediction, records) {
+// tipSkip: the Follow the auto tip mode when the tip says to skip this draw, else null.
+function decide(s, drawId, prediction, records, tipSkip = null) {
     const st = state(s), cfg = config(s), id = Number(drawId);
     if (!enabled(s) || st.phase === 'PAUSED' || !Number.isSafeInteger(id) || id < 1) return null;
     if (st.plan && Number(st.plan.drawId) === id) return st.plan.skip ? null : { number: st.plan.number, stake: st.plan.stake };
@@ -206,6 +207,7 @@ function decide(s, drawId, prediction, records) {
         // Never replay a settled draw or create a new window without a valid pick.
         if (id <= Math.max(st.lastObserved || 0, st.history?.[0]?.end || 0)) return null;
         if (bet49Numbers(prediction?.betzeroSinglePick).length !== 1) { st.reason = 'Waiting for an eligible BetZero Single prediction'; return null; }
+        if (tipSkip) { st.reason = `Waiting for the auto tip to say ${tipSkip === 'wait' ? 'WAIT' : 'PLAY'} for BetZero Single before starting a run.`; return null; }
         const size = configuredWindow(records, id - 1, cfg);
         if (!size) { st.reason = `Need at least two BetZero Single gaps at win level ${cfg.gapLosses} in the current history.`; return null; }
         const stakeStart = startStake(cfg, st, size.length);
@@ -216,9 +218,11 @@ function decide(s, drawId, prediction, records) {
     if (!Number.isSafeInteger(st.run.stake) || st.run.stake < 1) { st.phase = 'PAUSED'; st.reason = 'Rollover stake exceeds the supported range. Review settings.'; return null; }
     const picks = bet49Numbers(prediction?.betzeroSinglePick);
     const number = picks.length === 1 ? picks[0] : null;
-    st.plan = { drawId: id, number, stake: st.run.stake, skip: number === null };
-    st.reason = number === null ? `Draw #${id}: BetZero Single has no number; the draw counts toward the run.` : `Playing ${number} on BetZero, draw ${st.run.played + 1} of ${st.run.length}.`;
-    return number === null ? null : { number, stake: st.run.stake };
+    st.plan = { drawId: id, number, stake: st.run.stake, skip: number === null || !!tipSkip };
+    st.reason = number === null ? `Draw #${id}: BetZero Single has no number; the draw counts toward the run.`
+        : tipSkip ? `Draw #${id}: the auto tip doesn't say ${tipSkip === 'wait' ? 'WAIT' : 'PLAY'}, so no bet; the draw counts toward the run and the stake stays.`
+        : `Playing ${number} on BetZero, draw ${st.run.played + 1} of ${st.run.length}.`;
+    return st.plan.skip ? null : { number, stake: st.run.stake };
 }
 
 // The extension confirmed the placement.

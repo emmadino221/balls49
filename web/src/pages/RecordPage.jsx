@@ -73,16 +73,18 @@ function FootballRecord({ data }) {
       </div>
     </div>
     <ul className="record-list">
-      {data.markets.map(m => <li key={m.market} className="record-row">
-        <div className="record-row-head"><h3>{m.name} <small>{m.rule === 'after a win' ? 'PLAY after an Under 1.5 round wins' : m.market === 'over' ? `PLAY when both picks are ${m.playFrom}%+` : `PLAY at ${m.playFrom}%+`}, counted from {day(m.rulesFrom)}</small></h3><Verdict verdict={m.verdict} /></div>
+      {data.markets.map(m => { const notYet = Date.parse(m.rulesFrom) > Date.now(); return <li key={m.market} className="record-row">
+        <div className="record-row-head"><h3>{m.name} <small>{m.rule === 'after a win' ? 'PLAY after an Under 1.5 round wins' : m.market === 'over' ? `PLAY when both picks are ${m.playFrom}%+` : `PLAY at ${m.playFrom}%+`}, counted from {day(m.rulesFrom)}</small></h3>{!notYet && <Verdict verdict={m.verdict} />}</div>
+        {notYet ? <p className="record-empty">This rule is new. Counting starts at midnight on {day(m.rulesFrom)}, Nigeria time. Rounds before that were used to choose the rule, so they don’t count.</p> : <>
         <Bars rows={[
           { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.rounds) },
           { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.rounds) },
         ]} />
         <Streaks play={m.play} wait={m.wait} />
-        {m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
+        </>}
+        {!notYet && m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
         {m.backtest && <p className="record-luck-note">When we chose the rule on {day(m.backtest.date)}: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.{m.backtest.couldBeChance && ' That test could not tell this gap from chance, so treat this rule as weak.'}</p>}
-      </li>)}
+      </li>; })}
     </ul>
     <p className="record-luck-note">NG has no PLAY / WAIT: confidence made no difference to its results. Every pick, in every market, is on <a href="virtual-results.html">Virtual Results</a>.</p>
   </section>;

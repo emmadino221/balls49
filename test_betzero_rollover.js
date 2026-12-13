@@ -19,8 +19,8 @@ function setup(cfg = {}) {
     const records = Array.from({ length: 40 }, (_, i) => record(i + 1, (i + 1) % 5 === 0)).reverse();
     rollover.observe(s, records);                       // first look: a baseline, nothing replayed
     // One draw of the session: decide, the extension places, the result settles.
-    const play = (id, { drawn = false, number = NUMBER, place = true } = {}) => {
-        const bet = rollover.decide(s, id, { betzeroSinglePick: number == null ? [] : [number] }, records);
+    const play = (id, { drawn = false, number = NUMBER, place = true, tipSkip = null } = {}) => {
+        const bet = rollover.decide(s, id, { betzeroSinglePick: number == null ? [] : [number] }, records, tipSkip);
         if (bet && place) rollover.placed(s, id, bet.number, bet.stake);
         records.unshift(record(id, drawn, number));
         rollover.observe(s, records);
@@ -215,4 +215,27 @@ test('settled rollover bets are counted won / lost, and old states are seeded fr
     const old = { history: [{ result: 'COMPLETE', bets: 5 }, { result: 'LOST', bets: 3 }, { result: 'STOPPED', bets: 1 }], run: { bets: 2 } };
     assert.deepEqual(rollover.betCounts(old), { wins: 5 + 2 + 1 + 2, losses: 1 });
     assert.equal(old.betWins, undefined);                      // counting does not change the state
+});
+
+test('Follow the auto tip: a skipped draw starts no run, and inside a run it counts with the stake held', () => {
+    const { play, st } = setup();
+    assert.equal(play(41, { tipSkip: 'chosen' }), null, 'no run starts while the tip says WAIT');
+    assert.equal(st().phase, 'WAITING');
+    assert.match(st().reason, /auto tip to say PLAY/);
+    assert.equal(play(42).stake, 100, 'the tip says PLAY: the run starts');
+    assert.equal(play(43, { tipSkip: 'wait' }), null, 'WAIT draws only, the tip says PLAY: no bet');
+    assert.equal(st().run.played, 2, 'the skipped draw counts toward the run');
+    assert.equal(st().run.bets, 1);
+    assert.equal(play(44).stake, 110, 'the stake was held through the skip');
+});
+
+test('rollover follows its own BetZero Single tip: PLAY for chosen and all, WAIT for wait', () => {
+    const tipFollow = require('./tip-follow');
+    const play = { betzeroSingle: { call: 'PLAY', score: 2, why: [] } }, wait = { betzeroSingle: { call: 'WAIT', score: 0, why: [] } };
+    assert.equal(tipFollow.rolloverAllows('off', null), true);
+    assert.equal(tipFollow.rolloverAllows('chosen', play), true);
+    assert.equal(tipFollow.rolloverAllows('all', wait), false);
+    assert.equal(tipFollow.rolloverAllows('wait', wait), true);
+    assert.equal(tipFollow.rolloverAllows('wait', play), false);
+    assert.equal(tipFollow.rolloverAllows('chosen', {}), false, 'no saved call: no bet');
 });

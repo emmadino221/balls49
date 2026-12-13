@@ -3961,7 +3961,10 @@ async function tick() {
                     if (session.stats.isHalted || ownerHold.isPaused(session)) continue; 
                     // BetZero Single Number Rollover: its own run, independent of the other markets.
                     betzeroRollover.observe(session, predictionLog);
-                    const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, pred, predictionLog) : null;
+                    // Follow the auto tip also covers the rollover: on a draw its BetZero Single tip doesn't
+                    // match the chosen side, no bet; the draw counts toward a run already playing.
+                    const rolloverTipOk = tipFollow.rolloverAllows(session.config.tipFollow, savedTips(nextId));
+                    const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, pred, predictionLog, rolloverTipOk ? null : session.config.tipFollow) : null;
                     if (rolloverBet) payloadGenerated = true;
 
                     if (payloadGenerated && String(session.lastBetDrawId) !== String(nextId)) {
@@ -4496,7 +4499,7 @@ async function handleHttpRequest(req, res) {
         if (!allowSiteAuthAttempt(req, res, [{ scope: 'loss-runs', identity: account, limit: 20, windowMs: 60000 }])) return;
         const insights = require('./assistant-insights').cachedInsights(predictionLog);
         const markets = {};
-        for (const market of tipFollow.MARKETS) {
+        for (const market of tipFollow.GAME_MARKETS) {
             const m = insights?.markets?.[market];
             if (!m?.completedRuns || !m.badLosingRun) continue;
             const cost = automationStrategy.reserve(market, 100, m.badLosingRun);

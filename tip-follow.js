@@ -10,7 +10,9 @@
 // with better odds.
 const MODES = ['off', 'chosen', 'all', 'wait'];
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
-const MARKETS = Object.values(KEY_MARKET);
+// The automation's own games, plus BetZero Single, which the BetZero Single Number Rollover bets.
+const GAME_MARKETS = Object.values(KEY_MARKET);
+const MARKETS = [...GAME_MARKETS, 'betzeroSingle'];
 
 const normalizeMode = value => MODES.includes(value) ? value : 'off';
 const isOn = value => normalizeMode(value) !== 'off';
@@ -55,10 +57,18 @@ function plays(mode, tips, active) {
     return best ? [best] : [];
 }
 
+// BetZero Single Number Rollover: a run of its own, so it follows its own tip whatever the mode:
+// PLAY draws for Chosen games and All games, WAIT draws for WAIT draws only.
+function rolloverAllows(mode, tips) {
+    mode = normalizeMode(mode);
+    if (mode === 'off') return true;
+    return tips?.betzeroSingle?.call === (mode === 'wait' ? 'WAIT' : 'PLAY');
+}
+
 // Automation keys (u4, color, sum…) in place of market names.
 function allows(mode, key, tips, activeKeys) {
     const chosen = plays(mode, tips, activeKeys.map(k => KEY_MARKET[k]));
     return chosen === null || chosen.includes(KEY_MARKET[key]);
 }
 
-module.exports = { MODES, KEY_MARKET, MARKETS, normalizeMode, isOn, callsFor, clean, plays, allows };
+module.exports = { MODES, KEY_MARKET, GAME_MARKETS, MARKETS, normalizeMode, isOn, callsFor, clean, plays, allows, rolloverAllows };

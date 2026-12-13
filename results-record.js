@@ -8,7 +8,7 @@ const { luckChances } = require('./luck-baseline');
 const { zScore } = require('./prediction-optimizer');
 const tipFollow = require('./tip-follow');
 
-const NAMES = { betzero: 'BetZero', bet49: 'Bet49', rainbow: 'Rainbow', hilo: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
+const NAMES = { betzero: 'BetZero', bet49: 'Bet49', betzeroSingle: 'BetZero Single', rainbow: 'Rainbow', hilo: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const DAY = 86400000;
 const MIN_DRAWS = 30;   // fewer PLAY draws than this are too few to judge
 const Z_LIMIT = 1.96;   // about 1 chance in 20 of happening by luck

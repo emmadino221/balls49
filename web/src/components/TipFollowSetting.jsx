@@ -39,6 +39,7 @@ export default function TipFollowSetting({ draft, onChange }) {
     </fieldset>
     {mode !== 'off' && <>
       <p className="automation-help">The tip is the same one the chat shows each draw. On a {mode === 'wait' ? 'PLAY' : 'WAIT'} draw the game places no bet and its step stays where it is. Stop-loss, max steps, the daily loss limit and the owner pause still apply.</p>
+      <p className="automation-help">The BetZero Single Number Rollover follows its own BetZero Single tip ({mode === 'wait' ? 'WAIT' : 'PLAY'} draws). It starts a run only on such a draw. Inside a run, a skipped draw places no bet, keeps the stake and still counts toward the run.</p>
       <p className="automation-warning">This bets less often, not with better odds: on 1,497 past draws, PLAY draws won about as often as all draws, so WAIT draws do too. See how both sides are doing on <a href="record.html">Our Record</a>. Try it on a Demo account first.</p>
     </>}
     {clash && <p className="automation-warning" role="alert">Untick AI Optimize entry and turn off gap playing windows on every game. They also decide when to bet, so they can't be used with this.</p>}
