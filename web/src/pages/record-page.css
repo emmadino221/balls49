@@ -43,3 +43,5 @@
   .record-bar-value { grid-column: 2; }
 }
 .record-page .record-section a, .record-howto a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.record-streak { margin: 0; font-size: 14px; color: var(--text-secondary, var(--muted)); }
+.record-streak strong { color: var(--loss); font-weight: 700; }

@@ -16,9 +16,16 @@ const Z_LIMIT = 1.96;   // about 1 chance in 20 of happening by luck
 const round = (value, places = 3) => value === null || !Number.isFinite(value) ? null : Number(value.toFixed(places));
 const recordTime = record => Date.parse(record?.timestamp || record?.drawDate || '');
 
+// Losses in a row, in draw order: the longest run and the one still going at the newest result.
+function losingRuns(rows) {
+    let worst = 0, now = 0;
+    for (const row of [...rows].sort((a, b) => a.time - b.time)) { now = row.win ? 0 : now + 1; worst = Math.max(worst, now); }
+    return { worstLosingRun: worst, losingRunNow: now };
+}
+
 function side(rows) {
     const s = zScore(rows);
-    return { draws: s.n, wins: s.wins, winRate: s.n ? round(s.wins / s.n) : null,
+    return { ...losingRuns(rows), draws: s.n, wins: s.wins, winRate: s.n ? round(s.wins / s.n) : null,
         luckRate: s.n ? round(s.expected / s.n) : null, z: s.n ? round(s.z, 2) : null };
 }
 
@@ -47,7 +54,7 @@ function tipRecord(history, now = Date.now(), days = 30) {
             if (!call || (outcome !== 'WIN' && outcome !== 'LOSS')) continue;
             chances = chances || luckChances(record);
             if (!(chances[market] > 0 && chances[market] < 1)) continue;
-            rows[market][call].push({ win: outcome === 'WIN', chance: chances[market] });
+            rows[market][call].push({ win: outcome === 'WIN', chance: chances[market], time });
             counted = true;
         }
         if (counted) { draws += 1; first = first === null ? time : Math.min(first, time); last = last === null ? time : Math.max(last, time); }

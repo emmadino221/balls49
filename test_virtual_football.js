@@ -309,8 +309,8 @@ test('public record counts football PLAY / WAIT only from rounds after the rules
     assert.equal(record.rulesFrom, '2026-12-11T23:00:00.000Z');
     assert.deepEqual(record.markets.map(m => m.market), ['win', 'over25', 'gg']);
     const win = record.markets[0];
-    assert.deepEqual(win.play, { rounds: 20, wins: 15, winRate: 0.75, returnPer100: 150 });
-    assert.deepEqual(win.wait, { rounds: 20, wins: 5, winRate: 0.25, returnPer100: 50 });
+    assert.deepEqual(win.play, { rounds: 20, wins: 15, worstLosingRun: 5, losingRunNow: 5, winRate: 0.75, returnPer100: 150 });
+    assert.deepEqual(win.wait, { rounds: 20, wins: 5, worstLosingRun: 15, losingRunNow: 15, winRate: 0.25, returnPer100: 50 });
     assert.equal(win.verdict.key, 'few', '20 rounds a side is too few to judge');
     assert.deepEqual(win.backtest, { play: 0.527, wait: 0.446 });
     assert.equal(record.markets[2].play.rounds, 0);

@@ -244,9 +244,9 @@ function createVirtualFootball(db) {
     let recordCache = null;
     function callRecord() {
         if (recordCache && Date.now() - recordCache.at < 60000) return recordCache.value;
-        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0 } }]));
+        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 } }]));
         let first = null, last = null;
-        for (const { payload, created_at: at } of db.prepare(`SELECT payload, created_at FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED}`).all(RULES_FROM)) {
+        for (const { payload, created_at: at } of db.prepare(`SELECT payload, created_at FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED} ORDER BY created_at, id`).all(RULES_FROM)) {
             const match = JSON.parse(payload);
             if (match.status !== "REPORTED" || !match.roundId) continue;
             for (const market of match.selectedMarkets) {
@@ -255,12 +255,13 @@ function createVirtualFootball(db) {
                 if (conf === null || result === "NO SCORE") continue;
                 const side = sides[market][conf >= CALL_FROM[market] ? "play" : "wait"];
                 side.n += 1; if (result === "WIN") side.w += 1;
+                side.run = result === "WIN" ? 0 : side.run + 1; side.worst = Math.max(side.worst, side.run);
                 if (market === "win" && match.winOdds > 1) { side.priced += 1; if (result === "WIN") side.paid += match.winOdds; }
                 first = first === null ? at : Math.min(first, at); last = last === null ? at : Math.max(last, at);
             }
         }
         const markets = Object.entries(sides).map(([market, { play, wait }]) => {
-            const sum = x => ({ rounds: x.n, wins: x.w, winRate: x.n ? Math.round(x.w / x.n * 1000) / 1000 : null,
+            const sum = x => ({ rounds: x.n, wins: x.w, worstLosingRun: x.worst, losingRunNow: x.run, winRate: x.n ? Math.round(x.w / x.n * 1000) / 1000 : null,
                 ...(market === "win" ? { returnPer100: x.priced ? Math.round(x.paid / x.priced * 100) : null } : {}) });
             // Two-proportion test: is the PLAY side ahead of the WAIT side by more than chance would give?
             const pooled = (play.w + wait.w) / ((play.n + wait.n) || 1);

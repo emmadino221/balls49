@@ -21,6 +21,13 @@ function Bars({ rows, luck }) {
   </div>;
 }
 
+// The longest losing streak on each side, and the PLAY streak still running.
+function Streaks({ play, wait }) {
+  if (!play.worstLosingRun && !wait.worstLosingRun) return null;
+  const times = side => (side.draws ?? side.rounds) ? `${side.worstLosingRun} in a row` : 'no results yet';
+  return <p className="record-streak">Worst losing run: <strong>PLAY {times(play)}</strong>, WAIT {times(wait)}.{play.losingRunNow > 0 && <> PLAY has lost the last {play.losingRunNow === 1 ? 'one' : play.losingRunNow}.</>}</p>;
+}
+
 function Verdict({ verdict }) {
   return <p className={`record-verdict is-${verdict.key}`}>{verdict.text}</p>;
 }
@@ -49,6 +56,7 @@ function Balls49Record({ data }) {
             { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.draws) },
             { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.draws) },
           ]} />
+          <Streaks play={m.play} wait={m.wait} />
           <p className="record-luck-note">The line on each bar is luck: {pct(m.play.luckRate ?? m.wait.luckRate)}.</p>
         </li>)}
       </ul>
@@ -72,6 +80,7 @@ function FootballRecord({ data }) {
           { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.rounds) },
           { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.rounds) },
         ]} />
+        <Streaks play={m.play} wait={m.wait} />
         {m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
         {m.backtest && <p className="record-luck-note">When we chose the cut-off: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.</p>}
       </li>)}

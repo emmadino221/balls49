@@ -27,6 +27,9 @@ test('49ja record counts PLAY and WAIT draws against luck, losses included', () 
     assert.equal(week.draws, 60);
     assert.deepEqual([hilo.play.draws, hilo.play.wins, hilo.play.winRate], [40, 30, 0.75]);
     assert.deepEqual([hilo.wait.draws, hilo.wait.wins, hilo.wait.winRate], [20, 8, 0.4]);
+    // Oldest first, the 10 PLAY losses came before the 30 wins; the 12 WAIT losses before the 8 wins.
+    assert.deepEqual([hilo.play.worstLosingRun, hilo.play.losingRunNow], [10, 0]);
+    assert.deepEqual([hilo.wait.worstLosingRun, hilo.wait.losingRunNow], [12, 0]);
     assert.equal(hilo.play.luckRate, Number(RANGE_CHANCE.HIGH.toFixed(3)));
     assert.equal(hilo.verdict.key, 'above', '30 of 40 at about 48% luck is well above luck');
     assert.equal(week.markets.find(m => m.market === 'betzero').verdict.key, 'few');
