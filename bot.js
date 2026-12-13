@@ -5723,6 +5723,8 @@ async function handleHttpRequest(req, res) {
             } else if (tipBlockedKey && !readyKey) {
                 decisionReason = session.config.tipFollow === 'all'
                     ? 'Follow the auto tip (all games): no enabled game has a PLAY tip this draw. Progression is held.'
+                    : session.config.tipFollow === 'wait'
+                    ? `${decisionLabels[tipBlockedKey]} bets WAIT draws only and the auto tip says PLAY or has no call. Progression is held.`
                     : `${decisionLabels[tipBlockedKey]} is waiting for the auto tip to say PLAY. Progression is held.`;
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);

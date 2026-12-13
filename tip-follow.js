@@ -3,11 +3,12 @@
 //  - 'off'    : bet the way the other settings say (default).
 //  - 'chosen' : each enabled game bets only when its own tip says PLAY.
 //  - 'all'    : each draw, only the enabled game with the strongest PLAY bets (one bet at most).
+//  - 'wait'   : each enabled game bets only when its own tip says WAIT (the member's choice).
 // The tip is worked out once, when the draw's prediction is made, from earlier draws only, and
 // kept with the draw's record. The chat's auto tip and the automation read that same saved call.
 // A check on 1,497 past draws found no better win rate on PLAY draws: this bets less often, not
 // with better odds.
-const MODES = ['off', 'chosen', 'all'];
+const MODES = ['off', 'chosen', 'all', 'wait'];
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 const MARKETS = Object.values(KEY_MARKET);
 
@@ -45,6 +46,7 @@ function clean(tips) {
 function plays(mode, tips, active) {
     mode = normalizeMode(mode);
     if (mode === 'off') return null;
+    if (mode === 'wait') return MARKETS.filter(market => active.includes(market) && tips?.[market]?.call === 'WAIT');
     const playing = MARKETS.filter(market => active.includes(market) && tips?.[market]?.call === 'PLAY');
     if (mode === 'chosen') return playing;
     // All games: the strongest PLAY; a tie goes to the game listed first.

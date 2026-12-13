@@ -63,7 +63,7 @@ function normalize(input) {
  out.gapEntry = gapEntry.normalize(input.gapEntry);
  if (Object.values(out.gapEntry).some(v => v.enabled && v.policy !== 'CONTINUOUS_GAP_WINDOWS_V2')) throw fail('Review and confirm continuous gap windows on the updated website before saving.');
  out.rollover = rollover.normalize(input.rollover || {});
- if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games or All games for Follow the auto tip.');
+ if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games, All games or WAIT draws only for Follow the auto tip.');
  out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
  out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
  const problem = conflict(out); if (problem) throw fail(problem);

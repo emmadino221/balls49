@@ -12,8 +12,10 @@ const tips = {
     totalColor: { call: 'PLAY', score: 3, why: [] }
 };
 
-test('modes: only off, chosen and all; anything else is off', () => {
+test('modes: only off, chosen, all and wait; anything else is off', () => {
     assert.equal(tipFollow.normalizeMode('chosen'), 'chosen');
+    assert.equal(tipFollow.normalizeMode('wait'), 'wait');
+    assert.equal(tipFollow.isOn('wait'), true);
     assert.equal(tipFollow.normalizeMode('all'), 'all');
     assert.equal(tipFollow.normalizeMode('yes'), 'off');
     assert.equal(tipFollow.normalizeMode(undefined), 'off');
@@ -41,6 +43,15 @@ test('all games: only the strongest PLAY among enabled games; ties go to the gam
     assert.deepEqual(tipFollow.plays('all', null, ['betzero']), [], 'no saved tips, no bet');
     assert.equal(tipFollow.allows('all', 'color', tips, ['u4', 'color']), true);
     assert.equal(tipFollow.allows('all', 'u4', tips, ['u4', 'color']), false);
+});
+
+test('wait: each enabled game with a pick bets on its own WAIT', () => {
+    assert.deepEqual(tipFollow.plays('wait', tips, ['betzero', 'hilo', 'rainbow']), ['hilo']);
+    assert.deepEqual(tipFollow.plays('wait', tips, ['betzero']), [], 'PLAY places no bet');
+    assert.deepEqual(tipFollow.plays('wait', tips, ['bet49']), [], 'no saved tip, no bet');
+    assert.deepEqual(tipFollow.plays('wait', null, ['hilo']), [], 'no saved tips, no bet');
+    assert.equal(tipFollow.allows('wait', 'sum', tips, ['u4', 'sum']), true);
+    assert.equal(tipFollow.allows('wait', 'u4', tips, ['u4', 'sum']), false);
 });
 
 test('saved calls: built from the assistant figures and cleaned when read back', () => {
