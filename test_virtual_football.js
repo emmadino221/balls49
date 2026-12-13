@@ -215,10 +215,10 @@ test('assistant facts give the open round picks and each market record', t => {
     assert.equal(facts.round.publishedSecondsAgo, 30);
     const order = list => [...list].sort((a, b) => `${a.match}${a.market}`.localeCompare(`${b.match}${b.market}`));
     assert.deepEqual(order(facts.picks), order([
-        { market: 'Over 1.5', match: 'Arsenal v Chelsea', pick: 'Over 1.5 goals', confidence: 75, call: null, why: "confidence doesn't change the results here" },
+        { market: 'Over 1.5', match: 'Arsenal v Chelsea', pick: 'Over 1.5 goals', confidence: 75, call: null, why: 'not enough settled results yet for PLAY / WAIT' },
         { market: 'Win', match: 'Arsenal v Chelsea', pick: 'Home · Arsenal', confidence: 70, odds: 2.1, call: null, why: 'not enough settled results yet for PLAY / WAIT' },
-        { market: 'Over 1.5', match: 'Leeds v Fulham', pick: 'Over 1.5 goals', confidence: 68, call: null, why: "confidence doesn't change the results here" },
-        { market: 'Under 1.5', match: 'Spurs v Wolves', pick: 'Under 1.5 goals', confidence: 42, call: null, why: 'no PLAY / WAIT: this market loses most rounds' }
+        { market: 'Over 1.5', match: 'Leeds v Fulham', pick: 'Over 1.5 goals', confidence: 68, call: null, why: 'not enough settled results yet for PLAY / WAIT' },
+        { market: 'Under 1.5', match: 'Spurs v Wolves', pick: 'Under 1.5 goals', confidence: 42, call: null, why: 'not enough settled results yet for PLAY / WAIT' }
     ]));
     assert.equal(facts.picks.length, 4);
     assert.equal(facts.record.Win.rounds, 5, 'open picks are not counted in the record');
@@ -272,7 +272,7 @@ test('football PLAY / WAIT follows the confidence rules and reports their live r
     assert.equal(pick('GG').call, 'WAIT', '57% is under the 58% GG cut-off');
     assert.match(pick('GG').why, /^57% confidence; picks at 58%\+ won 50\.0% vs 0\.0% below$/);
     assert.equal(pick('NG').call, null);
-    assert.deepEqual(Object.keys(facts.playWaitRules), ['Win', 'Over 2.5', 'GG']);
+    assert.deepEqual(Object.keys(facts.playWaitRules), ['Win', 'Over 1.5', 'Over 2.5', 'Under 1.5', 'GG']);
     assert.equal(facts.playWaitRules['Over 2.5'].play.rounds, 0);
     // Picking one market keeps its call.
     assert.equal(virtualFootball.assistantFacts(now, ['win']).picks[0].call, 'PLAY');
@@ -307,11 +307,66 @@ test('public record counts football PLAY / WAIT only from rounds after the rules
 
     const record = virtualFootball.callRecord();
     assert.equal(record.rulesFrom, '2026-12-11T23:00:00.000Z');
-    assert.deepEqual(record.markets.map(m => m.market), ['win', 'over25', 'gg']);
+    assert.deepEqual(record.markets.map(m => m.market), ['win', 'over', 'over25', 'under', 'gg']);
     const win = record.markets[0];
     assert.deepEqual(win.play, { rounds: 20, wins: 15, worstLosingRun: 5, losingRunNow: 5, winRate: 0.75, returnPer100: 150 });
     assert.deepEqual(win.wait, { rounds: 20, wins: 5, worstLosingRun: 15, losingRunNow: 15, winRate: 0.25, returnPer100: 50 });
     assert.equal(win.verdict.key, 'few', '20 rounds a side is too few to judge');
-    assert.deepEqual(win.backtest, { play: 0.527, wait: 0.446 });
-    assert.equal(record.markets[2].play.rounds, 0);
+    assert.deepEqual(win.backtest, { date: '2026-12-11', play: 0.527, wait: 0.446 });
+    assert.equal(record.markets[4].play.rounds, 0, 'no GG rounds');
+    assert.equal(record.markets[1].rulesFrom, '2026-12-13T23:00:00.000Z', 'Over 1.5 counts from 14 December');
+    assert.equal(record.markets[1].backtest.couldBeChance, true);
+});
+
+test('Over 1.5 PLAY needs both picks at 79%+ and Under 1.5 PLAY follows a winning Under round', t => {
+    const previousSecret = process.env.VIRTUAL_FEED_SECRET;
+    const secret = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.VIRTUAL_FEED_SECRET = secret;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-virtual-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    const virtualFootball = createVirtualFootball(db);
+    t.after(() => {
+        db.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+        if (previousSecret === undefined) delete process.env.VIRTUAL_FEED_SECRET;
+        else process.env.VIRTUAL_FEED_SECRET = previousSecret;
+    });
+    const now = Date.now(), matches = [];
+    let id = 1;
+    // 200 settled rounds. Over 1.5: two picks; on even rounds both are 80%+, on odd rounds one is 70%.
+    // Even rounds win when both games have 2+ goals (always); odd rounds lose (the 70% game ends 1-0).
+    // Under 1.5: wins every third round (r % 3 === 0).
+    for (let r = 0; r < 200; r++) {
+        const roundId = r.toString(16).padStart(32, '0'), createdAt = now - (210 - r) * 60000, even = r % 2 === 0;
+        matches.push({ id: id++, home: 'H', away: 'A', week: 'W', createdAt, roundId, pick: null, goals15: 'OVER', btts: 'GG', over15Confidence: 85, selectedMarkets: ['over'], status: 'REPORTED', score: '2-1' });
+        matches.push({ id: id++, home: 'H', away: 'A', week: 'W', createdAt, roundId, pick: null, goals15: 'OVER', btts: 'GG', over15Confidence: even ? 80 : 70, selectedMarkets: ['over'], status: 'REPORTED', score: even ? '1-1' : '1-0' });
+        matches.push({ id: id++, home: 'H', away: 'A', week: 'W', createdAt, roundId, pick: null, goals15: 'UNDER', btts: 'NG', over15Confidence: 40, selectedMarkets: ['under'], status: 'REPORTED', score: r % 3 === 0 ? '0-0' : '2-0' });
+    }
+    // The open round: Over 1.5 picks at 90% and 78% (WAIT: the lower one is under 79%). The last
+    // settled Under round (r = 199) lost, so Under is WAIT.
+    const roundId = 'b'.repeat(32), createdAt = now - 20000;
+    matches.push({ id: 900, home: 'Arsenal', away: 'Chelsea', week: 'W2', createdAt, roundId, pick: null, goals15: 'OVER', btts: 'GG', over15Confidence: 90, selectedMarkets: ['over'], status: 'UPCOMING', score: null });
+    matches.push({ id: 901, home: 'Leeds', away: 'Fulham', week: 'W2', createdAt, roundId, pick: null, goals15: 'OVER', btts: 'GG', over15Confidence: 78, selectedMarkets: ['over'], status: 'UPCOMING', score: null });
+    matches.push({ id: 902, home: 'Spurs', away: 'Wolves', week: 'W2', createdAt, roundId, pick: null, goals15: 'UNDER', btts: 'NG', over15Confidence: 40, selectedMarkets: ['under'], status: 'UPCOMING', score: null });
+    // A snapshot carries at most 400 matches: send the rounds in two parts.
+    const start = Date.now();
+    [matches.slice(0, 300), matches.slice(300)].forEach((part, index) => {
+        const body = JSON.stringify({ version: 1, sourceId: 'virtual-tests', sourceAt: now, matches: part });
+        const timestamp = String(start + index);
+        virtualFootball.ingest(body, { 'x-virtual-timestamp': timestamp, 'x-virtual-signature': crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') });
+    });
+
+    const facts = virtualFootball.assistantFacts(now);
+    // Over 1.5 is judged per round: 100 rounds at 80%+ all won, 100 rounds with a 70% pick all lost.
+    assert.deepEqual(facts.playWaitRules['Over 1.5'], { playFrom: 79, play: { rounds: 100, winRate: 1 }, wait: { rounds: 100, winRate: 0 } });
+    // Under 1.5 after a win: rounds after r % 3 === 0 (r = 1, 4, ... 199) never win; after a loss, 1 in 2 do.
+    // 199 rounds have a round before them: 67 after a win (0 won), 132 after a loss (66 won).
+    assert.deepEqual(facts.playWaitRules['Under 1.5'], { rule: 'after a win', play: { rounds: 67, winRate: 0 }, wait: { rounds: 132, winRate: 0.5 } });
+    const over = facts.picks.filter(p => p.market === 'Over 1.5');
+    assert.equal(over.length, 2);
+    assert(over.every(p => p.call === 'WAIT'), 'both Over 1.5 picks follow the lower confidence');
+    assert.match(over[0].why, /^78% confidence \(both picks\); picks at 79%\+ won 100\.0% vs 0\.0% below$/);
+    const under = facts.picks.find(p => p.market === 'Under 1.5');
+    assert.equal(under.call, 'WAIT');
+    assert.equal(under.why, 'the last Under 1.5 round lost; after a win the next round won 0.0% vs 50.0% after a loss');
 });

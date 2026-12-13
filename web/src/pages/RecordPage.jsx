@@ -69,23 +69,22 @@ function FootballRecord({ data }) {
     <div className="record-section-head">
       <div>
         <h2 id="record-football">Virtual football PLAY / WAIT</h2>
-        <p>A pick is PLAY when the model’s confidence reaches the market’s cut-off, and WAIT below it. We chose the cut-offs on {day(data.backtestDate)} from past rounds. Only rounds after that test them, so this page counts only those.</p>
+        <p>Each market has a rule that says PLAY or WAIT. We chose every rule from past rounds. Only rounds after a rule was chosen can test it, so this page counts only those.</p>
       </div>
     </div>
-    <p className="record-meta">Rounds from {day(data.rulesFrom)}{data.to ? ` to ${day(data.to)}` : ''}</p>
     <ul className="record-list">
       {data.markets.map(m => <li key={m.market} className="record-row">
-        <div className="record-row-head"><h3>{m.name} <small>PLAY at {m.playFrom}%+</small></h3><Verdict verdict={m.verdict} /></div>
+        <div className="record-row-head"><h3>{m.name} <small>{m.rule === 'after a win' ? 'PLAY after an Under 1.5 round wins' : m.market === 'over' ? `PLAY when both picks are ${m.playFrom}%+` : `PLAY at ${m.playFrom}%+`}, counted from {day(m.rulesFrom)}</small></h3><Verdict verdict={m.verdict} /></div>
         <Bars rows={[
           { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.rounds) },
           { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.rounds) },
         ]} />
         <Streaks play={m.play} wait={m.wait} />
         {m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
-        {m.backtest && <p className="record-luck-note">When we chose the cut-off: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.</p>}
+        {m.backtest && <p className="record-luck-note">When we chose the rule on {day(m.backtest.date)}: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.{m.backtest.couldBeChance && ' That test could not tell this gap from chance, so treat this rule as weak.'}</p>}
       </li>)}
     </ul>
-    <p className="record-luck-note">Over 1.5, Under 1.5 and NG have no PLAY / WAIT: confidence made no difference to their results. Every pick, in every market, is on <a href="virtual-results.html">Virtual Results</a>.</p>
+    <p className="record-luck-note">NG has no PLAY / WAIT: confidence made no difference to its results. Every pick, in every market, is on <a href="virtual-results.html">Virtual Results</a>.</p>
   </section>;
 }
 

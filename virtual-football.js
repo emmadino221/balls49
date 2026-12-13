@@ -202,90 +202,124 @@ function createVirtualFootball(db) {
         return Number.isFinite(value) ? Math.round(value) : null;
     }
     // markets: the market keys the member picked (win, over, over25, under, gg, ng); empty = all.
-    // PLAY / WAIT for football, only where a backtest on the saved picks (scripts/vf-pick-backtest.js,
-    // 11 December 2026, about 9,400 rounds a market) found that higher model confidence won more
-    // often in both halves of the history: Win 54%+ (52.7% vs 44.6%), Over 2.5 60%+ (62.9% vs 57.3%),
-    // GG 58%+ (58.5% vs 56.0%). Over 1.5, NG and Under 1.5 showed no reliable difference, so no call.
-    const CALL_FROM = { win: 54, over25: 60, gg: 58 };
-    const NO_CALL = { over: "confidence doesn't change the results here", ng: "confidence doesn't change the results here", under: 'no PLAY / WAIT: this market loses most rounds' };
+    // PLAY / WAIT for football. Backtests on the saved picks (scripts/vf-pick-backtest.js, about 9,400
+    // rounds a market):
+    //  - 11 December 2026: higher confidence won more in both halves of the history: Win 54%+
+    //    (52.7% vs 44.6%), Over 2.5 60%+ (62.9% vs 57.3%), GG 58%+ (58.5% vs 56.0%).
+    //  - 13 December 2026, added at the owner's request although the test could not tell them from
+    //    chance: Over 1.5 when both picks are at 79%+ (62.6% vs 61.1%, strength 1.44), and Under 1.5
+    //    after an Under 1.5 round that won (30.0% vs about 27.9%; confidence made no difference).
+    // NG has no call. A round is judged as a member bets it: Over 1.5 is two picks that must both win.
+    const CALL_FROM = { win: 54, over: 79, over25: 60, gg: 58 };
+    const AFTER_WIN = { under: true };
+    const RULE_MARKETS = ['win', 'over', 'over25', 'under', 'gg'];
+    const NO_CALL = { ng: "confidence doesn't change the results here" };
     const CALL_MIN_ROUNDS = 50;
-    // How the PLAY and WAIT sides of each rule did on the saved results, recalculated at most once a minute.
-    let callCache = null;
-    function callStats() {
-        if (callCache && Date.now() - callCache.at < 60000) return callCache.value;
-        const historyStart = db.prepare('SELECT started_at FROM site_virtual_history_epoch WHERE id=1').get()?.started_at || 0;
-        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0 } }]));
-        for (const { payload } of db.prepare(`SELECT payload FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED}`).all(historyStart)) {
+    // Settled rounds of each rule market since `since`, oldest first, one entry per round.
+    function ruleRounds(since) {
+        const maps = Object.fromEntries(RULE_MARKETS.map(m => [m, new Map()]));
+        for (const { payload } of db.prepare(`SELECT payload FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED} ORDER BY created_at, id`).all(since)) {
             const match = JSON.parse(payload);
             if (match.status !== 'REPORTED' || !match.roundId) continue;
             for (const market of match.selectedMarkets) {
-                if (!sides[market] || !pickText(match, market)) continue;
-                const conf = confidenceOf(match, market), result = settle(match, market);
-                if (conf === null || result === 'NO SCORE') continue;
-                const side = sides[market][conf >= CALL_FROM[market] ? 'play' : 'wait'];
-                side.n += 1; if (result === 'WIN') side.w += 1;
-                if (market === 'win' && match.winOdds > 1) { side.priced += 1; if (result === 'WIN') side.paid += match.winOdds; }
+                if (!maps[market] || !pickText(match, market)) continue;
+                const key = `${match.id.split(':')[0]}:${match.roundId}`;
+                if (!maps[market].has(key)) maps[market].set(key, { at: match.createdAt, picks: [] });
+                maps[market].get(key).picks.push({ result: settle(match, market), conf: confidenceOf(match, market), odds: match.winOdds });
             }
         }
-        const value = {};
-        for (const [market, { play, wait }] of Object.entries(sides)) {
+        return Object.fromEntries(RULE_MARKETS.map(market => [market, [...maps[market].values()]
+            .filter(r => r.picks.length === (market === 'over' ? 2 : 1) && !r.picks.some(p => p.result === 'NO SCORE'))
+            .map(r => ({ at: r.at, won: r.picks.every(p => p.result === 'WIN'),
+                conf: r.picks.some(p => p.conf === null) ? null : Math.min(...r.picks.map(p => p.conf)), odds: r.picks[0].odds }))
+            .sort((a, b) => a.at - b.at)]));
+    }
+    // Which side of its rule a round falls on, or null when the rule can't say.
+    function sideOf(market, round, previous) {
+        if (AFTER_WIN[market]) return previous ? (previous.won ? 'play' : 'wait') : null;
+        return round.conf === null ? null : round.conf >= CALL_FROM[market] ? 'play' : 'wait';
+    }
+    function tally(market, list) {
+        const sides = { play: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 } };
+        list.forEach((round, index) => {
+            const name = sideOf(market, round, list[index - 1]);
+            if (!name) return;
+            const side = sides[name];
+            side.n += 1; if (round.won) side.w += 1;
+            side.run = round.won ? 0 : side.run + 1; side.worst = Math.max(side.worst, side.run);
+            if (market === 'win' && round.odds > 1) { side.priced += 1; if (round.won) side.paid += round.odds; }
+        });
+        return sides;
+    }
+    const ruleOf = market => AFTER_WIN[market] ? { rule: 'after a win' } : { playFrom: CALL_FROM[market] };
+    // How the PLAY and WAIT sides of each rule did on the saved results, recalculated at most once a minute.
+    let callCache = null;
+    function callStats() {
+        if (callCache && Date.now() - callCache.at < 60000) return callCache;
+        const historyStart = db.prepare('SELECT started_at FROM site_virtual_history_epoch WHERE id=1').get()?.started_at || 0;
+        const rounds = ruleRounds(historyStart), value = {};
+        for (const market of RULE_MARKETS) {
+            const { play, wait } = tally(market, rounds[market]);
             const summary = s => ({ rounds: s.n, winRate: s.n ? Math.round(s.w / s.n * 1000) / 1000 : null,
                 ...(market === 'win' ? { returnPer100: s.priced ? Math.round(s.paid / s.priced * 100) : null } : {}) });
-            value[market] = { playFrom: CALL_FROM[market], play: summary(play), wait: summary(wait) };
+            value[market] = { ...ruleOf(market), play: summary(play), wait: summary(wait) };
         }
-        callCache = { at: Date.now(), value };
-        return value;
+        const last = rounds.under[rounds.under.length - 1];
+        callCache = { at: Date.now(), value, lastUnderWon: last ? last.won : null };
+        return callCache;
     }
-    // For the public record page: the PLAY / WAIT rules on rounds that settled after the rules were
-    // chosen (from 00:00 Lagos time, 12 December 2026), apart from the backtest they were chosen on.
-    // Only the later rounds test the rules; the backtest figures are fixed and shown for comparison.
-    const RULES_FROM = Date.UTC(2026, 11, 11, 23, 0);
-    const BACKTEST = { date: "2026-12-11", win: { play: 0.527, wait: 0.446 }, over25: { play: 0.629, wait: 0.573 }, gg: { play: 0.585, wait: 0.560 } };
+    // For the public record page: each rule on rounds that settled after it was chosen (from 00:00
+    // Lagos time the day after its backtest), apart from the backtest itself. Only the later rounds
+    // test a rule; the backtest figures are fixed and shown for comparison.
+    const DEC12 = Date.UTC(2026, 11, 11, 23, 0), DEC14 = Date.UTC(2026, 11, 13, 23, 0);
+    const RULES_FROM = { win: DEC12, over25: DEC12, gg: DEC12, over: DEC14, under: DEC14 };
+    const BACKTEST = {
+        win: { date: '2026-12-11', play: 0.527, wait: 0.446 }, over25: { date: '2026-12-11', play: 0.629, wait: 0.573 }, gg: { date: '2026-12-11', play: 0.585, wait: 0.560 },
+        over: { date: '2026-12-13', play: 0.626, wait: 0.611, couldBeChance: true }, under: { date: '2026-12-13', play: 0.300, wait: 0.279, couldBeChance: true }
+    };
     let recordCache = null;
     function callRecord() {
         if (recordCache && Date.now() - recordCache.at < 60000) return recordCache.value;
-        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 } }]));
+        const earliest = Math.min(...Object.values(RULES_FROM));
+        const all = ruleRounds(earliest);
         let first = null, last = null;
-        for (const { payload, created_at: at } of db.prepare(`SELECT payload, created_at FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED} ORDER BY created_at, id`).all(RULES_FROM)) {
-            const match = JSON.parse(payload);
-            if (match.status !== "REPORTED" || !match.roundId) continue;
-            for (const market of match.selectedMarkets) {
-                if (!sides[market] || !pickText(match, market)) continue;
-                const conf = confidenceOf(match, market), result = settle(match, market);
-                if (conf === null || result === "NO SCORE") continue;
-                const side = sides[market][conf >= CALL_FROM[market] ? "play" : "wait"];
-                side.n += 1; if (result === "WIN") side.w += 1;
-                side.run = result === "WIN" ? 0 : side.run + 1; side.worst = Math.max(side.worst, side.run);
-                if (market === "win" && match.winOdds > 1) { side.priced += 1; if (result === "WIN") side.paid += match.winOdds; }
-                first = first === null ? at : Math.min(first, at); last = last === null ? at : Math.max(last, at);
-            }
-        }
-        const markets = Object.entries(sides).map(([market, { play, wait }]) => {
+        const markets = RULE_MARKETS.map(market => {
+            const list = all[market].filter(r => r.at >= RULES_FROM[market]);
+            const { play, wait } = tally(market, list);
+            if (list.length) { first = first === null ? list[0].at : Math.min(first, list[0].at); last = last === null ? list.at(-1).at : Math.max(last, list.at(-1).at); }
             const sum = x => ({ rounds: x.n, wins: x.w, worstLosingRun: x.worst, losingRunNow: x.run, winRate: x.n ? Math.round(x.w / x.n * 1000) / 1000 : null,
-                ...(market === "win" ? { returnPer100: x.priced ? Math.round(x.paid / x.priced * 100) : null } : {}) });
+                ...(market === 'win' ? { returnPer100: x.priced ? Math.round(x.paid / x.priced * 100) : null } : {}) });
             // Two-proportion test: is the PLAY side ahead of the WAIT side by more than chance would give?
             const pooled = (play.w + wait.w) / ((play.n + wait.n) || 1);
             const spread = Math.sqrt(pooled * (1 - pooled) * (1 / (play.n || 1) + 1 / (wait.n || 1)));
             const z = play.n && wait.n && spread > 0 ? (play.w / play.n - wait.w / wait.n) / spread : 0;
-            const verdict = play.n < 30 || wait.n < 30 ? { key: "few", text: "Too few rounds since the rule started to judge yet" }
-                : z >= 1.96 ? { key: "above", text: "PLAY picks are winning more than WAIT picks" }
-                : z <= -1.96 ? { key: "below", text: "PLAY picks are winning less than WAIT picks" }
-                : { key: "same", text: "PLAY and WAIT picks are about the same so far" };
-            return { market, name: MARKET_NAMES[market], playFrom: CALL_FROM[market], play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: BACKTEST[market] };
+            const verdict = play.n < 30 || wait.n < 30 ? { key: 'few', text: 'Too few rounds since the rule started to judge yet' }
+                : z >= 1.96 ? { key: 'above', text: 'PLAY picks are winning more than WAIT picks' }
+                : z <= -1.96 ? { key: 'below', text: 'PLAY picks are winning less than WAIT picks' }
+                : { key: 'same', text: 'PLAY and WAIT picks are about the same so far' };
+            return { market, name: MARKET_NAMES[market], ...ruleOf(market), rulesFrom: new Date(RULES_FROM[market]).toISOString(),
+                play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: BACKTEST[market] };
         });
-        const value = { rulesFrom: new Date(RULES_FROM).toISOString(), backtestDate: BACKTEST.date, from: first ? new Date(first).toISOString() : null, to: last ? new Date(last).toISOString() : null, markets };
+        const value = { rulesFrom: new Date(earliest).toISOString(), from: first ? new Date(first).toISOString() : null, to: last ? new Date(last).toISOString() : null, markets };
         recordCache = { at: Date.now(), value };
         return value;
     }
+    const p = r => `${(r * 100).toFixed(1)}%`;
     function callFor(market, conf, stats) {
-        if (!CALL_FROM[market]) return { call: null, why: NO_CALL[market] || null };
-        const s = stats[market];
-        if (conf === null) return { call: null, why: 'no confidence for this pick' };
+        if (NO_CALL[market]) return { call: null, why: NO_CALL[market] };
+        const s = stats.value[market];
+        if (!s) return { call: null, why: null };
         if (s.play.rounds < CALL_MIN_ROUNDS || s.wait.rounds < CALL_MIN_ROUNDS) return { call: null, why: 'not enough settled results yet for PLAY / WAIT' };
-        const p = r => `${(r * 100).toFixed(1)}%`;
+        if (AFTER_WIN[market]) {
+            if (stats.lastUnderWon === null) return { call: null, why: 'no settled Under 1.5 round yet' };
+            return { call: stats.lastUnderWon ? 'PLAY' : 'WAIT',
+                why: `the last Under 1.5 round ${stats.lastUnderWon ? 'won' : 'lost'}; after a win the next round won ${p(s.play.winRate)} vs ${p(s.wait.winRate)} after a loss` };
+        }
+        if (conf === null) return { call: null, why: 'no confidence for this pick' };
         const money = market === 'win' && s.play.returnPer100 !== null ? `; ₦100 on each PLAY pick returned ₦${s.play.returnPer100}` : '';
+        const both = market === 'over' ? ' (both picks)' : '';
         return { call: conf >= s.playFrom ? 'PLAY' : 'WAIT',
-            why: `${Math.round(conf)}% confidence; picks at ${s.playFrom}%+ won ${p(s.play.winRate)} vs ${p(s.wait.winRate)} below${money}` };
+            why: `${Math.round(conf)}% confidence${both}; picks at ${s.playFrom}%+ won ${p(s.play.winRate)} vs ${p(s.wait.winRate)} below${money}` };
     }
     function assistantFacts(now = Date.now(), markets = []) {
         const wanted = HISTORY_MARKETS.filter(market => !markets.length || markets.includes(market));
@@ -295,11 +329,15 @@ function createVirtualFootball(db) {
         const round = newest ? open.filter(m => m.roundId === newest.roundId && m.id.split(':')[0] === newest.id.split(':')[0]) : [];
         const picks = [];
         const stats = callStats();
+        // Over 1.5 is two picks bet together: its call follows the lower of the two confidences.
+        const overConfs = round.filter(m => m.selectedMarkets.includes('over') && pickText(m, 'over')).map(m => confidenceOf(m, 'over'));
+        const overRound = overConfs.length === 2 && !overConfs.includes(null) ? Math.min(...overConfs) : null;
         for (const match of round) for (const market of match.selectedMarkets) {
             const pick = wanted.includes(market) && pickText(match, market);
             const confidence = confidenceOf(match, market);
+            const ruleConfidence = market === 'over' ? overRound : confidence;
             if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence,
-                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}), ...callFor(market, confidence, stats) });
+                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}), ...callFor(market, ruleConfidence, stats) });
         }
         const past = history();
         const record = {};
@@ -314,7 +352,7 @@ function createVirtualFootball(db) {
             round: newest ? { id: `${newest.id.split(':')[0]}:${newest.roundId}`, week: newest.week, publishedSecondsAgo: Math.max(0, Math.round((now - newest.createdAt) / 1000)) } : null,
             picks,
             record,
-            playWaitRules: Object.fromEntries(Object.entries(stats).filter(([m]) => wanted.includes(m)).map(([m, v]) => [MARKET_NAMES[m], v])),
+            playWaitRules: Object.fromEntries(Object.entries(stats.value).filter(([m]) => wanted.includes(m)).map(([m, v]) => [MARKET_NAMES[m], v])),
             recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
         };
     }

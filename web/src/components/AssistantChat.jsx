@@ -118,7 +118,7 @@ function TipCard({ draw, tips, tip, extension }) {
 }
 
 // A Virtual Football tip for a new round: the site's published picks for the member's markets, a
-// PLAY / WAIT where a tested confidence rule exists (Win, Over 2.5, GG), and each market's record.
+// PLAY / WAIT where a rule exists (every market but NG), and each market's record.
 const percent = rate => rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
 function FootballTipCard({ football }) {
   const { week, picks, record, markets } = football;

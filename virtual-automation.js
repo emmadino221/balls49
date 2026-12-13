@@ -7,6 +7,14 @@ const crypto = require('crypto');
 const KEY_PATTERN = /^[\x21-\x7e]{8,200}$/;
 const COMMANDS = ['START', 'STOP', 'STAKE', 'TP', 'SL', 'MODE', 'RESET'];
 
+// '3.10' >= [3, 9]: compares version numbers part by part; anything unreadable is too old.
+function versionAtLeast(version, wanted) {
+    const parts = String(version || '').split('.').map(Number);
+    if (!parts.length || parts.some(n => !Number.isInteger(n) || n < 0)) return false;
+    for (let i = 0; i < wanted.length; i++) if ((parts[i] || 0) !== wanted[i]) return (parts[i] || 0) > wanted[i];
+    return true;
+}
+
 function createVirtualAutomation(db, vault, options = {}) {
     db.exec(`CREATE TABLE IF NOT EXISTS site_virtual_automation_links (
         account TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, encrypted_key TEXT NOT NULL, linked_at INTEGER NOT NULL
@@ -98,7 +106,9 @@ function createVirtualAutomation(db, vault, options = {}) {
             mode: state.bettingMode || null, modeName: MODE_NAMES[state.bettingMode] || null,
             // Follow the auto tip (extension 3.8+ reports it; null = an older extension that does not say).
             followTip: typeof state.followTip === 'boolean' ? state.followTip : null,
-            tipApplies: ['1X2', 'O25', 'GG'].includes(state.bettingMode),
+            // Over 1.5 and Under 1.5 follow the tip from extension 3.9; NG never has a PLAY / WAIT.
+            tipApplies: ['1X2', 'O25', 'GG'].includes(state.bettingMode)
+                || (['OU', 'UN'].includes(state.bettingMode) && versionAtLeast(state.extensionVersion, [3, 9])),
             baseStake: num(state.baseStake), takeProfit: num(state.takeProfit), stopLoss: num(state.stopLoss),
             maxLossStreak: num(state.maxLossStreak), maxStake: num(state.maxStake),
             profit: num(state.totalProfit), lossStreak: num(state.localLossStreak) || 0, lostToRecover: num(state.streakLoss) || 0,
