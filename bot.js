@@ -1,6 +1,7 @@
 const retiredMarkets = require('./retired-markets');
 const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
+const resultsRecord = require('./results-record');
 const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
@@ -301,7 +302,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-clock',
+    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'GET /admin/betzero-lab', 'GET /admin/betzero-lab/predictions', 'GET /admin/betzero-lab/backtests',
     'POST /admin/betzero-lab/backtests', 'POST /admin/betzero-lab/strategy-config', 'POST /admin/betzero-lab/minmax-cutover',
     'POST /admin/betzero-lab/minmax-review', 'POST /admin/betzero-lab/reset-history',
@@ -1043,6 +1044,7 @@ if (!SITE_PUBLIC_MODE && !(persistedState.globalTracker && persistedState.global
 }
 
 const lastPublishedHistoryHashes = new Map();
+let resultsRecordCache = null;
 let optimizerBoardCache = null;     // the AI Optimize scoreboard, rebuilt at most once a minute
 let predictionPublishInFlight = false;
 let predictionPublishPromise = null;
@@ -5316,6 +5318,19 @@ async function handleHttpRequest(req, res) {
         }
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         return res.end(optimizerBoardCache.body);
+    }
+
+    // Our record: how the auto tip (49ja) and the PLAY / WAIT rules (virtual football) did, wins and losses alike.
+    if (parsedUrl.pathname === '/public-record' && req.method === 'GET') {
+        if (!resultsRecordCache || Date.now() - resultsRecordCache.at > 60000) {
+            let football = null;
+            try { football = virtualFootball.callRecord(); } catch (error) { console.warn('[record] football:', error.message); }
+            const now = Date.now();
+            resultsRecordCache = { at: now, body: JSON.stringify({ generatedAt: new Date(now).toISOString(),
+                balls49: { week: resultsRecord.tipRecord(predictionLog, now, 7), month: resultsRecord.tipRecord(predictionLog, now, 30) }, football }) };
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(resultsRecordCache.body);
     }
 
     if (parsedUrl.pathname === '/public-current-prediction' && req.method === 'GET') {

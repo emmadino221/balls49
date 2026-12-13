@@ -7,7 +7,7 @@ const indexFile = path.join(outputDirectory, 'index.html');
 const pageFiles = [
   'privacy.html',
   'terms.html',
-  'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html',
+  'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html', 'record.html',
   'account.html', 'journal.html',
   'analysis.html',
   'betzero-lab.html', 'automation-monitor.html', 'virtual-monitor.html',

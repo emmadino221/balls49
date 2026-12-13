@@ -277,3 +277,41 @@ test('football PLAY / WAIT follows the confidence rules and reports their live r
     // Picking one market keeps its call.
     assert.equal(virtualFootball.assistantFacts(now, ['win']).picks[0].call, 'PLAY');
 });
+
+test('public record counts football PLAY / WAIT only from rounds after the rules were chosen', t => {
+    const previousSecret = process.env.VIRTUAL_FEED_SECRET;
+    const secret = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.VIRTUAL_FEED_SECRET = secret;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-virtual-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    const virtualFootball = createVirtualFootball(db);
+    t.after(() => {
+        db.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+        if (previousSecret === undefined) delete process.env.VIRTUAL_FEED_SECRET;
+        else process.env.VIRTUAL_FEED_SECRET = previousSecret;
+    });
+    const now = Date.now(), matches = [];
+    // 40 Win rounds after the rules: 20 PLAY (60%) won 15, 20 WAIT (50%) won 5, all at odds 2.0.
+    for (let r = 0; r < 40; r++) {
+        const high = r < 20, won = high ? r < 15 : r < 25;
+        matches.push({ id: r + 1, home: 'H', away: 'A', week: 'W', createdAt: now - (60 - r) * 60000, roundId: r.toString(16).padStart(32, '0'),
+            pick: 'HOME', goals15: null, btts: 'GG', confidence: high ? 60 : 50, winOdds: 2, selectedMarkets: ['win'], status: 'REPORTED', score: won ? '2-0' : '0-1' });
+    }
+    // A winning PLAY round from before the rules were chosen is left out.
+    matches.push({ id: 99, home: 'H', away: 'A', week: 'W', createdAt: Date.UTC(2026, 11, 11, 22, 0), roundId: 'c'.repeat(32),
+        pick: 'HOME', goals15: null, btts: 'GG', confidence: 70, winOdds: 2, selectedMarkets: ['win'], status: 'REPORTED', score: '3-0' });
+    const body = JSON.stringify({ version: 1, sourceId: 'virtual-tests', sourceAt: now, matches });
+    const timestamp = String(Date.now());
+    virtualFootball.ingest(body, { 'x-virtual-timestamp': timestamp, 'x-virtual-signature': crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') });
+
+    const record = virtualFootball.callRecord();
+    assert.equal(record.rulesFrom, '2026-12-11T23:00:00.000Z');
+    assert.deepEqual(record.markets.map(m => m.market), ['win', 'over25', 'gg']);
+    const win = record.markets[0];
+    assert.deepEqual(win.play, { rounds: 20, wins: 15, winRate: 0.75, returnPer100: 150 });
+    assert.deepEqual(win.wait, { rounds: 20, wins: 5, winRate: 0.25, returnPer100: 50 });
+    assert.equal(win.verdict.key, 'few', '20 rounds a side is too few to judge');
+    assert.deepEqual(win.backtest, { play: 0.527, wait: 0.446 });
+    assert.equal(record.markets[2].play.rounds, 0);
+});

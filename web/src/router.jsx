@@ -26,6 +26,7 @@ import AnalysisPage from './pages/AnalysisPage.jsx';
 import JournalPage from './pages/JournalPage.jsx';
 import AutomationMonitorPage from './pages/AutomationMonitorPage.jsx';
 import VirtualMonitorPage from './pages/VirtualMonitorPage.jsx';
+import RecordPage from './pages/RecordPage.jsx';
 const BetZeroLabPage = React.lazy(() => import('./pages/BetZeroLabPage.jsx'));
 
 export function getPageName() {
@@ -58,6 +59,7 @@ export function getPageName() {
   if (route === 'journal.html') return 'journal';
   if (route === 'automation-monitor.html') return 'automation-monitor';
   if (route === 'virtual-monitor.html') return 'virtual-monitor';
+  if (route === 'record.html') return 'record';
   if (route === 'betzero-lab.html') return 'betzero-lab';
   return 'home';
 }
@@ -76,6 +78,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'journal') return <JournalPage />;
   if (page === 'automation-monitor') return <AutomationMonitorPage />;
   if (page === 'virtual-monitor') return <VirtualMonitorPage />;
+  if (page === 'record') return <RecordPage />;
   if (page === 'about') return <AboutPage />;
   if (page === 'pricing') return <PricingPage />;
   if (page === 'suggestions') return <SuggestionsPage />;

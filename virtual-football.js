@@ -236,6 +236,46 @@ function createVirtualFootball(db) {
         callCache = { at: Date.now(), value };
         return value;
     }
+    // For the public record page: the PLAY / WAIT rules on rounds that settled after the rules were
+    // chosen (from 00:00 Lagos time, 12 December 2026), apart from the backtest they were chosen on.
+    // Only the later rounds test the rules; the backtest figures are fixed and shown for comparison.
+    const RULES_FROM = Date.UTC(2026, 11, 11, 23, 0);
+    const BACKTEST = { date: "2026-12-11", win: { play: 0.527, wait: 0.446 }, over25: { play: 0.629, wait: 0.573 }, gg: { play: 0.585, wait: 0.560 } };
+    let recordCache = null;
+    function callRecord() {
+        if (recordCache && Date.now() - recordCache.at < 60000) return recordCache.value;
+        const sides = Object.fromEntries(Object.keys(CALL_FROM).map(m => [m, { play: { n: 0, w: 0, paid: 0, priced: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0 } }]));
+        let first = null, last = null;
+        for (const { payload, created_at: at } of db.prepare(`SELECT payload, created_at FROM site_virtual_matches WHERE created_at >= ? AND ${SELECTED}`).all(RULES_FROM)) {
+            const match = JSON.parse(payload);
+            if (match.status !== "REPORTED" || !match.roundId) continue;
+            for (const market of match.selectedMarkets) {
+                if (!sides[market] || !pickText(match, market)) continue;
+                const conf = confidenceOf(match, market), result = settle(match, market);
+                if (conf === null || result === "NO SCORE") continue;
+                const side = sides[market][conf >= CALL_FROM[market] ? "play" : "wait"];
+                side.n += 1; if (result === "WIN") side.w += 1;
+                if (market === "win" && match.winOdds > 1) { side.priced += 1; if (result === "WIN") side.paid += match.winOdds; }
+                first = first === null ? at : Math.min(first, at); last = last === null ? at : Math.max(last, at);
+            }
+        }
+        const markets = Object.entries(sides).map(([market, { play, wait }]) => {
+            const sum = x => ({ rounds: x.n, wins: x.w, winRate: x.n ? Math.round(x.w / x.n * 1000) / 1000 : null,
+                ...(market === "win" ? { returnPer100: x.priced ? Math.round(x.paid / x.priced * 100) : null } : {}) });
+            // Two-proportion test: is the PLAY side ahead of the WAIT side by more than chance would give?
+            const pooled = (play.w + wait.w) / ((play.n + wait.n) || 1);
+            const spread = Math.sqrt(pooled * (1 - pooled) * (1 / (play.n || 1) + 1 / (wait.n || 1)));
+            const z = play.n && wait.n && spread > 0 ? (play.w / play.n - wait.w / wait.n) / spread : 0;
+            const verdict = play.n < 30 || wait.n < 30 ? { key: "few", text: "Too few rounds since the rule started to judge yet" }
+                : z >= 1.96 ? { key: "above", text: "PLAY picks are winning more than WAIT picks" }
+                : z <= -1.96 ? { key: "below", text: "PLAY picks are winning less than WAIT picks" }
+                : { key: "same", text: "PLAY and WAIT picks are about the same so far" };
+            return { market, name: MARKET_NAMES[market], playFrom: CALL_FROM[market], play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: BACKTEST[market] };
+        });
+        const value = { rulesFrom: new Date(RULES_FROM).toISOString(), backtestDate: BACKTEST.date, from: first ? new Date(first).toISOString() : null, to: last ? new Date(last).toISOString() : null, markets };
+        recordCache = { at: Date.now(), value };
+        return value;
+    }
     function callFor(market, conf, stats) {
         if (!CALL_FROM[market]) return { call: null, why: NO_CALL[market] || null };
         const s = stats[market];
@@ -277,6 +317,6 @@ function createVirtualFootball(db) {
             recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
         };
     }
-    return { ingest, view, history, assistantFacts, MARKETS: HISTORY_MARKETS };
+    return { ingest, view, history, assistantFacts, callRecord, MARKETS: HISTORY_MARKETS };
 }
 module.exports = { createVirtualFootball };
