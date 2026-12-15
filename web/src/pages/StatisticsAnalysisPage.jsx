@@ -1,5 +1,6 @@
 import React from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
+import LossReview from '../components/LossReview.jsx';
 
 // Every prediction from this time on uses the new rules (own-picks.js) on our own statistics
 // (deployed 15 December 2026, 14:35 Nigeria time). Our own statistics began at 11:32 that day.
@@ -30,6 +31,7 @@ export default function StatisticsAnalysisPage({ session }) {
         statistics any more. This page counts only predictions made with the new rules (from 15 December, 14:35 Nigeria time), so you can watch their results build up.</p>
     </section>
     <MarketDashboard since={OWN_STATISTICS_SINCE} />
+    <LossReview since={OWN_STATISTICS_SINCE} />
     <section className="content-card" aria-labelledby="rules-title">
       <span className="overline">HOW EACH PICK IS MADE</span><h2 id="rules-title">The rules behind the numbers</h2>
       <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>

@@ -112,3 +112,12 @@ and High/Low continue. Without `--confirm` it only reports. It refuses to run be
 `test_own_draw_statistics.js` (colour and High/Low rules, plus a check against saved Bet9ja values when `predictions.json` exists), `test_total_color.js` (predictions use our values), `test_own_number_statistics.js` (rule, midnight window, missing and disputed draws, and a check
 against the local Bet9ja export when `output/streak-samples.json.gz` exists),
 `test_betzero_lab_recovery.js` (v4 live predictions, skips, the one-time switch, the Bet9ja check).
+
+## Loss review (added 15 December 2026)
+
+`loss-review.js` runs on the website. For every settled draw it saves, per market, the outcome and the
+situations known before the draw (for example "our number was in the last draw"); for a loss it also
+saves what the draw did and a one-sentence story. The data sits in the site database table
+`loss_review` for 31 days and is served at `/public-loss-review?days=&since=`. The Statistics Analysis
+page shows it as "Why we lost". A situation is called "We lose more often" only with 100 picks on each
+side and a gap of 3 standard errors. On the saved October–November draws no situation passed that test.

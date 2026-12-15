@@ -23,6 +23,7 @@ const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
 const ownPicks = require('./own-picks');
 const { createTimeHistory } = require('./time-history');
+const { createLossReview } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
 const { createPredictionWatchdog } = require('./prediction-watchdog');
@@ -121,6 +122,8 @@ siteDb.exec(`
 const footballService = createFootballService(siteDb);
 // Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
 const timeHistory = createTimeHistory(siteDb);
+// Why each pick lost: the situation before the draw and what the draw did (loss-review.js).
+const lossReview = createLossReview(siteDb);
 // Each member's own betting journal.
 const tradeJournal = createTradeJournal(siteDb);
 let timeHistoryBackfilled = false;
@@ -136,6 +139,10 @@ function rememberTimeHistory(records) {
         if (!timeHistoryBackfilled) { timeHistoryBackfilled = true; records = [...predictionLog, ...records]; }
         for (const p of records) if (p?.result && typeof p.result === 'object') timeHistory.remember(p, publicOutcomes(p), luckChances(p));
     } catch (error) { console.error('[TimeHistory] Could not save draw outcomes:', error.message); }
+    try {
+        const ballsById = new Map(predictionLog.filter(p => Array.isArray(p?.result?.balls)).map(p => [Number(p.drawId), p.result.balls.map(Number)]));
+        for (const p of records) if (p?.result && typeof p.result === 'object') lossReview.remember(p, publicOutcomes(p), ballsById);
+    } catch (error) { console.error('[LossReview] Could not save loss reasons:', error.message); }
 }
 const virtualFootball = createVirtualFootball(siteDb);
 const { createVirtualAutomation } = require('./virtual-automation');
@@ -288,7 +295,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
@@ -4927,6 +4934,11 @@ async function handleHttpRequest(req, res) {
     // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].
     if (parsedUrl.pathname === '/public-time-history' && req.method === 'GET') {
         return sendJson(res, 200, timeHistory.read({ days: parsedUrl.searchParams.get('days'), afterDrawId: parsedUrl.searchParams.get('after') }));
+    }
+
+    // Why picks lost, per market, for the Statistics Analysis page.
+    if (parsedUrl.pathname === '/public-loss-review' && req.method === 'GET') {
+        return sendJson(res, 200, lossReview.read({ days: parsedUrl.searchParams.get('days'), since: parsedUrl.searchParams.get('since') }));
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {

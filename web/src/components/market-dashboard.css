@@ -81,3 +81,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .md-strip li, .md-bar { transition: opacity .15s ease, fill .15s ease; }
 }
+
+/* Loss review (LossReview.jsx) */
+.lr-select { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.lr-select select { min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); color: var(--ink); font: inherit; }
+.lr-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lr-bars li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+.lr-label { color: var(--ink); }
+.lr-value { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lr-value b { color: var(--ink); }
+.lr-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.lr-track span { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--error) 75%, var(--surface)); }
+.lr-recent { display: grid; gap: 10px; max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 13px; line-height: 1.5; }
+.lr-recent li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.lr-recent li:last-child { border-bottom: 0; }
+.lr-table { min-width: 560px; }
+.lr-table tbody th { font-weight: 500; }
+.lr-now { margin: 0 0 10px !important; color: var(--ink) !important; font-size: 14px; }
+.lr-replay { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.lr-replay .is-chosen { color: var(--ink); font-weight: 600; }
+.lr-replay .is-chosen::before { content: '✓ '; }
+.lr-rule-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.lr-rule-totals b { color: var(--ink); font-weight: 600; }
