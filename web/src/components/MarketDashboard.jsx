@@ -102,15 +102,16 @@ function RunChart({ summary }) {
 }
 
 // since: start (ms) of the data to analyse, the switch to our own statistics; fromDraw: when set,
-// the first draw number to count (rule switching). History is kept 90 days.
-export default function MarketDashboard({ since, fromDraw = null }) {
+// the first draw number to count (rule switching); refresh: changes when a new draw is settled, to
+// load it at once. History is kept 90 days.
+export default function MarketDashboard({ since, fromDraw = null, refresh = 0 }) {
   const [records, setRecords] = useState([]);
   const [picks, setPicks] = useState(new Map());
   const [loadedAt, setLoadedAt] = useState(null);
   const [error, setError] = useState('');
   const [days, setDays] = useState('since');
   const [market, setMarket] = useState('betzero');
-  const kept = useRef(new Map()), lastDraw = useRef(0);
+  const kept = useRef(new Map()), lastDraw = useRef(0), reload = useRef(null);
 
   useEffect(() => {
     let disposed = false, timer, controller, failures = 0;
@@ -143,10 +144,12 @@ export default function MarketDashboard({ since, fromDraw = null }) {
       }
     }
     const visible = () => { if (!document.hidden) load(); };
+    reload.current = load;
     load();
     document.addEventListener('visibilitychange', visible);
-    return () => { disposed = true; clearTimeout(timer); controller?.abort(); document.removeEventListener('visibilitychange', visible); };
+    return () => { disposed = true; reload.current = null; clearTimeout(timer); controller?.abort(); document.removeEventListener('visibilitychange', visible); };
   }, []);
+  useEffect(() => { if (refresh) reload.current?.(); }, [refresh]);
 
   const now = loadedAt || Date.now();
   const report = useMemo(() => dashboard(records, days === 'since' ? { since, fromDraw, now } : { days, since, fromDraw, now }), [records, days, since, fromDraw, now]);

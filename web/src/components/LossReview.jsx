@@ -35,7 +35,8 @@ function RuleSwitches({ m }) {
 }
 
 // onRulesSince: told when rule switching started, { time (ms, the hour start), drawId }, or null before it has.
-export default function LossReview({ since, fromDraw = null, onRulesSince }) {
+// refresh: changes when a new draw is settled, to reload at once.
+export default function LossReview({ since, fromDraw = null, refresh = 0, onRulesSince }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [market, setMarket] = useState('betzero');
@@ -59,7 +60,7 @@ export default function LossReview({ since, fromDraw = null, onRulesSince }) {
     }
     load();
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
-  }, [since, fromDraw]);
+  }, [since, fromDraw, refresh]);
 
   const m = data?.markets?.[market];
   const name = MARKETS.find(([key]) => key === market)?.[1] || market;

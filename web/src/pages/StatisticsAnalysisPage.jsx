@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
+import LiveDraws from '../components/LiveDraws.jsx';
 
 // Fixed rules on our own statistics went live on 15 December 2026, 14:35 Nigeria time. Once rule
 // switching (adaptive-rules.js) is live, the page counts from the first draw that used it, which the
@@ -20,6 +21,7 @@ const RULES = [
 
 export default function StatisticsAnalysisPage({ session }) {
   const [rulesSince, setRulesSince] = useState(null);
+  const [latestDraw, setLatestDraw] = useState(0);
   const since = rulesSince?.time ?? OWN_STATISTICS_SINCE;
   const fromDraw = rulesSince?.drawId ?? null;
   const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
@@ -37,8 +39,9 @@ export default function StatisticsAnalysisPage({ session }) {
           ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
     </section>
-    <MarketDashboard since={since} fromDraw={fromDraw} />
-    <LossReview since={since} fromDraw={fromDraw} onRulesSince={setStart} />
+    <LiveDraws onNewDraw={setLatestDraw} />
+    <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />
+    <LossReview since={since} fromDraw={fromDraw} refresh={latestDraw} onRulesSince={setStart} />
     <section className="content-card" aria-labelledby="rules-title">
       <span className="overline">HOW EACH PICK IS MADE</span><h2 id="rules-title">The rules behind the numbers</h2>
       <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>
