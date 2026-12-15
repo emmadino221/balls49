@@ -231,13 +231,15 @@ function createLossReview(db, now = () => Date.now()) {
         return true;
     }
 
-    // Totals per market for draws from `since` (ms) or the last `days` days, whichever is later.
-    function read({ days = 7, since = null } = {}) {
+    // Totals per market for draws from `since` (ms) or the last `days` days, whichever is later, and
+    // with `fromDraw`, only from that draw number on.
+    function read({ days = 7, since = null, fromDraw = null } = {}) {
         const span = Math.min(KEEP_DAYS, Math.max(1, Number(days) || 7));
         const from = Math.max(now() - span * DAY, Number.isFinite(Number(since)) && since !== null ? Number(since) : -Infinity);
-        const key = `${Math.floor(from / 60000)}`;
+        const firstDraw = Number.isSafeInteger(Number(fromDraw)) && fromDraw !== null && fromDraw !== '' ? Number(fromDraw) : 0;
+        const key = `${Math.floor(from / 60000)}:${firstDraw}`;
         if (cache?.key === key && now() - cache.at < 60000) return cache.value;
-        const rows = db.prepare('SELECT draw_id, draw_time, data FROM loss_review WHERE draw_time >= ? ORDER BY draw_id DESC').all(from);
+        const rows = db.prepare('SELECT draw_id, draw_time, data FROM loss_review WHERE draw_time >= ? AND draw_id >= ? ORDER BY draw_id DESC').all(from, firstDraw);
         const markets = Object.fromEntries(MARKETS.map(m => [m, { settled: 0, losses: 0, situations: {}, happened: {}, recent: [], rules: {}, switches: [], now: null }]));
         for (const row of rows) {
             let data; try { data = JSON.parse(row.data); } catch { continue; }
@@ -264,10 +266,11 @@ function createLossReview(db, now = () => Date.now()) {
                 }
             }
         }
-        // When rule switching started: the first full hour after the first draw saved with rules (draw
-        // times are whole hours, so the hour it started in also holds picks made before it).
-        const first = db.prepare(`SELECT MIN(draw_time) AS t FROM loss_review WHERE instr(data, '"_a":') > 0`).get()?.t;
-        const value = { from, rulesSince: Number.isFinite(first) ? first + 3600000 : null, markets: Object.fromEntries(MARKETS.map(market => {
+        // When rule switching started: the first draw saved with rules and the hour it was in (draw
+        // times are whole hours, so the page also filters by draw number to leave out older picks).
+        const first = db.prepare(`SELECT MIN(draw_id) AS id, MIN(draw_time) AS t FROM loss_review WHERE instr(data, '"_a":') > 0`).get();
+        const started = Number.isFinite(first?.t) && Number.isSafeInteger(first?.id);
+        const value = { from, rulesSince: started ? first.t : null, rulesFromDraw: started ? first.id : null, markets: Object.fromEntries(MARKETS.map(market => {
             const t = markets[market];
             const situations = Object.entries(t.situations).map(([k, g]) => {
                 const enough = g.yes.picks >= MIN_GROUP && g.no.picks >= MIN_GROUP, z = enough ? zGap(g.yes, g.no) : null;

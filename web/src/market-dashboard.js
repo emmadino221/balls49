@@ -39,17 +39,19 @@ function verdict(n, wins, luckN, luckWins, luckSum, luckVar) {
   return { key: 'luck', text: 'Within luck', z };
 }
 
-// Draws inside the chosen range: the last `days` days (0 = all kept) and, with `since`, only draws
-// from that time on. Draws without a usable time are kept only when no range is set.
-function inRange(r, { days = 0, since = null, now = Date.now() } = {}) {
+// Draws inside the chosen range: the last `days` days (0 = all kept), with `since` only draws from
+// that time on, and with `fromDraw` only from that draw number on. Draws without a usable time are
+// kept only when no time range is set.
+function inRange(r, { days = 0, since = null, fromDraw = null, now = Date.now() } = {}) {
+  if (fromDraw && r.drawId < fromDraw) return false;
   const cutoff = Math.max(days ? now - days * 86400000 : -Infinity, since ?? -Infinity);
   return r.time === null ? cutoff === -Infinity : r.time >= cutoff;
 }
 
 // records: parseTimeHistory() output.
-export function marketSummary(records, market, { days = 0, since = null, now = Date.now(), recent = 40 } = {}) {
+export function marketSummary(records, market, { days = 0, since = null, fromDraw = null, now = Date.now(), recent = 40 } = {}) {
   const rows = [...new Map(records.filter(r => r.drawId > 0).map(r => [r.drawId, r])).values()]
-    .filter(r => inRange(r, { days, since, now }))
+    .filter(r => inRange(r, { days, since, fromDraw, now }))
     .sort((a, b) => a.drawId - b.drawId);
   let wins = 0, losses = 0, skips = 0, run = 0, worst = 0;
   let luckN = 0, luckWins = 0, luckSum = 0, luckVar = 0;

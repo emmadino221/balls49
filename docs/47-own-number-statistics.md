@@ -139,5 +139,6 @@ shows them.
 
 To stop switching without a code change, set `ADAPTIVE_RULES=off` in the worker's environment and
 restart it: every market then uses its default rule. The Statistics Analysis page counts from the first
-full hour after the first prediction saved with rules (`rulesSince` from `/public-loss-review`), so its
+draw saved with rules (`rulesFromDraw` and its hour `rulesSince` from `/public-loss-review`; it filters
+by draw number because draw times are whole hours), so its
 numbers cover rule switching only; before that it counts from the fixed rules (15 December, 14:35).

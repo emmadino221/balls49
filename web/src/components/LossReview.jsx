@@ -34,8 +34,8 @@ function RuleSwitches({ m }) {
   </div>;
 }
 
-// onRulesSince: told when rule switching started (ms), or null before it has.
-export default function LossReview({ since, onRulesSince }) {
+// onRulesSince: told when rule switching started, { time (ms, the hour start), drawId }, or null before it has.
+export default function LossReview({ since, fromDraw = null, onRulesSince }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [market, setMarket] = useState('betzero');
@@ -46,10 +46,10 @@ export default function LossReview({ since, onRulesSince }) {
       controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(`${LOSS_API}?days=31${since ? `&since=${since}` : ''}`, { credentials: 'include', cache: 'no-store', signal: controller.signal });
+        const response = await fetch(`${LOSS_API}?days=31${since ? `&since=${since}` : ''}${fromDraw ? `&fromDraw=${fromDraw}` : ''}`, { credentials: 'include', cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('Could not load the loss review.');
         const body = await response.json();
-        if (!disposed) { setData(body); setError(''); onRulesSince?.(Number.isFinite(body?.rulesSince) ? body.rulesSince : null); }
+        if (!disposed) { setData(body); setError(''); onRulesSince?.(Number.isFinite(body?.rulesSince) && Number.isSafeInteger(body?.rulesFromDraw) ? { time: body.rulesSince, drawId: body.rulesFromDraw } : null); }
       } catch (e) {
         if (!disposed) setError(e.name === 'AbortError' ? 'The loss review request timed out.' : e.message);
       } finally {
@@ -59,7 +59,7 @@ export default function LossReview({ since, onRulesSince }) {
     }
     load();
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
-  }, [since]);
+  }, [since, fromDraw]);
 
   const m = data?.markets?.[market];
   const name = MARKETS.find(([key]) => key === market)?.[1] || market;

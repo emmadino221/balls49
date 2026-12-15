@@ -3,8 +3,8 @@ import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 
 // Fixed rules on our own statistics went live on 15 December 2026, 14:35 Nigeria time. Once rule
-// switching (adaptive-rules.js) is live, the page counts from the first full hour after it started,
-// which the loss review reports; until then it counts from the fixed rules.
+// switching (adaptive-rules.js) is live, the page counts from the first draw that used it, which the
+// loss review reports; until then it counts from the fixed rules.
 export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 13, 35);
 
 // The rules each market can use (adaptive-rules.js). A market switches rule when its losing run
@@ -20,7 +20,9 @@ const RULES = [
 
 export default function StatisticsAnalysisPage({ session }) {
   const [rulesSince, setRulesSince] = useState(null);
-  const since = rulesSince ?? OWN_STATISTICS_SINCE;
+  const since = rulesSince?.time ?? OWN_STATISTICS_SINCE;
+  const fromDraw = rulesSince?.drawId ?? null;
+  const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
   if (session?.checking) return <main className="page-wrap"><section className="content-card" role="status">Checking owner session…</section></main>;
   if (!session?.admin) return <main className="page-wrap"><section className="content-card">
     <span className="overline">OWNER ONLY</span><h1>Owner sign-in required</h1>
@@ -32,11 +34,11 @@ export default function StatisticsAnalysisPage({ session }) {
       <p style={{ maxWidth: 760, margin: 0, color: 'var(--muted)', lineHeight: 1.65 }}>
         Every prediction now comes from statistics we calculate ourselves from Bet9ja's draws. Nothing is requested from Bet9ja's
         statistics any more. This page counts only {rulesSince
-          ? <>predictions made since rule switching started (from {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(rulesSince)} Nigeria time)</>
+          ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
     </section>
-    <MarketDashboard since={since} />
-    <LossReview since={since} onRulesSince={setRulesSince} />
+    <MarketDashboard since={since} fromDraw={fromDraw} />
+    <LossReview since={since} fromDraw={fromDraw} onRulesSince={setStart} />
     <section className="content-card" aria-labelledby="rules-title">
       <span className="overline">HOW EACH PICK IS MADE</span><h2 id="rules-title">The rules behind the numbers</h2>
       <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>

@@ -101,8 +101,9 @@ function RunChart({ summary }) {
   </div>;
 }
 
-// since: start (ms) of the data to analyse, the switch to our own statistics. History is kept 90 days.
-export default function MarketDashboard({ since }) {
+// since: start (ms) of the data to analyse, the switch to our own statistics; fromDraw: when set,
+// the first draw number to count (rule switching). History is kept 90 days.
+export default function MarketDashboard({ since, fromDraw = null }) {
   const [records, setRecords] = useState([]);
   const [picks, setPicks] = useState(new Map());
   const [loadedAt, setLoadedAt] = useState(null);
@@ -148,7 +149,7 @@ export default function MarketDashboard({ since }) {
   }, []);
 
   const now = loadedAt || Date.now();
-  const report = useMemo(() => dashboard(records, days === 'since' ? { since, now } : { days, since, now }), [records, days, since, now]);
+  const report = useMemo(() => dashboard(records, days === 'since' ? { since, fromDraw, now } : { days, since, fromDraw, now }), [records, days, since, fromDraw, now]);
   const selected = report.markets.find(m => m.market === market) || report.markets[0];
   const sinceDays = since ? Math.max(0, (now - since) / 86400000) : 0;
 
@@ -168,8 +169,8 @@ export default function MarketDashboard({ since }) {
         <small>{report.best ? `${pct(report.best.winRate)} vs luck ${pct(report.best.luckRate)}` : 'needs 30 results'}</small></div>
       <div className="md-kpi"><span>Longest losing run now</span><strong>{report.longestRunNow?.losingRunNow ? `${report.longestRunNow.losingRunNow} in a row` : 'None'}</strong>
         <small>{report.longestRunNow?.losingRunNow ? report.longestRunNow.name : 'every market won its last result'}</small></div>
-      <div className="md-kpi"><span>Data since the new rules</span><strong>{sinceDays < 1 ? `${Math.floor(sinceDays * 24)} hours` : `${sinceDays.toFixed(1).replace(/\.0$/, '')} days`}</strong>
-        <small>from {time(since)}{sinceDays > 90 ? ' (last 90 days kept)' : ''}</small></div>
+      <div className="md-kpi"><span>Data since the new rules</span><strong>{sinceDays < 1 ? `${Math.max(1, Math.ceil(sinceDays * 24))} hour${Math.ceil(sinceDays * 24) > 1 ? 's' : ''}` : `${sinceDays.toFixed(1).replace(/\.0$/, '')} days`}</strong>
+        <small>from {fromDraw ? `draw ${fromDraw}, ${time(since)} hour` : time(since)}{sinceDays > 90 ? ' (last 90 days kept)' : ''}</small></div>
     </div>
 
     <div className="md-table-wrap">

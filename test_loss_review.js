@@ -104,12 +104,17 @@ test('each pick keeps its rule, the losing run now, and the switches with their 
     assert.equal(bet49.switches.length, 1);
     assert.equal(bet49.switches[0].toLabel, 'Numbers that came out least');
     assert.deepEqual(bet49.switches[0].replay.find(r => r.rule === 'COLDEST'), { rule: 'COLDEST', label: 'Numbers that came out least', losses: 15, judged: 20 });
-    // Switching started in the 15:00 hour (14:00 UTC): the page counts from the next full hour.
-    assert.equal(review.read({ days: 1 }).rulesSince, Date.UTC(2026, 11, 15, 15));
+    // Switching started in the 15:00 hour (14:00 UTC): the page counts from that hour and its first draw.
+    const all = review.read({ days: 1 });
+    assert.equal(all.rulesSince, Date.UTC(2026, 11, 15, 14));
+    assert.equal(all.rulesFromDraw, 100);
+    assert.equal(review.read({ days: 1, fromDraw: 101 }).markets.bet49.now.drawId, 101);
+    assert.equal(review.read({ days: 1, fromDraw: 102 }).markets.bet49.settled, 0);
 });
 
 test('without rule data there is no switching start', () => {
     const review = createLossReview(new DatabaseSync(':memory:'), () => Date.UTC(2026, 11, 15, 16));
     review.remember({ drawId: 5, drawDate: '15-DEC-2026 15:0', predicted: { bet49: [7] }, result: { balls: [1, 2, 3, 4, 5, 6] } }, { bet49: 'LOSS' }, new Map());
     assert.equal(review.read({ days: 1 }).rulesSince, null);
+    assert.equal(review.read({ days: 1 }).rulesFromDraw, null);
 });

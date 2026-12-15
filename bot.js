@@ -4983,7 +4983,7 @@ async function handleHttpRequest(req, res) {
 
     // Why picks lost, per market, for the Statistics Analysis page.
     if (parsedUrl.pathname === '/public-loss-review' && req.method === 'GET') {
-        return sendJson(res, 200, lossReview.read({ days: parsedUrl.searchParams.get('days'), since: parsedUrl.searchParams.get('since') }));
+        return sendJson(res, 200, lossReview.read({ days: parsedUrl.searchParams.get('days'), since: parsedUrl.searchParams.get('since'), fromDraw: parsedUrl.searchParams.get('fromDraw') }));
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
