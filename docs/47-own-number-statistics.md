@@ -121,3 +121,23 @@ saves what the draw did and a one-sentence story. The data sits in the site data
 `loss_review` for 31 days and is served at `/public-loss-review?days=&since=`. The Statistics Analysis
 page shows it as "Why we lost". A situation is called "We lose more often" only with 100 picks on each
 side and a gap of 3 standard errors. On the saved October–November draws no situation passed that test.
+
+## Rules that change after a long losing run (added 15 December 2026)
+
+`adaptive-rules.js` gives each market a few rules (for example BetZero: coldest, hottest or the last
+draw's numbers; Rainbow: fewest wins, most wins or last winner; High/Low: majority, minority or last
+side). A market keeps its rule until it loses more times in a row than its longest losing run that
+ended in the last 100 draws (at least 2 in a row). Then the worker replays the other rules on the 100
+draws before the next draw, with our statistics as they were before each draw, and switches to the
+one with the lowest loss rate (30+ replayed results; otherwise the next rule in the list, as happens
+soon after midnight when our statistics restart). The run that caused the switch becomes the new
+longest until it is more than 100 draws old. The worker keeps each market's rule and losing runs in
+`adaptive_rules.json` (worker folder, not in git), so restarts and midnight do not reset them; on the
+first start it counts today's runs without switching. Each prediction record keeps `adaptive`
+(rules, losing run and the run to beat, switches); the loss review on the Statistics Analysis page
+shows them.
+
+To stop switching without a code change, set `ADAPTIVE_RULES=off` in the worker's environment and
+restart it: every market then uses its default rule. The Statistics Analysis page counts from the first
+full hour after the first prediction saved with rules (`rulesSince` from `/public-loss-review`), so its
+numbers cover rule switching only; before that it counts from the fixed rules (15 December, 14:35).

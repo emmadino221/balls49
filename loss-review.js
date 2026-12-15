@@ -5,12 +5,15 @@
 //      They are kept for wins too, so the page can compare how often we lose with and without each one.
 //      A situation is left out when there were not enough earlier draws to know it.
 //   h  for a loss, what the draw did (for example "the number that beat us was a repeat");
-//   t  for a loss, the same in one sentence.
+//   t  for a loss, the same in one sentence;
+//   r  the rule that made the pick (adaptive-rules.js), when the record has one.
+// Each row also keeps `_a`: each market's losing run and the run it had to beat, and any rule switches.
 // Earlier draws come from the site's own history, which restarts each Nigeria midnight, so the
 // first draws of a day have fewer situations.
 const { bet49Numbers } = require('./bet49');
 const betzeroSingle = require('./betzero-single');
 const { getTotalColorOutcome } = require('./total-color');
+const adaptiveRules = require('./adaptive-rules');
 
 const MARKETS = ['betzero', 'betzeroSingle', 'bet49', 'rainbow', 'hilo', 'totalColor', 'totalColor1'];
 const COLORS = ['red', 'blue', 'green'];
@@ -20,6 +23,7 @@ const DAY = 86400000;
 const RECENT = 25;           // latest losses listed per market
 const MIN_GROUP = 100;       // picks needed on both sides before a situation is judged
 const Z_LIMIT = 3;           // about 20 situations are compared at once, so a stricter bar than 1.96
+const SWITCHES = 20;         // latest rule switches listed per market
 
 const colourOf = n => n === 49 ? null : COLORS[(n - 1) % 3];
 const sideOf = total => total <= 148 ? 'LOW' : total <= 151 ? 'MID' : 'HIGH';
@@ -130,10 +134,12 @@ function explain(record, outcomes, ballsById) {
     const balls = (record?.result?.balls || []).map(Number);
     if (!validDraw(balls)) return {};
     const earlier = earlierDraws(record.drawId, ballsById), p = record.predicted || {}, out = {};
+    const adaptive = adaptiveRules.cleanRecord(record.adaptive);
     const add = (market, s, loss) => {
         const outcome = outcomes?.[market];
         if (outcome !== 'WIN' && outcome !== 'LOSS') return;
         out[market] = outcome === 'WIN' ? { o: 'W', s } : { o: 'L', s, ...loss() };
+        if (adaptive?.rules?.[market]) out[market].r = adaptive.rules[market];
     };
 
     const four = Array.isArray(p.betzero) ? p.betzero.map(Number) : [];
@@ -183,6 +189,7 @@ function explain(record, outcomes, ballsById) {
             return { h, t: `We picked ${side}; the sum was ${total} (${actual}).${runText}` };
         });
     }
+    if (Object.keys(out).length && adaptive) out._a = { runs: adaptive.runs, switched: adaptive.switched };
     return out;
 }
 
@@ -231,7 +238,7 @@ function createLossReview(db, now = () => Date.now()) {
         const key = `${Math.floor(from / 60000)}`;
         if (cache?.key === key && now() - cache.at < 60000) return cache.value;
         const rows = db.prepare('SELECT draw_id, draw_time, data FROM loss_review WHERE draw_time >= ? ORDER BY draw_id DESC').all(from);
-        const markets = Object.fromEntries(MARKETS.map(m => [m, { settled: 0, losses: 0, situations: {}, happened: {}, recent: [] }]));
+        const markets = Object.fromEntries(MARKETS.map(m => [m, { settled: 0, losses: 0, situations: {}, happened: {}, recent: [], rules: {}, switches: [], now: null }]));
         for (const row of rows) {
             let data; try { data = JSON.parse(row.data); } catch { continue; }
             for (const market of MARKETS) {
@@ -239,6 +246,14 @@ function createLossReview(db, now = () => Date.now()) {
                 if (!item) continue;
                 const lost = item.o === 'L';
                 total.settled++; if (lost) total.losses++;
+                if (item.r) {
+                    const r = total.rules[item.r] ||= { picks: 0, losses: 0 }; r.picks++; if (lost) r.losses++;
+                    const run = data._a?.runs?.[market];
+                    if (!total.now && Array.isArray(run)) total.now = { drawId: row.draw_id, rule: item.r, label: adaptiveRules.LABELS[item.r], run: run[0], longest: run[1] };
+                }
+                for (const x of data._a?.switched || []) if (x.market === market && total.switches.length < SWITCHES) total.switches.push({ ...x, time: row.draw_time,
+                    fromLabel: adaptiveRules.LABELS[x.from], toLabel: adaptiveRules.LABELS[x.to],
+                    replay: Object.entries(x.tally || {}).map(([rule, [losses, judged]]) => ({ rule, label: adaptiveRules.LABELS[rule], losses, judged })) });
                 for (const [k, yes] of Object.entries(item.s || {})) {
                     const g = total.situations[k] ||= { yes: { picks: 0, losses: 0 }, no: { picks: 0, losses: 0 } };
                     const side = yes ? g.yes : g.no; side.picks++; if (lost) side.losses++;
@@ -249,7 +264,10 @@ function createLossReview(db, now = () => Date.now()) {
                 }
             }
         }
-        const value = { from, markets: Object.fromEntries(MARKETS.map(market => {
+        // When rule switching started: the first full hour after the first draw saved with rules (draw
+        // times are whole hours, so the hour it started in also holds picks made before it).
+        const first = db.prepare(`SELECT MIN(draw_time) AS t FROM loss_review WHERE instr(data, '"_a":') > 0`).get()?.t;
+        const value = { from, rulesSince: Number.isFinite(first) ? first + 3600000 : null, markets: Object.fromEntries(MARKETS.map(market => {
             const t = markets[market];
             const situations = Object.entries(t.situations).map(([k, g]) => {
                 const enough = g.yes.picks >= MIN_GROUP && g.no.picks >= MIN_GROUP, z = enough ? zGap(g.yes, g.no) : null;
@@ -257,7 +275,8 @@ function createLossReview(db, now = () => Date.now()) {
                 return { key: k, label: situationLabel(market, k), yes: g.yes, no: g.no, z, verdict };
             });
             const happened = Object.entries(t.happened).sort((a, b) => b[1] - a[1]).map(([k, count]) => ({ key: k, label: HAPPENED[k] || k, count }));
-            return [market, { settled: t.settled, losses: t.losses, situations, happened, recent: t.recent }];
+            const rules = adaptiveRules.RULES[market].map(rule => ({ rule, label: adaptiveRules.LABELS[rule], ...(t.rules[rule] || { picks: 0, losses: 0 }) }));
+            return [market, { settled: t.settled, losses: t.losses, situations, happened, recent: t.recent, rules, now: t.now, switches: t.switches }];
         })) };
         cache = { key, at: now(), value };
         return value;

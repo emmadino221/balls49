@@ -88,3 +88,28 @@ test('draw dates in Nigeria time become UTC hours', () => {
     assert.equal(drawTime('2026-12-15T14:35:00Z'), Date.UTC(2026, 11, 15, 14, 35));
     assert.equal(drawTime('nonsense'), null);
 });
+
+test('each pick keeps its rule, the losing run now, and the switches with their replay', () => {
+    const review = createLossReview(new DatabaseSync(':memory:'), () => Date.UTC(2026, 11, 15, 16));
+    const switched = [{ market: 'bet49', drawId: 100, afterDrawId: 99, from: 'HOTTEST', to: 'COLDEST', run: 9, longest: 8,
+        tally: { HOTTEST: [18, 20], COLDEST: [15, 20], LAST_DRAW: [17, 20] } }];
+    const rows = [[100, [7, 2, 3, 4, 5, 6], switched, [0, 9]], [101, [8, 9, 10, 11, 12, 13], [], [1, 9]]];
+    for (const [id, drawn, sw, run] of rows) {
+        review.remember({ drawId: id, drawDate: '15-DEC-2026 15:0', adaptive: { rules: { bet49: 'COLDEST' }, runs: { bet49: run }, switched: sw },
+            predicted: { bet49: [7] }, result: { balls: drawn } }, { bet49: drawn.includes(7) ? 'WIN' : 'LOSS' }, new Map());
+    }
+    const bet49 = review.read({ days: 1 }).markets.bet49;
+    assert.deepEqual(bet49.rules.find(r => r.rule === 'COLDEST'), { rule: 'COLDEST', label: 'Numbers that came out least', picks: 2, losses: 1 });
+    assert.deepEqual(bet49.now, { drawId: 101, rule: 'COLDEST', label: 'Numbers that came out least', run: 1, longest: 9 });
+    assert.equal(bet49.switches.length, 1);
+    assert.equal(bet49.switches[0].toLabel, 'Numbers that came out least');
+    assert.deepEqual(bet49.switches[0].replay.find(r => r.rule === 'COLDEST'), { rule: 'COLDEST', label: 'Numbers that came out least', losses: 15, judged: 20 });
+    // Switching started in the 15:00 hour (14:00 UTC): the page counts from the next full hour.
+    assert.equal(review.read({ days: 1 }).rulesSince, Date.UTC(2026, 11, 15, 15));
+});
+
+test('without rule data there is no switching start', () => {
+    const review = createLossReview(new DatabaseSync(':memory:'), () => Date.UTC(2026, 11, 15, 16));
+    review.remember({ drawId: 5, drawDate: '15-DEC-2026 15:0', predicted: { bet49: [7] }, result: { balls: [1, 2, 3, 4, 5, 6] } }, { bet49: 'LOSS' }, new Map());
+    assert.equal(review.read({ days: 1 }).rulesSince, null);
+});

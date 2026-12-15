@@ -22,6 +22,7 @@ const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet
 const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
 const ownPicks = require('./own-picks');
+const adaptiveRules = require('./adaptive-rules');
 const { createTimeHistory } = require('./time-history');
 const { createLossReview } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
@@ -774,6 +775,8 @@ function isTimeUp(schedule) {
 const DAILY_PENDING_FILE = path.join(__dirname, 'daily_pending_settlements.json');
 const PREDICTIONS_FILE = path.join(__dirname, 'predictions.json');
 const LAST_PRED_FILE = path.join(__dirname, 'last_prediction.json');
+// Each market's rule and its losing runs of the last 100 draws (adaptive-rules.js); survives restarts and midnight.
+const ADAPTIVE_RULES_FILE = path.join(__dirname, 'adaptive_rules.json');
 const TELEGRAM_PREDICTION_OUTBOX_FILE = path.join(__dirname, 'telegram_prediction_outbox.json');
 const STREAKS_FILE = path.join(__dirname, 'streaks.json');
 const WIN_STEPS_FILE = path.join(__dirname, 'win_steps.json');
@@ -1061,6 +1064,7 @@ function buildPublicFeedHistory() {
         optimizer: predictionOptimizer.clean(record.optimizer),
         tip: tipFollow.clean(record.tip),
         strategyResults: getStrategyResults(record),
+        adaptive: adaptiveRules.cleanRecord(record.adaptive),
         steps: record.steps && typeof record.steps === 'object' ? {
             bet49: safePublicCount(record.steps.bet49)
         } : null,
@@ -2566,6 +2570,7 @@ async function sendPrediction(drawId, drawDate, pred) {
         summaryModel: publicSummaryModel,
         brainData: pred.brainData,
         adaptiveStrategies: pred.adaptiveStrategies || null,
+        adaptive: adaptiveRules.cleanRecord(pred.adaptive),
         result: null, timestamp: new Date().toISOString()
     };
     // AI Optimize: PLAY / WAIT per market, decided now from earlier draws only, and kept with the record.
@@ -2651,48 +2656,85 @@ function apiGet(path) {
 
 // Every market's pick, from our own statistics (own-draw-statistics.fromDraws() for the target,
 // or null when not calculated). The rules are in own-picks.js.
-function computePredictions(histRaw, ownStats, targetDrawId) {
+// Each market's rule (adaptive-rules.js): kept until its losing run beats its longest losing run of
+// the last 100 draws, then switched to the rule that lost least on the 100 draws before.
+// ADAPTIVE_RULES=off in the worker's environment keeps every market on its default rule (no switches).
+const ADAPTIVE_RULES_ON = process.env.ADAPTIVE_RULES !== 'off';
+let adaptiveState = SITE_PUBLIC_MODE ? null : adaptiveRules.clean(loadJSON(ADAPTIVE_RULES_FILE, null));
+if (!SITE_PUBLIC_MODE && !ADAPTIVE_RULES_ON) console.log('[Rules] ADAPTIVE_RULES=off: every market uses its default rule.');
+function currentAdaptiveRules(draws, targetDrawId) {
+    if (!ADAPTIVE_RULES_ON) return { rules: adaptiveRules.DEFAULT, record: null };
+    const seed = !adaptiveState;
+    try {
+        const results = predictionLog.map(p => ({ drawId: Number(p.drawId),
+            outcomes: p.result && typeof p.result === 'object' ? {
+                betzero: p.result.betzero, bet49: p.result.bet49, rainbow: p.result.rainbow, hilo: p.result.hilo,
+                totalColor: p.result.totalColor, totalColor1: p.result.totalColor1,
+                betzeroSingle: betzeroSingle.outcome(betzeroSingle.recordPick(p), p.result) } : null }))
+            .filter(r => Number.isSafeInteger(r.drawId) && r.drawId < Number(targetDrawId));
+        const { state, switched } = adaptiveRules.update(adaptiveState, results, draws, targetDrawId, { seed });
+        for (const x of switched) console.log(`[Rules] ${x.market}: ${x.from} -> ${x.to} for draw ${x.drawId} (lost ${x.run} in a row; longest in the last 100 draws was ${x.longest}).`);
+        adaptiveState = state;
+        saveJSON(ADAPTIVE_RULES_FILE, state);
+        return { rules: adaptiveRules.forRecord(state).rules, record: adaptiveRules.forRecord(state, switched) };
+    } catch (error) {
+        console.error('[Rules] Could not update the rules; keeping the current ones:', error.message);
+        const record = adaptiveRules.forRecord(adaptiveState);
+        return { rules: record?.rules || adaptiveRules.DEFAULT, record };
+    }
+}
+
+function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRules.DEFAULT) {
     const ownColours = ownStats?.available ? ownStats.colourTotals : null;
     const colorFreqs100 = { red: ownColours ? ownColours.red : 0, blue: ownColours ? ownColours.blue : 0, green: ownColours ? ownColours.green : 0 };
+    // Each market uses the rule chosen for this 20-draw block (adaptive-rules.js); without one, its default.
+    const rule = market => adaptiveRules.RULES[market].includes(rules?.[market]) ? rules[market] : adaptiveRules.DEFAULT[market];
+    const live = adaptiveRules.picks(ownStats, targetDrawId, rules);
+    const statsReason = ownPicks.usable(ownStats, targetDrawId);
+    const unavailable = statsReason ? `Own statistics unavailable (${statsReason})` : null;
+    const noPick = market => unavailable || `${adaptiveRules.LABELS[rule(market)]}: a tie or no pick this draw`;
 
-    // BetZero: the 4 numbers that came out least. BetZero Single: the one that came out least.
-    const mainBetZero = ownPicks.betzero(ownStats, targetDrawId);
-    const betzeroSinglePick = ownPicks.betzeroSingle(ownStats, targetDrawId);
-    const betzeroStatus = mainBetZero.status;
-    const unlikely4 = mainBetZero.numbers.map(number => ({ number }));
-    const bzSkipReason = mainBetZero.reason;
+    // BetZero (4 numbers) and BetZero Single (1 number): numbers expected to stay away.
+    const betzeroStatus = live.betzero ? 'ACTIVE' : 'SKIP';
+    const unlikely4 = (live.betzero || []).map(number => ({ number }));
+    const bzSkipReason = live.betzero ? '' : noPick('betzero');
+    const mainBetZero = { status: betzeroStatus, numbers: live.betzero || [], strategy: ownPicks.BETZERO_STRATEGY, rule: rule('betzero'),
+        reason: bzSkipReason, sourceDrawId: Number(targetDrawId) - 1,
+        conditions: live.betzero ? { rule: rule('betzero'), appearances: live.betzero.map(n => ownStats.numberCounts[n - 1]) } : null };
+    const betzeroSinglePick = live.betzeroSingle ?? 'SKIP';
 
-    // Bet49: the number that came out most.
-    const mainBet49 = ownPicks.bet49(ownStats, targetDrawId);
-    const bet49Pick = mainBet49.numbers;
+    // Bet49: one number expected to come out.
+    const bet49Pick = live.bet49 || [];
+    const mainBet49 = { status: live.bet49 ? 'ACTIVE' : 'SKIP', numbers: bet49Pick, strategy: `OWN_${rule('bet49')}_ONE`, rule: rule('bet49'),
+        reason: live.bet49 ? '' : noPick('bet49') };
 
-    // Colours: the colour(s) with the fewest wins in our colour totals.
-    const colourPick = ownPicks.colours(ownStats, targetDrawId);
-    const unavailable = colourPick.reason ? `Own statistics unavailable (${colourPick.reason})` : null;
-    const rainbowStatus = colourPick.single ? 'ACTIVE' : 'SKIP';
-    const rbSkipReason = colourPick.single ? '' : unavailable || 'Two colours are tied for the fewest wins';
-    const selectedColorName = colourPick.single;
+    // Rainbow and Winning Color each have their own rule; Total Color 3-way picks two colours.
+    const totals = ownColours ? { red: ownColours.red, blue: ownColours.blue, green: ownColours.green } : null;
+    const rainbowStatus = live.rainbow ? 'ACTIVE' : 'SKIP';
+    const rbSkipReason = live.rainbow ? '' : noPick('rainbow');
+    const selectedColorName = live.rainbow;
     const rawColorFreq = selectedColorName ? colorFreqs100[selectedColorName] : 0;
     const topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100, weighted: rawColorFreq };
-    const gap = colourPick.totals && colourPick.pair
-        ? Math.max(...Object.values(colourPick.totals)) - Math.max(...colourPick.pair.map(c => colourPick.totals[c])) : 0;
-    const colorRanking = colourPick.pair ? { status: 'ACTIVE', top2: colourPick.pair, confidence: gap, gap } : { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
-    const totalColorPred = colourPick.pair ? totalColor3WayPrediction(colorRanking)
-        : { ...totalColor3WayPrediction(null), skipReason: unavailable || 'Two colours are tied for second-fewest wins' };
-    const totalColor1Pred = colourPick.single ? { status: 'ACTIVE', top1: [colourPick.single] } : { status: 'SKIP', top1: [] };
+    const pair = live.totalColor;
+    // How far the pair sits from the colour left out (in wins), shown as the pick's confidence.
+    const gap = totals && pair ? Math.min(...pair.map(c => Math.abs(totals[c] - totals[['red', 'blue', 'green'].find(x => !pair.includes(x))]))) : 0;
+    const colorRanking = pair ? { status: 'ACTIVE', top2: pair, confidence: gap, gap } : { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
+    const totalColorPred = pair ? { ...totalColor3WayPrediction(colorRanking), rule: rule('totalColor') }
+        : { ...totalColor3WayPrediction(null), skipReason: noPick('totalColor') };
+    const totalColor1Pred = live.totalColor1 ? { status: 'ACTIVE', top1: [live.totalColor1], rule: rule('totalColor1') } : { status: 'SKIP', top1: [] };
 
-    // High / Low: the side that came up more often in the last 100 draws today.
-    const side = ownPicks.highLow(ownStats, targetDrawId);
+    // High / Low.
+    const side = live.hilo;
     const hiloStatus = side ? 'ACTIVE' : 'SKIP';
     const sumRange = side || 'SKIP';
-    const hlSkipReason = side ? '' : unavailable || 'HIGH and LOW came up equally often';
+    const hlSkipReason = side ? '' : noPick('hilo');
     const oppositeStreakLimit = ownStats?.available && side ? ownStats.highLow[side === 'HIGH' ? 'l' : 'h'] : 0;
 
     const brainData = {
         betzero: { ...mainBetZero, selected: mainBetZero.numbers },
         bet49: mainBet49,
-        rainbow: { selected: selectedColorName, freqs: colorFreqs100, maxFreq: rawColorFreq, weightedMax: rawColorFreq, strategy: 'OWN_FEWEST_COLOUR_WINS_V1' },
-        hilo: { targetLock: sumRange, oppositeStreakLimit, analysis: { method: 'OWN_HIGH_LOW_MAJORITY_V1', counts: ownStats?.highLowCounts || null } },
+        rainbow: { selected: selectedColorName, freqs: colorFreqs100, maxFreq: rawColorFreq, weightedMax: rawColorFreq, strategy: `OWN_${rule('rainbow')}`, rule: rule('rainbow') },
+        hilo: { targetLock: sumRange, oppositeStreakLimit, rule: rule('hilo'), analysis: { method: `OWN_HIGH_LOW_${rule('hilo')}`, counts: ownStats?.highLowCounts || null } },
         totalColor: { status: totalColorPred.status },
         statistics: { source: ownStats?.source || 'OWN_DRAWS', sourceDrawId: ownStats?.sourceDrawId ?? null,
             available: Boolean(ownStats?.available), reason: ownStats ? ownStats.reason : 'NOT_CALCULATED',
@@ -3605,7 +3647,9 @@ async function tick() {
             // Colour and High/Low statistics are our own, from the collector's draws (own-draw-statistics.js).
             const ownStats = ownDrawStatistics.fromDraws(drawsForPred.draws || [], nextId);
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
-            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId);
+            const ruleChoice = currentAdaptiveRules(drawsForPred.draws || [], nextId);
+            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId, ruleChoice.rules);
+            pred.adaptive = ruleChoice.record;
             for (const market of ['betzero', 'rainbow']) {
                 const strategy = pred.adaptiveStrategies?.[market];
                 if (strategy?.switched) console.log(`[Strategy] ${market}: ${strategy.selected} selected for draw ${nextId}; paired samples ${strategy.comparison.pairedDraws}.`);
@@ -4103,6 +4147,7 @@ async function handleHttpRequest(req, res) {
                     optimizer: predictionOptimizer.clean(record.optimizer),
                     tip: tipFollow.clean(record.tip),
                     strategyResults: getStrategyResults({ strategyResults: record.strategyResults }),
+                    adaptive: adaptiveRules.cleanRecord(record.adaptive),
                     steps: {
                         bet49: safePublicCount(record.steps?.bet49)
                     },

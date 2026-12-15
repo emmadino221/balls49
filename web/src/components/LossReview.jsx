@@ -13,7 +13,29 @@ const VERDICT = {
   worse: ['below', 'We lose more often'], better: ['above', 'We lose less often'],
 };
 
-export default function LossReview({ since }) {
+// The rule in use, its losing run against the run that would make it switch, and past switches.
+function RuleSwitches({ m }) {
+  const now = m.now, switches = m.switches || [], rules = m.rules || [];
+  return <div className="md-card"><div className="md-card-title"><strong>Rule changes</strong>
+    <span>A market keeps its rule until it loses more times in a row than its longest losing run in the last 100 draws. Then it takes the other rule that lost least on the 100 draws before.</span></div>
+    {now ? <p className="lr-now">Now: <b>{now.label}</b> · losing run <b>{now.run}</b> · switches after <b>{now.longest + 1}</b> losses in a row</p>
+      : <p className="lr-now md-muted">No rule recorded yet.</p>}
+    {switches.length ? <div className="md-table-wrap"><table className="md-table lr-table">
+      <thead><tr><th scope="col">From draw</th><th scope="col">Change</th><th scope="col">Why</th><th scope="col">Replay of the 100 draws before</th></tr></thead>
+      <tbody>{switches.map(x => <tr key={`${x.drawId}-${x.to}`}>
+        <th scope="row">{x.drawId}<small className="md-muted"> {time(x.time)}</small></th>
+        <td>{x.fromLabel} → <b>{x.toLabel}</b></td>
+        <td>Lost {x.run} in a row; longest in the last 100 draws was {x.longest}</td>
+        <td className="lr-replay">{x.replay.length ? x.replay.map(r => <span key={r.rule} className={r.rule === x.to ? 'is-chosen' : ''}>
+          {r.label}: {r.judged ? `lost ${r.losses} of ${r.judged}` : 'no picks'}</span>) : <span>Not enough draws; took the next rule</span>}</td>
+      </tr>)}</tbody>
+    </table></div> : <p className="md-empty">No rule changes yet.</p>}
+    <div className="lr-rule-totals">{rules.map(r => <span key={r.rule}><b>{r.label}</b> {r.picks ? `lost ${pct(r.losses, r.picks)} of ${r.picks} picks` : 'not used yet'}</span>)}</div>
+  </div>;
+}
+
+// onRulesSince: told when rule switching started (ms), or null before it has.
+export default function LossReview({ since, onRulesSince }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [market, setMarket] = useState('betzero');
@@ -27,7 +49,7 @@ export default function LossReview({ since }) {
         const response = await fetch(`${LOSS_API}?days=31${since ? `&since=${since}` : ''}`, { credentials: 'include', cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('Could not load the loss review.');
         const body = await response.json();
-        if (!disposed) { setData(body); setError(''); }
+        if (!disposed) { setData(body); setError(''); onRulesSince?.(Number.isFinite(body?.rulesSince) ? body.rulesSince : null); }
       } catch (e) {
         if (!disposed) setError(e.name === 'AbortError' ? 'The loss review request timed out.' : e.message);
       } finally {
@@ -55,6 +77,8 @@ export default function LossReview({ since }) {
         <div className="md-kpi"><span>{name} picks settled</span><strong>{m.settled.toLocaleString()}</strong><small>wins and losses only</small></div>
         <div className="md-kpi"><span>Losses</span><strong>{m.losses.toLocaleString()}</strong><small>{pct(m.losses, m.settled)} of picks</small></div>
       </div>
+
+      <RuleSwitches m={m} />
 
       <div className="md-charts">
         <div className="md-card"><div className="md-card-title"><strong>What happened when we lost</strong><span>One loss can have more than one reason.</span></div>

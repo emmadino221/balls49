@@ -1,0 +1,219 @@
+'use strict';
+// Rules that change after a bad losing run. Each market keeps using one rule until its losing run
+// (consecutive losses, skips ignored) becomes longer than the longest losing run that ended in the
+// last 100 draws. Then it switches: every other rule the market can use is replayed on the 100
+// draws before the next draw, with our own statistics as they were before each of those draws, and
+// the one that lost least (by loss rate) takes over. The run that caused the switch becomes the new
+// longest, so the next switch needs a still longer run until that run is more than 100 draws old.
+// With fewer than 30 replayed results for every other rule (for example soon after midnight, when
+// our statistics restart), the next rule in the list is used. A switch needs at least 2 losses in a row.
+// The losing runs are kept by the worker in adaptive_rules.json, so restarts and midnight keep them.
+//
+// This does not make draws predictable: Balls49 draws are random, and switching rules does not
+// beat luck. It is a consistent way to react to what just happened, as the owner asked.
+const ownPicks = require('./own-picks');
+const { fromDraws, winningColour, highLowSide } = require('./own-draw-statistics');
+
+const WINDOW = 100;         // draws looked back on: for the longest losing run and for the replay
+const REPLAY = WINDOW;
+const MIN_JUDGED = 30;      // replayed results a rule needs before it can be chosen
+const MIN_RECORD = 2;       // a switch needs a losing run of at least 2
+const COLOURS = ['red', 'blue', 'green'];
+// The first rule of each market is its default: the rule used before rules started changing.
+const RULES = {
+    betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
+    betzeroSingle: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
+    bet49: ['HOTTEST', 'COLDEST', 'LAST_DRAW'],
+    rainbow: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER'],
+    totalColor1: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER'],
+    totalColor: ['FEWEST_PAIR', 'MOST_PAIR'],
+    hilo: ['MAJORITY', 'MINORITY', 'LAST_SIDE'],
+};
+const MARKETS = Object.keys(RULES);
+const DEFAULT = Object.fromEntries(MARKETS.map(m => [m, RULES[m][0]]));
+const LABELS = {
+    COLDEST: 'Numbers that came out least', HOTTEST: 'Numbers that came out most', LAST_DRAW: "The last draw's numbers",
+    FEWEST_WINS: 'Colour with the fewest wins', MOST_WINS: 'Colour with the most wins', LAST_WINNER: 'Colour that won the last draw',
+    FEWEST_PAIR: 'Two colours with the fewest wins', MOST_PAIR: 'Two colours with the most wins',
+    MAJORITY: 'Side that came up more often', MINORITY: 'Side that came up less often', LAST_SIDE: 'Side of the last draw',
+};
+
+// The last draw's numbers (seen 0 draws ago), in the given order.
+const lastDraw = (order, s) => order.filter(n => s.numberGaps[n - 1] === 0);
+function lastBalls(s) { return s.numberGaps.map((gap, i) => gap === 0 ? i + 1 : null).filter(Boolean); }
+
+// What a rule picks from our statistics, or null when it cannot pick (unusable statistics or a tie).
+// Numbers: an array (4 for BetZero, 1 otherwise). Colours: a colour, or two for 3-way. Hi/Lo: 'HIGH' | 'LOW'.
+function pick(market, rule, s, targetDrawId) {
+    if (ownPicks.usable(s, targetDrawId)) return null;
+    if (market === 'betzero' || market === 'betzeroSingle' || market === 'bet49') {
+        const size = market === 'betzero' ? 4 : 1;
+        const order = rule === 'COLDEST' ? ownPicks.coldest(s) : rule === 'HOTTEST' ? ownPicks.hottest(s)
+            : rule === 'LAST_DRAW' ? lastDraw(market === 'bet49' ? ownPicks.hottest(s) : ownPicks.coldest(s), s) : [];
+        return order.length >= size ? order.slice(0, size) : null;
+    }
+    if (market === 'rainbow' || market === 'totalColor1' || market === 'totalColor') {
+        const t = s.colourTotals;
+        if (!t) return null;
+        const up = [...COLOURS].sort((a, b) => t[a] - t[b]);        // fewest wins first
+        if (rule === 'FEWEST_WINS') return t[up[0]] !== t[up[1]] ? up[0] : null;
+        if (rule === 'MOST_WINS') return t[up[2]] !== t[up[1]] ? up[2] : null;
+        if (rule === 'LAST_WINNER') { const w = winningColour(lastBalls(s)); return COLOURS.includes(w) ? w : null; }
+        if (rule === 'FEWEST_PAIR') return t[up[1]] !== t[up[2]] ? [up[0], up[1]] : null;
+        if (rule === 'MOST_PAIR') return t[up[0]] !== t[up[1]] ? [up[1], up[2]] : null;
+        return null;
+    }
+    if (market === 'hilo') {
+        const c = s.highLowCounts;
+        if (rule === 'LAST_SIDE') { const side = highLowSide(lastBalls(s)); return side === 'h' ? 'HIGH' : side === 'l' ? 'LOW' : null; }
+        if (!c || c.h === c.l) return null;
+        const majority = c.h > c.l ? 'HIGH' : 'LOW';
+        return rule === 'MAJORITY' ? majority : rule === 'MINORITY' ? (majority === 'HIGH' ? 'LOW' : 'HIGH') : null;
+    }
+    return null;
+}
+
+// Whether a pick won on the drawn balls: 'W' or 'L'.
+function judge(market, chosen, balls) {
+    if (market === 'betzero' || market === 'betzeroSingle') return chosen.some(n => balls.includes(n)) ? 'L' : 'W';
+    if (market === 'bet49') return chosen.some(n => balls.includes(n)) ? 'W' : 'L';
+    if (market === 'rainbow') return balls.filter(n => n !== 49 && COLOURS[(n - 1) % 3] === chosen).length >= 2 ? 'W' : 'L';
+    if (market === 'totalColor1') return winningColour(balls) === chosen ? 'W' : 'L';
+    if (market === 'totalColor') { const w = winningColour(balls); return w === 'black' || chosen.includes(w) ? 'W' : 'L'; }
+    if (market === 'hilo') { const side = highLowSide(balls); return (side === 'h' ? 'HIGH' : side === 'l' ? 'LOW' : 'MID') === chosen ? 'W' : 'L'; }
+    return 'L';
+}
+
+function ballsOf(draw) {
+    const balls = typeof draw?.dr === 'string' ? draw.dr.split(',').map(Number) : draw?.balls;
+    return Array.isArray(balls) && balls.length === 6 && balls.every(n => Number.isInteger(n) && n >= 1 && n <= 49) ? balls : null;
+}
+
+// How every rule of a market did on the REPLAY draws before targetDrawId: { rule: [losses, judged] }.
+// cache: a Map of drawId -> statistics, shared by the markets replayed for the same draw.
+function replay(draws, targetDrawId, market, cache = new Map()) {
+    const target = Number(targetDrawId), tally = Object.fromEntries(RULES[market].map(r => [r, [0, 0]]));
+    const byId = new Map((Array.isArray(draws) ? draws : []).map(d => [Number(d?.id), d]));
+    for (let id = target - REPLAY; id < target; id++) {
+        const balls = ballsOf(byId.get(id));
+        if (!balls) continue;
+        if (!cache.has(id)) cache.set(id, fromDraws(draws, id));
+        const stats = cache.get(id);
+        if (!stats.available) continue;
+        for (const rule of RULES[market]) {
+            const chosen = pick(market, rule, stats, id);
+            if (chosen === null) continue;
+            tally[rule][1]++; if (judge(market, chosen, balls) === 'L') tally[rule][0]++;
+        }
+    }
+    return tally;
+}
+
+// The rule to switch to: the other rule with the lowest loss rate (30+ results; list order breaks
+// ties), else the next rule in the list.
+function nextRule(market, current, tally) {
+    const others = RULES[market].filter(r => r !== current);
+    let best = null, bestRate = Infinity;
+    for (const rule of others) {
+        const [losses, judged] = tally?.[rule] || [0, 0];
+        if (judged >= MIN_JUDGED && losses / judged < bestRate - 1e-12) { best = rule; bestRate = losses / judged; }
+    }
+    if (best) return best;
+    const i = RULES[market].indexOf(current);
+    return RULES[market][(i + 1) % RULES[market].length];
+}
+
+function freshState() {
+    return { lastDrawId: 0, markets: Object.fromEntries(MARKETS.map(m => [m, { rule: DEFAULT[m], run: 0, runs: [] }])), switches: [] };
+}
+// The longest losing run that ended within the last 100 draws up to drawId (and at least MIN_RECORD - 1).
+// runs: [[drawId the run ended on, length]].
+const record = (m, drawId) => Math.max(MIN_RECORD - 1, ...m.runs.filter(([end]) => end > drawId - WINDOW).map(([, length]) => length));
+
+// Brings the state up to date with settled results and returns { state, switched }.
+// results: [{ drawId, outcomes: { market: 'WIN' | 'LOSS' | other } }], any order; only
+// results after state.lastDrawId are used, up to the first one that is not settled yet.
+// draws: the collector's draws, for replays; targetDrawId: the draw about to be predicted.
+// seed: true on the first run without a saved state: today's runs are counted, nothing switches.
+function update(saved, results, draws, targetDrawId, { seed = false } = {}) {
+    const state = clean(saved) ? JSON.parse(JSON.stringify(clean(saved))) : freshState();
+    const switched = [];
+    const ordered = (Array.isArray(results) ? results : []).filter(r => Number(r?.drawId) > state.lastDrawId)
+        .sort((a, b) => a.drawId - b.drawId);
+    const replays = {}, cache = new Map();
+    for (const r of ordered) {
+        if (!r.outcomes) break;
+        const id = Number(r.drawId);
+        for (const market of MARKETS) {
+            const m = state.markets[market], outcome = r.outcomes[market];
+            if (outcome === 'WIN') { if (m.run) m.runs.push([id, m.run]); m.run = 0; }
+            if (outcome !== 'LOSS') continue;
+            m.run++;
+            const longest = record(m, id);
+            if (seed || m.run <= longest) continue;
+            const tally = replays[market] ||= replay(draws, targetDrawId, market, cache);
+            const to = nextRule(market, m.rule, tally);
+            switched.push({ market, drawId: Number(targetDrawId), afterDrawId: id, from: m.rule, to, run: m.run, longest, tally });
+            m.runs.push([id, m.run]); m.run = 0; m.rule = to;
+        }
+        state.lastDrawId = id;
+    }
+    for (const market of MARKETS) state.markets[market].runs = state.markets[market].runs.filter(([end]) => end > state.lastDrawId - WINDOW).slice(-500);
+    state.switches = [...state.switches, ...switched].slice(-50);
+    return { state, switched };
+}
+
+// The live picks for one draw under the chosen rules, in the shapes computePredictions uses.
+function picks(ownStats, targetDrawId, rules = DEFAULT) {
+    const get = market => pick(market, RULES[market].includes(rules?.[market]) ? rules[market] : DEFAULT[market], ownStats, targetDrawId);
+    return { betzero: get('betzero'), betzeroSingle: get('betzeroSingle')?.[0] ?? null, bet49: get('bet49'),
+        rainbow: get('rainbow'), totalColor1: get('totalColor1'), totalColor: get('totalColor'), hilo: get('hilo') };
+}
+
+const tallyOf = (market, t) => t && typeof t === 'object' ? Object.fromEntries(RULES[market]
+    .filter(r => Array.isArray(t[r]) && t[r].length === 2 && t[r].every(x => Number.isSafeInteger(x) && x >= 0 && x <= REPLAY))
+    .map(r => [r, [t[r][0], t[r][1]]])) : {};
+const count = v => Number.isSafeInteger(v) && v >= 0 && v <= 100000 ? v : null;     // runs and lengths
+const drawNumber = v => Number.isSafeInteger(v) && v >= 0 ? v : null;               // draw ids are in the millions
+function cleanSwitch(x) {
+    if (!x || !MARKETS.includes(x.market) || !RULES[x.market].includes(x.from) || !RULES[x.market].includes(x.to)) return null;
+    const drawId = drawNumber(x.drawId), run = count(x.run), longest = count(x.longest);
+    if (drawId === null || run === null || longest === null) return null;
+    return { market: x.market, drawId, afterDrawId: drawNumber(x.afterDrawId), from: x.from, to: x.to, run, longest, tally: tallyOf(x.market, x.tally) };
+}
+
+// The worker's saved state, checked; null if unusable.
+function clean(value) {
+    if (!value || typeof value !== 'object' || !value.markets) return null;
+    const lastDrawId = drawNumber(value.lastDrawId);
+    if (lastDrawId === null) return null;
+    const markets = {};
+    for (const market of MARKETS) {
+        const m = value.markets[market] || {};
+        markets[market] = { rule: RULES[market].includes(m.rule) ? m.rule : DEFAULT[market], run: count(m.run) ?? 0,
+            runs: Array.isArray(m.runs) ? m.runs.filter(x => Array.isArray(x) && drawNumber(x[0]) !== null && count(x[1])).map(x => [x[0], x[1]]).slice(-500) : [] };
+    }
+    return { lastDrawId, markets, switches: (Array.isArray(value.switches) ? value.switches : []).map(cleanSwitch).filter(Boolean).slice(-50) };
+}
+
+// What a prediction record keeps: each market's rule, its losing run and the run it must beat,
+// and the switches made just before this prediction. Safe to copy into public records.
+function forRecord(state, switched = []) {
+    const s = clean(state);
+    if (!s) return null;
+    return { rules: Object.fromEntries(MARKETS.map(m => [m, s.markets[m].rule])),
+        runs: Object.fromEntries(MARKETS.map(m => [m, [s.markets[m].run, record(s.markets[m], s.lastDrawId)]])),
+        switched: (switched || []).map(cleanSwitch).filter(Boolean) };
+}
+function cleanRecord(value) {
+    if (!value || typeof value !== 'object') return null;
+    const rules = {}, runs = {};
+    for (const market of MARKETS) {
+        if (RULES[market].includes(value.rules?.[market])) rules[market] = value.rules[market];
+        const r = value.runs?.[market];
+        if (Array.isArray(r) && r.length === 2 && count(r[0]) !== null && count(r[1]) !== null) runs[market] = [r[0], r[1]];
+    }
+    return { rules, runs, switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
+}
+
+module.exports = { WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };

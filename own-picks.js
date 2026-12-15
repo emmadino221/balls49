@@ -79,4 +79,4 @@ function highLow(ownStats, targetDrawId) {
     return h === l ? null : h > l ? 'HIGH' : 'LOW';
 }
 
-module.exports = { BETZERO_STRATEGY, betzero, betzeroSingle, bet49, colours, highLow, coldest, hottest };
+module.exports = { BETZERO_STRATEGY, betzero, betzeroSingle, bet49, colours, highLow, coldest, hottest, usable };

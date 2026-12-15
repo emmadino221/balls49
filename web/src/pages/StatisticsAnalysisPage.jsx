@@ -1,23 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 
-// Every prediction from this time on uses the new rules (own-picks.js) on our own statistics
-// (deployed 15 December 2026, 14:35 Nigeria time). Our own statistics began at 11:32 that day.
+// Fixed rules on our own statistics went live on 15 December 2026, 14:35 Nigeria time. Once rule
+// switching (adaptive-rules.js) is live, the page counts from the first full hour after it started,
+// which the loss review reports; until then it counts from the fixed rules.
 export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 13, 35);
 
-// The rules in own-picks.js. One idea: numbers that come out often are expected to come out,
-// numbers that rarely come out to stay away, and the colour that has won least to win.
+// The rules each market can use (adaptive-rules.js). A market switches rule when its losing run
+// beats its longest in the last 100 draws; the first rule listed is where each market starts.
 const RULES = [
-  ['BetZero', 'The 4 numbers that came out least in the last 100 draws today.'],
-  ['BetZero Single', 'The number that came out least in the last 100 draws today.'],
-  ['Bet49', 'The number that came out most in the last 100 draws today.'],
-  ['Rainbow, Winning Color', 'The colour with the fewest wins in our colour totals (last 100 draws today).'],
-  ['Total Color 3-way', 'The two colours with the fewest wins, plus No Winning Color.'],
-  ['High / Low', 'The side, HIGH or LOW, that came up more often in the last 100 draws today.'],
+  ['BetZero, BetZero Single', 'The numbers that came out least, the numbers that came out most, or the last draw\'s numbers (in the last 100 draws today).'],
+  ['Bet49', 'The number that came out most, the number that came out least, or one of the last draw\'s numbers.'],
+  ['Rainbow, Winning Color', 'The colour with the fewest wins, the colour with the most wins, or the colour that won the last draw.'],
+  ['Total Color 3-way', 'The two colours with the fewest wins or the two with the most, plus No Winning Color.'],
+  ['High / Low', 'The side that came up more often, the side that came up less often, or the side of the last draw.'],
+  ['When the rule changes', 'When a market loses more times in a row than its longest losing run in the last 100 draws, the other rules are replayed on those 100 draws, and the one that lost least takes over.'],
 ];
 
 export default function StatisticsAnalysisPage({ session }) {
+  const [rulesSince, setRulesSince] = useState(null);
+  const since = rulesSince ?? OWN_STATISTICS_SINCE;
   if (session?.checking) return <main className="page-wrap"><section className="content-card" role="status">Checking owner session…</section></main>;
   if (!session?.admin) return <main className="page-wrap"><section className="content-card">
     <span className="overline">OWNER ONLY</span><h1>Owner sign-in required</h1>
@@ -28,17 +31,19 @@ export default function StatisticsAnalysisPage({ session }) {
       <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(30px, 4vw, 46px)', letterSpacing: '-.05em' }}>Statistics Analysis</h1>
       <p style={{ maxWidth: 760, margin: 0, color: 'var(--muted)', lineHeight: 1.65 }}>
         Every prediction now comes from statistics we calculate ourselves from Bet9ja's draws. Nothing is requested from Bet9ja's
-        statistics any more. This page counts only predictions made with the new rules (from 15 December, 14:35 Nigeria time), so you can watch their results build up.</p>
+        statistics any more. This page counts only {rulesSince
+          ? <>predictions made since rule switching started (from {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(rulesSince)} Nigeria time)</>
+          : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
     </section>
-    <MarketDashboard since={OWN_STATISTICS_SINCE} />
-    <LossReview since={OWN_STATISTICS_SINCE} />
+    <MarketDashboard since={since} />
+    <LossReview since={since} onRulesSince={setRulesSince} />
     <section className="content-card" aria-labelledby="rules-title">
       <span className="overline">HOW EACH PICK IS MADE</span><h2 id="rules-title">The rules behind the numbers</h2>
       <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>
         {RULES.map(([name, rule]) => <div key={name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 260px) 1fr', gap: 12 }}>
           <dt style={{ fontWeight: 600 }}>{name}</dt><dd style={{ margin: 0, color: 'var(--muted)' }}>{rule}</dd></div>)}
       </dl>
-      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws.</p>
+      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws, and switching rules after a long losing run reacts to what just happened rather than predicting what comes next.</p>
     </section>
   </main>;
 }

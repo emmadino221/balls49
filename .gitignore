@@ -24,6 +24,7 @@ extension-users.json.*
 draws.json
 predictions.json
 last_prediction.json
+adaptive_rules.json
 streaks.json
 win_steps.json
 ml_streaks.json

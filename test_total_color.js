@@ -103,7 +103,7 @@ test('the generator builds every colour pick from our own colour totals', () => 
     const start = source.indexOf('function computePredictions(');
     const end = source.indexOf('\nfunction processUpdates', start);
     assert.ok(start >= 0 && end > start);
-    const context = vm.createContext({ totalColor3WayPrediction, ownPicks: require('./own-picks') });
+    const context = vm.createContext({ totalColor3WayPrediction, ownPicks: require('./own-picks'), adaptiveRules: require('./adaptive-rules') });
     vm.runInContext(source.slice(start, end), context);
     const stats = colourTotals => ({ source: 'OWN_DRAWS', sourceDrawId: 100, available: true, reason: null,
         colourTotals: { black: 5, windowSize: 80, ...colourTotals }, highLow: { h: 4, l: 6, drawsCounted: 80 },
@@ -136,6 +136,14 @@ test('the generator builds every colour pick from our own colour totals', () => 
     assert.equal(missing.betzeroSinglePick, 'SKIP');
     assert.equal(missing.bet49Pick.length, 0);
     assert.match(missing.rbSkipReason, /MISSING_DRAWS/);
+    // The block's chosen rules change the picks: most wins for Rainbow, both most-won colours for 3-way, minority side.
+    const switched = context.computePredictions({ data: { draws: [] } }, stats({ red: 30, blue: 25, green: 20 }), 101,
+        { rainbow: 'MOST_WINS', totalColor: 'MOST_PAIR', hilo: 'MINORITY' });
+    assert.equal(switched.topColor.name, 'red');
+    assert.deepEqual([...switched.totalColor1Pred.top1], ['green']);     // no rule given: its default
+    assert.deepEqual(getTotalColorTargets(switched.totalColorPred), ['blue', 'red', 'black']);
+    assert.equal(switched.sumRange, 'HIGH');
+    assert.equal(switched.brainData.rainbow.rule, 'MOST_WINS');
 });
 
 function extensionHarness({ missingButton = null, placementSuccess = true } = {}) {
