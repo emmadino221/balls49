@@ -1,9 +1,9 @@
 import React from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
 
-// Every prediction from this time on uses our own statistics from Bet9ja's draws
-// (BetZero Lab cleared and switched over, 15 December 2026, 11:32 Nigeria time).
-export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 10, 32);
+// Every prediction from this time on uses the new rules (own-picks.js) on our own statistics
+// (deployed 15 December 2026, 14:35 Nigeria time). Our own statistics began at 11:32 that day.
+export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 13, 35);
 
 // The rules in own-picks.js. One idea: numbers that come out often are expected to come out,
 // numbers that rarely come out to stay away, and the colour that has won least to win.
@@ -27,7 +27,7 @@ export default function StatisticsAnalysisPage({ session }) {
       <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(30px, 4vw, 46px)', letterSpacing: '-.05em' }}>Statistics Analysis</h1>
       <p style={{ maxWidth: 760, margin: 0, color: 'var(--muted)', lineHeight: 1.65 }}>
         Every prediction now comes from statistics we calculate ourselves from Bet9ja's draws. Nothing is requested from Bet9ja's
-        statistics any more. This page counts only predictions made since the switch, so you can watch the new results build up.</p>
+        statistics any more. This page counts only predictions made with the new rules (from 15 December, 14:35 Nigeria time), so you can watch their results build up.</p>
     </section>
     <MarketDashboard since={OWN_STATISTICS_SINCE} />
     <section className="content-card" aria-labelledby="rules-title">
@@ -36,7 +36,7 @@ export default function StatisticsAnalysisPage({ session }) {
         {RULES.map(([name, rule]) => <div key={name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 260px) 1fr', gap: 12 }}>
           <dt style={{ fontWeight: 600 }}>{name}</dt><dd style={{ margin: 0, color: 'var(--muted)' }}>{rule}</dd></div>)}
       </dl>
-      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. These rules replaced the earlier ones on 15 December; results from before the server update use the earlier rules. Draws are random: no rule here beat luck on our past draws.</p>
+      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws.</p>
     </section>
   </main>;
 }

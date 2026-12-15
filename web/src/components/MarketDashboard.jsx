@@ -4,7 +4,7 @@ import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const TIME_API = HISTORY_API.replace(/public-history(?:\?.*)?$/, 'public-time-history');
-const RANGES = [['since', 'Since the switch'], [7, 'Last 7 days'], [1, 'Today']];
+const RANGES = [['since', 'Since the new rules'], [7, 'Last 7 days'], [1, 'Today']];
 const pct = v => v === null || v === undefined ? '—' : `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
 const time = t => t ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' }).format(t) : '—';
 const dayLabel = d => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${d}T00:00:00Z`));
@@ -168,7 +168,7 @@ export default function MarketDashboard({ since }) {
         <small>{report.best ? `${pct(report.best.winRate)} vs luck ${pct(report.best.luckRate)}` : 'needs 30 results'}</small></div>
       <div className="md-kpi"><span>Longest losing run now</span><strong>{report.longestRunNow?.losingRunNow ? `${report.longestRunNow.losingRunNow} in a row` : 'None'}</strong>
         <small>{report.longestRunNow?.losingRunNow ? report.longestRunNow.name : 'every market won its last result'}</small></div>
-      <div className="md-kpi"><span>Data since the switch</span><strong>{sinceDays < 1 ? `${Math.floor(sinceDays * 24)} hours` : `${sinceDays.toFixed(1).replace(/\.0$/, '')} days`}</strong>
+      <div className="md-kpi"><span>Data since the new rules</span><strong>{sinceDays < 1 ? `${Math.floor(sinceDays * 24)} hours` : `${sinceDays.toFixed(1).replace(/\.0$/, '')} days`}</strong>
         <small>from {time(since)}{sinceDays > 90 ? ' (last 90 days kept)' : ''}</small></div>
     </div>
 
