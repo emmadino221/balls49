@@ -1,3 +1,4 @@
+import MarketDashboard from '../components/MarketDashboard.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import { useBetZeroLive } from './useBetZeroLive';
@@ -489,13 +490,17 @@ export default function BetZeroLabPage({ session }) {
     <section className="betzero-hero">
       <div><span className="overline">OWNER-ONLY · RESEARCH</span>
         <h1>BetZero Strategy Lab</h1>
-        <p>Your predictions, results and research tests in one place.</p></div>
+        <p>How every prediction is doing, plus your research tools, in one place.</p></div>
       <span className="betzero-hero-pill" role="note">Experimental · no bets are placed · results do not guarantee profit</span>
     </section>
 
     {error && <div className="betzero-message is-error" role="alert">{error}</div>}
     {notice && <div className="betzero-message is-success" role="status">{notice}</div>}
 
+    <MarketDashboard statistics={overview?.numberStatistics} />
+
+    <div className="betzero-tools-heading"><span className="overline">BETZERO LAB</span><h2>Lab tools</h2>
+      <p>Live draw, your research picks, strategy tests and settings.</p></div>
     {loading && !overview && <section className="content-card" role="status">Loading lab data…</section>}
     <section className="betzero-live-monitor" aria-labelledby="live-draw-title" aria-busy={live.refreshing}>
       <div className="betzero-live-body">

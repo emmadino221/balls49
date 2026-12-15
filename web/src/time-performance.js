@@ -1,6 +1,6 @@
 // Descriptive only. Legacy provider dates use Nigeria time; truncated minutes
 // are never interpreted as complete timestamps. Their date/hour bucket survives.
-function historyTime(raw) {
+export function historyTime(raw) {
   if(typeof raw!=='string')return null;
   if(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
     const time=Date.parse(raw);return Number.isFinite(time)?{time,hourOnly:false}:null;
