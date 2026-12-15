@@ -4,6 +4,7 @@ import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const CLOCK_API = import.meta.env.VITE_CLOCK_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-clock');
+const PREDICTION_API = import.meta.env.VITE_LIVE_PREDICTION_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-current-prediction');
 const SHOWN = 12;
 const OUTCOME_MARK = { WIN: 'W', LOSS: 'L', SKIP: '–' };
 const OUTCOME_TEXT = { WIN: 'won', LOSS: 'lost', SKIP: 'skipped' };
@@ -18,6 +19,35 @@ function winningColour(balls) {
   const top = Math.max(...Object.values(count));
   const leaders = Object.keys(count).filter(c => count[c] === top);
   return leaders.length === 1 ? leaders[0] : 'black';
+}
+
+const Ball = ({ n }) => <span className={`ball-number ball-${ballColour(n)}`} title={n === 49 ? '49 (no colour)' : `${n} ${ballColour(n)}`}>{n}</span>;
+const Colour = ({ c }) => <span className={`ld-colour is-${c}`}><i />{c}</span>;
+const nums = v => (Array.isArray(v) ? v : [v]).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 49);
+const skipped = <span className="md-muted">Skips this draw</span>;
+
+// One market's pick for the next draw, as the predictions page gives it.
+function Pick({ market, p }) {
+  if (p === undefined) return <span className="md-muted">…</span>;
+  if (market === 'betzero' || market === 'betzeroSingle') {
+    const list = nums(p);
+    return list.length ? <><span className="ld-balls">{list.map(n => <Ball key={n} n={n} />)}</span><small>{list.length > 1 ? 'none of these to come out' : 'must not come out'}</small></> : skipped;
+  }
+  if (market === 'bet49') {
+    const list = nums(p);
+    return list.length ? <><span className="ld-balls">{list.map(n => <Ball key={n} n={n} />)}</span><small>to come out</small></> : skipped;
+  }
+  if (market === 'rainbow') return p && p !== 'SKIP' ? <><Colour c={String(p).toLowerCase()} /><small>2 or more balls of this colour</small></> : skipped;
+  if (market === 'totalColor1') {
+    const c = p?.status === 'ACTIVE' ? p.top1?.[0] : null;
+    return c ? <><Colour c={String(c).toLowerCase()} /><small>wins the draw</small></> : skipped;
+  }
+  if (market === 'totalColor') {
+    const list = p?.status === 'ACTIVE' ? (p.topColors || []).map(c => String(c).toLowerCase()) : [];
+    return list.length ? <><span className="ld-colours">{list.map(c => <Colour key={c} c={c} />)}</span>{p.noWinColor && <small>{String(p.noWinColor).toLowerCase()} left out</small>}</> : skipped;
+  }
+  if (market === 'hilo') return p && p !== 'SKIP' ? <><strong>{String(p)[0] + String(p).slice(1).toLowerCase()}</strong><small>{p === 'HIGH' ? 'total above 151' : 'total 148 or less'}</small></> : skipped;
+  return null;
 }
 
 function countdown(seconds) {
@@ -39,6 +69,7 @@ export default function LiveDraws({ onNewDraw }) {
   const [now, setNow] = useState(Date.now());
   const [draws, setDraws] = useState([]);
   const [error, setError] = useState('');
+  const [picks, setPicks] = useState(null);   // { drawId, markets: { market: pick } }
   const latest = useRef(0), clockDraw = useRef(0), reload = useRef(null);
   const onNew = useRef(onNewDraw);
   onNew.current = onNewDraw;
@@ -105,18 +136,54 @@ export default function LiveDraws({ onNewDraw }) {
     return () => { active = false; reload.current = null; clearTimeout(timer); controller?.abort(); };
   }, []);
 
+  // The next draw's picks: fetched for every market once the bot has made them for the draw the
+  // clock shows, then again when the clock moves on.
+  const openDraw = clock?.drawId || 0;
+  useEffect(() => {
+    if (!openDraw || picks?.drawId === openDraw) return undefined;
+    let active = true, timer;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const results = await Promise.all(MARKETS.map(async ([market]) => {
+          const url = new URL(PREDICTION_API, window.location.href);
+          url.searchParams.set('market', market);
+          const response = await fetch(url, { cache: 'no-store', credentials: 'include', signal: controller.signal });
+          if (!response.ok) throw new Error('Prediction feed unavailable');
+          return [market, (await response.json())?.prediction];
+        }));
+        const ready = results.filter(([, p]) => p && Number(p.drawId) === openDraw);
+        if (active && ready.length) setPicks({ drawId: openDraw, markets: Object.fromEntries(ready.map(([m, p]) => [m, p.predicted?.[m]])) });
+        if (active && ready.length === MARKETS.length) return;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+      if (active) timer = setTimeout(load, 3000);
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); controller.abort(); };
+  }, [openDraw, picks?.drawId]);
+  const showPicks = picks && picks.drawId === openDraw ? picks : null;
+
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const live = clock && now - clock.receivedAt < 15000;
 
   return <section className="md ld" aria-labelledby="ld-title">
     <div className="ld-top">
       <div><span className="overline">LIVE · UPDATES AFTER EVERY DRAW</span><h2 id="ld-title">Draw clock and latest draws</h2>
-        <p>The analysis below refreshes on its own each time a draw comes out.</p></div>
+        <p>The next draw's picks, the draws that came out, and the analysis below all refresh on their own after each draw.</p></div>
       <div className={`ld-clock${secondsLeft !== null && secondsLeft <= 10 ? ' is-final' : ''}`} aria-label="Time left until the next draw">
         <span>{clock ? `Next draw #${clock.drawId}` : 'Waiting for the live clock…'}</span>
         <strong aria-live="off">{countdown(secondsLeft)}</strong>
         <small className={live ? 'is-live' : ''}><i />{live ? 'LIVE' : 'CONNECTING'}</small>
       </div>
+    </div>
+    <div className="ld-picks" aria-labelledby="ld-picks-title">
+      <h3 id="ld-picks-title">Current predictions{openDraw ? ` for draw #${openDraw}` : ''}</h3>
+      <ul>
+        {MARKETS.map(([id, name]) => <li key={id}><span>{name}</span>
+          {showPicks ? <Pick market={id} p={showPicks.markets[id]} /> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
+      </ul>
     </div>
     {error && <p className="md-error" role="alert">{error} Showing the last draws loaded.</p>}
     <div className="md-table-wrap">
@@ -132,9 +199,9 @@ export default function LiveDraws({ onNewDraw }) {
             const side = range ? range[0].toUpperCase() + range.slice(1) : total > 151 ? 'High' : total <= 148 ? 'Low' : 'Mid';
             return <tr key={d.drawId} className={d.drawId === latest.current ? 'is-new' : ''}>
               <th scope="row">#{d.drawId}<small>{drawClock(d.drawDate)}</small></th>
-              <td><span className="ld-balls">{d.balls.map((n, i) => <span key={i} className={`ball-number ball-${ballColour(n)}`} title={n === 49 ? '49 (no colour)' : `${n} ${ballColour(n)}`}>{n}</span>)}</span></td>
+              <td><span className="ld-balls">{d.balls.map((n, i) => <Ball key={i} n={n} />)}</span></td>
               <td>{total}<small>{side}</small></td>
-              <td><span className={`ld-colour is-${colour}`}><i />{colour}</span></td>
+              <td><Colour c={colour} /></td>
               {MARKETS.map(([id, name]) => {
                 const outcome = d.result?.[id];
                 const mark = OUTCOME_MARK[outcome];

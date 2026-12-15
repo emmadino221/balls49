@@ -131,3 +131,10 @@
 .ld-table tr.is-new { background: color-mix(in srgb, var(--success) 6%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .ld-table tr.is-new { animation: ld-in .6s ease-out; } }
 @keyframes ld-in { from { background: color-mix(in srgb, var(--success) 22%, transparent); } }
+.ld-picks h3 { margin: 0 0 10px; font-size: 16px; }
+.ld-picks ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ld-picks li { display: grid; align-content: start; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, var(--line)); }
+.ld-picks li > span:first-child { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.ld-picks li small { color: var(--muted); font-size: 12px; }
+.ld-picks li strong { font-size: 18px; }
+.ld-colours { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
