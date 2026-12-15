@@ -73,10 +73,6 @@
 .md-foot { font-size: 12px; }
 .md .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.betzero-tools-heading { display: grid; gap: 4px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
-.betzero-tools-heading h2 { margin: 4px 0 0; font-size: 22px; }
-.betzero-tools-heading p { margin: 0; color: var(--muted); }
-
 @media (max-width: 640px) {
   .md { padding: 15px; border-radius: 14px; }
   .md-kpi strong { font-size: 20px; }

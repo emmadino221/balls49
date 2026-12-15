@@ -30,7 +30,7 @@ export const moreNavigation = [
 export const adminNavigation = [
   { path: 'automation-monitor.html', page: 'automation-monitor', label: 'Automation Monitor', icon: 'monitor' },
   { path: 'virtual-monitor.html', page: 'virtual-monitor', label: 'Virtual Football Monitor', icon: 'virtual' },
-  { path: 'betzero-lab.html', page: 'betzero-lab', label: 'BetZero Testing Lab', icon: 'analytics' },
+  { path: 'statistics-analysis.html', page: 'statistics-analysis', label: 'Statistics Analysis', icon: 'analytics' },
 ];
 
 const pageTitles = {
@@ -40,7 +40,7 @@ const pageTitles = {
   automation: 'Automation & Settings',
   'automation-monitor': 'Automation Monitor',
   'virtual-monitor': 'Virtual Football Monitor',
-  'betzero-lab': 'BetZero Strategy Lab',
+  'statistics-analysis': 'Statistics Analysis',
   calculator: 'Martingale Calculator',
   contact: 'Contact',
   football: 'Real Football',

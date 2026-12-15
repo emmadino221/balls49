@@ -1,5 +1,13 @@
 # Own statistics (Streak 1 v4, colour and High/Low)
 
+> **Update, 15 December 2026 (later): the BetZero Lab is removed.** The worker now makes every
+> live pick itself (`own-picks.js`) from our own statistics (`own-draw-statistics.js`), with the
+> same rules as Streak 1 v4, Smallest +10 and MIN/MAX v2. It no longer requests any Bet9ja
+> statistics, so the "Check against Bet9ja" comparison below has ended. The owner-only
+> **Statistics Analysis** page (`statistics-analysis.html`) shows every market's results since
+> the switch; per-draw results are now kept 90 days (`time-history.js`). The Lab sections below
+> are history.
+
 Local implementation, 15 December 2026. Not yet deployed; see "Deployment" below.
 
 ## What changed

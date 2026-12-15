@@ -10,7 +10,7 @@ test('serves the BetZero lab page from the static website allowlist', async () =
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-site-static-'));
     try {
         fs.writeFileSync(path.join(directory, 'index.html'), '<main>Home</main>');
-        fs.writeFileSync(path.join(directory, 'betzero-lab.html'), '<main>BetZero lab</main>');
+        fs.writeFileSync(path.join(directory, 'statistics-analysis.html'), '<main>Statistics analysis</main>');
         const serve = createSiteStaticHandler(directory);
         const headers = {};
         let body = '';
@@ -22,10 +22,10 @@ test('serves the BetZero lab page from the static website allowlist', async () =
             end(value) { body = value?.toString() || ''; }
         };
 
-        assert.equal(await serve({ method: 'GET' }, response, new URL('https://example.test/betzero-lab.html')), true);
+        assert.equal(await serve({ method: 'GET' }, response, new URL('https://example.test/statistics-analysis.html')), true);
         assert.equal(response.statusCode, 200);
         assert.equal(headers['Content-Type'], 'text/html; charset=utf-8');
-        assert.equal(body, '<main>BetZero lab</main>');
+        assert.equal(body, '<main>Statistics analysis</main>');
     } finally {
         fs.rmSync(directory, { recursive: true, force: true });
     }

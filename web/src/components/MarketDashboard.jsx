@@ -4,7 +4,7 @@ import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const TIME_API = HISTORY_API.replace(/public-history(?:\?.*)?$/, 'public-time-history');
-const RANGES = [[1, 'Today'], [7, '7 days'], [30, '30 days']];
+const RANGES = [['since', 'Since the switch'], [7, 'Last 7 days'], [1, 'Today']];
 const pct = v => v === null || v === undefined ? '—' : `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
 const time = t => t ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' }).format(t) : '—';
 const dayLabel = d => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${d}T00:00:00Z`));
@@ -101,12 +101,13 @@ function RunChart({ summary }) {
   </div>;
 }
 
-export default function MarketDashboard({ statistics }) {
+// since: start (ms) of the data to analyse, the switch to our own statistics. History is kept 90 days.
+export default function MarketDashboard({ since }) {
   const [records, setRecords] = useState([]);
   const [picks, setPicks] = useState(new Map());
   const [loadedAt, setLoadedAt] = useState(null);
   const [error, setError] = useState('');
-  const [days, setDays] = useState(7);
+  const [days, setDays] = useState('since');
   const [market, setMarket] = useState('betzero');
   const kept = useRef(new Map()), lastDraw = useRef(0);
 
@@ -117,9 +118,9 @@ export default function MarketDashboard({ statistics }) {
       controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
-        // First load brings 30 days; later refreshes ask only for newer draws.
+        // First load brings everything kept (90 days); later refreshes ask only for newer draws.
         const [history, today] = await Promise.all([
-          fetch(`${TIME_API}?days=30&after=${lastDraw.current}`, { credentials: 'include', cache: 'no-store', signal: controller.signal }),
+          fetch(`${TIME_API}?days=90&after=${lastDraw.current}`, { credentials: 'include', cache: 'no-store', signal: controller.signal }),
           fetch(`${HISTORY_API}?limit=60`, { credentials: 'include', cache: 'no-store', signal: controller.signal }),
         ]);
         if (!history.ok) throw new Error('Could not load the prediction history.');
@@ -146,10 +147,10 @@ export default function MarketDashboard({ statistics }) {
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); document.removeEventListener('visibilitychange', visible); };
   }, []);
 
-  const report = useMemo(() => dashboard(records, { days, now: loadedAt || Date.now() }), [records, days, loadedAt]);
+  const now = loadedAt || Date.now();
+  const report = useMemo(() => dashboard(records, days === 'since' ? { since, now } : { days, since, now }), [records, days, since, now]);
   const selected = report.markets.find(m => m.market === market) || report.markets[0];
-  const agreement = statistics?.agreement;
-  const compared = agreement ? (agreement.matches || 0) + (agreement.differences || 0) : 0;
+  const sinceDays = since ? Math.max(0, (now - since) / 86400000) : 0;
 
   return <section className="md" aria-labelledby="md-title">
     <div className="md-head">
@@ -167,8 +168,8 @@ export default function MarketDashboard({ statistics }) {
         <small>{report.best ? `${pct(report.best.winRate)} vs luck ${pct(report.best.luckRate)}` : 'needs 30 results'}</small></div>
       <div className="md-kpi"><span>Longest losing run now</span><strong>{report.longestRunNow?.losingRunNow ? `${report.longestRunNow.losingRunNow} in a row` : 'None'}</strong>
         <small>{report.longestRunNow?.losingRunNow ? report.longestRunNow.name : 'every market won its last result'}</small></div>
-      <div className="md-kpi"><span>Our statistics vs Bet9ja</span><strong>{compared ? pct(agreement.matches / compared) : '—'}</strong>
-        <small>{compared ? `${agreement.matches.toLocaleString()} of ${compared.toLocaleString()} draws match` : 'no comparison yet'}</small></div>
+      <div className="md-kpi"><span>Data since the switch</span><strong>{sinceDays < 1 ? `${Math.floor(sinceDays * 24)} hours` : `${sinceDays.toFixed(1).replace(/\.0$/, '')} days`}</strong>
+        <small>from {time(since)}{sinceDays > 90 ? ' (last 90 days kept)' : ''}</small></div>
     </div>
 
     <div className="md-table-wrap">

@@ -1,9 +1,9 @@
 'use strict';
-// Per-draw market outcomes kept for 30 days for the Time Analysis page. The public prediction
+// Per-draw market outcomes kept for 90 days for the Time Analysis and Statistics Analysis pages. The public prediction
 // history is cleared every Nigeria midnight, so on its own it could never show the last 7 or 30
 // days; this table is not cleared by that reset.
 const MARKETS = ['betzero', 'betzeroSingle', 'bet49', 'rainbow', 'hilo', 'totalColor', 'totalColor1'];
-const KEEP_DAYS = 31;
+const KEEP_DAYS = 91;
 const DAY = 86400000;
 const CODE = { WIN: 'W', LOSS: 'L', SKIP: 'S' };   // anything else is stored as P (unresolved)
 

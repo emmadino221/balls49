@@ -3,6 +3,7 @@
 Reviewed: **15 November 2026**, local Balls49 source baseline **0336076**.
 Local update 17 November: main BetZero now uses [Streak 1](43-main-betzero-streak-one.md).
 Local update 15 December: Streak 1 v4.0.0 uses [our own number statistics](47-own-number-statistics.md), not Bet9ja's. Colour totals and the High/Low streak are also our own (`own-draw-statistics.js`); the worker requests only Bet9ja's number statistics, for comparison.
+Local update 15 December (later): the BetZero Lab is removed. BetZero, BetZero Single and High/Low are made by the worker itself; nothing is requested from Bet9ja's statistics. Sections 3 and the research-worker notes below describe the retired Lab.
 Main BetZero requires exactly four qualifiers and skips fewer; this is not a deployment record.
 This is a documentation and targeted source review, not a live VPS audit or a
 fresh regression-test report. Saved strategy settings and deployed revisions
@@ -17,8 +18,7 @@ cannot be inferred from source defaults or old reports.
 | Website service | Account/admin APIs, stored public feed, automation bridge, research and football | `bot.js` in public mode, `site-*.js`, `automation-bridge.js` |
 | Website UI | React/Vite routes, dashboards and same-origin API client | `web/src/` |
 | Balls49 extension | Game-page interaction, execution receipts and telemetry | `balls49-extension/` |
-| BetZero Lab | Versioned research predictions, statistics, simulations and reconciliation | `betzero-*.js` |
-| Research worker | Bounded asynchronous backtests, separate from the prediction worker | `betzero-worker.js`, `betzero-jobs.js` |
+| BetZero Lab | **Removed 15 December 2026.** Live picks are made by the worker from our own statistics (`own-picks.js`, `own-draw-statistics.js`). Old Lab tables stay in the website database unused. | — |
 | Real football | Provider cache, model, saved predictions and combinations | `football-service.js`, `football-model.js`, `football-tickets.js` |
 | Virtual football | Separate Python generator, models, publisher and extension | sibling `virtual 2 mobile/` repository |
 
@@ -43,11 +43,11 @@ These are source-backed rules, not claims about predictive accuracy.
 | Market | Current selection |
 | --- | --- |
 | Bet49 | `predictBet49SmallestAdd10`: minimum of the immediately preceding valid six-ball draw +10; one number; no initial wrapping; invalid/missing/conflicting input or overflow skips. Wins on appearance. |
-| BetZero | `predictBetZeroFromLab`: copies the saved Lab Streak 1 v4.0.0 prediction (our own statistics; see [47](47-own-number-statistics.md)) for the exact draw. The worker still accepts a v3.0.0 record during the update. Requires an enabled, pending, unexpired Lab record with exactly four selections; otherwise skips. Wins when all selected numbers are absent. |
+| BetZero | `own-picks.betzero`: the four lowest numbers whose streak is exactly 1 in our own number streaks (Bet9ja's rule, calculated from the collector's draws; see [47](47-own-number-statistics.md)). Fewer than four, or statistics unavailable, skips. |
 | Rainbow | Majority color of the legacy internal multi-number Bet49 pool, not the new published single-number Bet49 pick. A tie or unavailable pool skips. |
 | Total Color 3-way | Internal ranked colors plus No Winning Color. |
 | Winning Color | First ranked color from the shared internal color ranking. |
-| High/Low | MIN/MAX v2 method MIN gives HIGH; MAX gives LOW. Uses validated transmitted Lab state where usable, otherwise historical replay. See [42](42-high-low-follows-minmax.md). |
+| High/Low | MIN/MAX v2 method MIN gives HIGH; MAX gives LOW, replayed over the day's collector draws (the Lab state input is gone). See [42](42-high-low-follows-minmax.md). |
 
 The public product exposes six markets. Total Color 2-way is not a standalone
 prediction or history market; its ranked color data remains an internal input
@@ -57,7 +57,7 @@ Old algorithms may remain exported for historical/offline callers. Their presenc
 does not mean the main worker still issues those selections. Historical records
 retain their issued selections and should not be reinterpreted using today's rule.
 
-## 3. Research versions and isolation
+## 3. Research versions and isolation (retired with the Lab, 15 December 2026)
 
 | Strategy family | Versions / behavior |
 | --- | --- |

@@ -110,12 +110,10 @@ test('actual generator builds three-way from the active two-way prediction', () 
         predictBet49,
         predictHighLowFromMinmax,
         singleColorPrediction,
-        labMinmaxState: null,
-        predictBetZeroFromLab: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }),
+        ownPicks: require('./own-picks'),
         predictBet49SmallestAdd10: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }),
         bet49Tracker: { predict: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }) },
-        betzeroSingle: require('./betzero-single'),
-        labBetzeroSingleRecord: null
+        betzeroSingle: require('./betzero-single')
     });
     vm.runInContext(source.slice(start, end), context);
     const predict = numbers => {

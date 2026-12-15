@@ -54,3 +54,13 @@ test('dashboard covers all seven markets and picks the best against luck', async
     assert.equal(report.longestRunNow.losingRunNow, 10);
     assert.throws(() => parseTimeHistory({}), /incomplete/);
 });
+
+test('since keeps only draws from the switch on', async () => {
+    const { parseTimeHistory, marketSummary, dashboard } = await load();
+    const records = parseTimeHistory({ markets: MARKETS, rows: [row(1, DAY1, 'W'), row(2, DAY2, 'L'), row(3, DAY2 + 60e3, 'W')] });
+    const since = DAY2 - 1000;
+    assert.equal(marketSummary(records, 'betzero', { since, now: DAY2 + 3600e3 }).settled, 2);
+    assert.equal(dashboard(records, { since, now: DAY2 + 3600e3 }).draws, 2);
+    // A day range cannot reach back before the switch either.
+    assert.equal(marketSummary(records, 'betzero', { days: 7, since, now: DAY2 + 3600e3 }).settled, 2);
+});

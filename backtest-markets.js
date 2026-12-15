@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 const { totalColor3WayPrediction, singleColorPrediction } = require('./total-color');
 const { predictHighLow, predictHighLowFromBet49, predictHighLowFromMinmax } = require('./high-low');
-const { predictBetZero, predictBetZeroStep10, predictBetZeroFromLab } = require('./betzero');
+const { predictBetZero, predictBetZeroStep10 } = require('./betzero');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
 
 const args = process.argv.slice(2);
@@ -52,8 +52,8 @@ const generator = source.slice(start, end);
 const replayPredictions = [];
 const context = vm.createContext({ getBallColor: color, totalColor3WayPrediction, singleColorPrediction,
     predictHighLow, predictHighLowFromBet49, predictHighLowFromMinmax, predictBet49, predictBet49SmallestAdd10, bet49Numbers,
-    predictBetZero, predictBetZeroStep10, predictBetZeroFromLab, predictionLog: replayPredictions, getDailyHistoryResetAt: () => 0,
-    labMinmaxState: null, getBet49Prediction: () => null, // Bet49 is outside this comparison; no persistent target state.
+    predictBetZero, predictBetZeroStep10, predictionLog: replayPredictions, getDailyHistoryResetAt: () => 0,
+    ownPicks: require('./own-picks'), betzeroSingle: require('./betzero-single'), getBet49Prediction: () => null, // Bet49 is outside this comparison; no persistent target state.
     bet49Tracker: { predict: () => ({ status: 'SKIP', numbers: [], reason: 'outside this comparison' }) } });
 vm.runInContext(generator, context, { timeout: 1000 });
 

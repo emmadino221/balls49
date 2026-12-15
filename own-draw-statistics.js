@@ -4,9 +4,11 @@
 // (docs/47-own-number-statistics.md):
 // - Colour totals: winning colour of each of the last 100 draws up to the source draw, counting
 //   only draws since the start of the Nigeria day. Ball 49 has no colour; a tie counts as black.
+// - Number streaks: each number's longest run of consecutive draws in the same window (Bet9ja's
+//   number statistics, btc 11090).
 // - High/Low streaks: longest run of HIGH (sum > 151) and LOW (sum <= 148) draws since the start of
 //   the Nigeria day, up to the source draw. A MID draw ends both runs.
-const { nigeriaDayStart } = require('./own-number-statistics');
+const { nigeriaDayStart, longestRuns } = require('./own-number-statistics');
 
 const SOURCE = 'OWN_DRAWS';
 const COLOUR_WINDOW = 100;
@@ -83,6 +85,8 @@ function fromDraws(draws, targetDrawId) {
     const window = day.slice(-COLOUR_WINDOW);
     for (const draw of window) colourTotals[winningColour(draw.balls)]++;
     colourTotals.windowSize = window.length;
+    // Bet9ja's number "strk" over the same window: each number's longest run of draws in a row.
+    const numberStreaks = longestRuns(window);
     colourTotals.windowFirstDrawId = window[0].id;
     const highLow = { h: 0, l: 0, drawsCounted: day.length, firstDrawId: day[0].id };
     let side = null, run = 0;
@@ -93,7 +97,7 @@ function fromDraws(draws, targetDrawId) {
         if (side !== 'm') highLow[side] = Math.max(highLow[side], run);
     }
     return { source: SOURCE, sourceDrawId, available: true, reason: null, detail: null,
-        dayStart: new Date(dayStart).toISOString(), colourTotals, highLow };
+        dayStart: new Date(dayStart).toISOString(), colourTotals, highLow, numberStreaks };
 }
 
 module.exports = { SOURCE, COLOUR_WINDOW, fromDraws, winningColour, highLowSide };

@@ -2,8 +2,7 @@
 // Our own number statistics must reproduce Bet9ja's strk rule (see own-number-statistics.js).
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const { DatabaseSync } = require('node:sqlite');
-const { createOwnStatistics, compute, longestRuns, nigeriaDayStart } = require('./own-number-statistics');
+const { compute, longestRuns, nigeriaDayStart } = require('./own-number-statistics');
 
 const MIDNIGHT = Date.UTC(2026, 11, 15, 23, 0, 0);           // 00:00 WAT on 16 December
 const value = (values, n) => values[n - 1];
@@ -55,21 +54,9 @@ test('missing draws, missing times and disputed results give no statistics', t =
     rows.set(101, { balls: [1, 2, 3, 4, 5, 6], time: NaN });
     assert.equal(compute(rows, 101).reason, 'SOURCE_RESULT_TIME_MISSING');
 
-    const db = new DatabaseSync(':memory:'); t.after(() => db.close());
-    db.exec(`CREATE TABLE betzero_lab_minmax_draws (draw_id INTEGER PRIMARY KEY, balls_json TEXT NOT NULL, observed_at INTEGER NOT NULL, conflicted INTEGER NOT NULL DEFAULT 0)`);
-    const own = createOwnStatistics(db);
-    for (let id = 1; id <= 3; id++) db.prepare('INSERT INTO betzero_lab_minmax_draws VALUES (?,?,?,0)').run(id, JSON.stringify([id, 10, 11, 12, 13, 14]), MIDNIGHT + id * 1000);
-    db.prepare('INSERT INTO betzero_lab_minmax_draws VALUES (0,?,?,0)').run('[40,41,42,43,44,45]', MIDNIGHT - 5000);
-    assert.equal(own.read(3).windowSize, 3);
-    assert.deepEqual(own.read(3).values.flatMap((v, i) => v === 3 ? [i + 1] : []), [10, 11, 12, 13, 14]);
-    // The worker's earlier result time wins over the archive time.
-    own.noteResultTime(1, MIDNIGHT - 1000); own.noteResultTime(1, MIDNIGHT + 9000);
-    assert.equal(own.read(3).windowFirstDrawId, 2);
-    db.prepare('UPDATE betzero_lab_minmax_draws SET conflicted=1 WHERE draw_id=2').run();
-    assert.equal(own.readDetailed(3).reason, 'MISSING_DRAWS_IN_WINDOW');
 });
 
-// Local check against the real Bet9ja export made by scripts/export-streak-samples.js (not committed).
+// Local check against a real Bet9ja export (output/streak-samples.json.gz, not committed).
 const EXPORT = path.join(__dirname, 'output', 'streak-samples.json.gz');
 test('matches the saved Bet9ja snapshots', { skip: !fs.existsSync(EXPORT) && 'no local Bet9ja export' }, () => {
     const data = JSON.parse(zlib.gunzipSync(fs.readFileSync(EXPORT)));

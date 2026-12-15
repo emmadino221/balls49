@@ -39,11 +39,17 @@ function verdict(n, wins, luckN, luckWins, luckSum, luckVar) {
   return { key: 'luck', text: 'Within luck', z };
 }
 
-// records: parseTimeHistory() output. days: 0 = everything kept, else the last `days` days.
-export function marketSummary(records, market, { days = 0, now = Date.now(), recent = 40 } = {}) {
-  const cutoff = days ? now - days * 86400000 : -Infinity;
+// Draws inside the chosen range: the last `days` days (0 = all kept) and, with `since`, only draws
+// from that time on. Draws without a usable time are kept only when no range is set.
+function inRange(r, { days = 0, since = null, now = Date.now() } = {}) {
+  const cutoff = Math.max(days ? now - days * 86400000 : -Infinity, since ?? -Infinity);
+  return r.time === null ? cutoff === -Infinity : r.time >= cutoff;
+}
+
+// records: parseTimeHistory() output.
+export function marketSummary(records, market, { days = 0, since = null, now = Date.now(), recent = 40 } = {}) {
   const rows = [...new Map(records.filter(r => r.drawId > 0).map(r => [r.drawId, r])).values()]
-    .filter(r => r.time === null ? !days : r.time >= cutoff)
+    .filter(r => inRange(r, { days, since, now }))
     .sort((a, b) => a.drawId - b.drawId);
   let wins = 0, losses = 0, skips = 0, run = 0, worst = 0;
   let luckN = 0, luckWins = 0, luckSum = 0, luckVar = 0;
@@ -87,7 +93,7 @@ export function marketSummary(records, market, { days = 0, now = Date.now(), rec
 
 export function dashboard(records, options = {}) {
   const markets = MARKETS.map(([id]) => marketSummary(records, id, options));
-  const draws = new Set(records.filter(r => r.drawId > 0 && (!options.days || (r.time ?? -Infinity) >= (options.now ?? Date.now()) - options.days * 86400000)).map(r => r.drawId)).size;
+  const draws = new Set(records.filter(r => r.drawId > 0 && inRange(r, options)).map(r => r.drawId)).size;
   const judged = markets.filter(m => m.settled >= MIN_RESULTS && m.winRate !== null && m.luckRate !== null);
   const best = judged.length ? judged.reduce((a, b) => (b.winRate - b.luckRate) > (a.winRate - a.luckRate) ? b : a) : null;
   const longest = markets.reduce((a, b) => b.losingRunNow > (a?.losingRunNow ?? -1) ? b : a, null);

@@ -27,7 +27,7 @@ import JournalPage from './pages/JournalPage.jsx';
 import AutomationMonitorPage from './pages/AutomationMonitorPage.jsx';
 import VirtualMonitorPage from './pages/VirtualMonitorPage.jsx';
 import RecordPage from './pages/RecordPage.jsx';
-const BetZeroLabPage = React.lazy(() => import('./pages/BetZeroLabPage.jsx'));
+const StatisticsAnalysisPage = React.lazy(() => import('./pages/StatisticsAnalysisPage.jsx'));
 
 export function getPageName() {
   if (window.location.pathname === '/terms.html') return 'terms';
@@ -60,7 +60,7 @@ export function getPageName() {
   if (route === 'automation-monitor.html') return 'automation-monitor';
   if (route === 'virtual-monitor.html') return 'virtual-monitor';
   if (route === 'record.html') return 'record';
-  if (route === 'betzero-lab.html') return 'betzero-lab';
+  if (route === 'statistics-analysis.html') return 'statistics-analysis';
   return 'home';
 }
 
@@ -73,7 +73,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'virtual-results') return <VirtualFootballPage showResults />;
   if (page === 'virtual-automation') return <VirtualAutomationPage />;
   if (page === 'analysis') return <AnalysisPage />;
-  if (page === 'betzero-lab') return <React.Suspense fallback={<main className="page-wrap"><section className="content-card" role="status">Loading the strategy lab…</section></main>}><BetZeroLabPage session={session} /></React.Suspense>;
+  if (page === 'statistics-analysis') return <React.Suspense fallback={<main className="page-wrap"><section className="content-card" role="status">Loading the analysis…</section></main>}><StatisticsAnalysisPage session={session} /></React.Suspense>;
   if (page === 'account') return <AccountPage />;
   if (page === 'journal') return <JournalPage />;
   if (page === 'automation-monitor') return <AutomationMonitorPage />;

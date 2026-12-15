@@ -3,7 +3,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const minmax = require('./betzero-minmax');
 const { predictHighLowFromMinmax, highLowForMethod } = require('./high-low');
-const { seededRandom } = require('./betzero-lab');
+const crypto = require('node:crypto');
+// Repeatable random draws for the tests (formerly borrowed from the retired BetZero Lab).
+function seededRandom(seed) {
+    let state = Number.parseInt(crypto.createHash('sha256').update(String(seed)).digest('hex').slice(0, 8), 16) || 1;
+    return () => {
+        state += 0x6D2B79F5;
+        let value = state;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+}
 
 function randomDraws(seed, firstId, count) {
     const random = seededRandom(seed);

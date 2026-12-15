@@ -21,14 +21,11 @@ const { historySuggestions, youtubeId } = require('./site-content');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
 const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
-const { predictBetZeroFromLab } = require('./betzero');
-const { createBetZeroLab } = require('./betzero-lab');
+const ownPicks = require('./own-picks');
 const { createTimeHistory } = require('./time-history');
 const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
 const { createPredictionWatchdog } = require('./prediction-watchdog');
-const { createJobStore } = require('./betzero-jobs');
-const { handleJobApi, smallBacktestRecords } = require('./betzero-job-api');
 ﻿'use strict';
 
 const https = require('https');
@@ -68,7 +65,6 @@ if (!TOKEN) console.warn('[WARNING] TELEGRAM_BOT_TOKEN is not set; Telegram feat
 if (TOKEN && !CHANNEL_CHAT_ID) console.warn('[WARNING] TELEGRAM_CHANNEL_ID is not set; prediction broadcasts are disabled.');
 
 const GAME_ID = 11000;
-const BTC_NUM = 11090; 
 const POLL_SEC = 5;
 
 const GOOGLE_SHEET_URL = process.env.GOOGLE_SHEET_URL || '';
@@ -143,16 +139,6 @@ function rememberTimeHistory(records) {
 }
 const virtualFootball = createVirtualFootball(siteDb);
 const { createVirtualAutomation } = require('./virtual-automation');
-let betzeroLab = null;
-let betzeroJobs = null;
-try {
-    betzeroLab = createBetZeroLab(siteDb);
-    const jobDb = new DatabaseSync(SITE_DATABASE_FILE);
-    jobDb.exec('PRAGMA busy_timeout=100');
-    betzeroJobs = createJobStore(jobDb);
-} catch (error) {
-    console.error('[BetZeroLab] Lab storage could not be initialized; the lab API is unavailable.', error);
-}
 const siteVault = require('./site-vault').createSiteVault(process.env.SITE_VAULT_KEY_FILE || `${SITE_DATABASE_FILE}.security-key`);
 const virtualAutomation = createVirtualAutomation(siteDb, siteVault);
 const automationBridge = createAutomationBridge(siteDb, SITE_ADMIN_KEY, siteVault);
@@ -303,11 +289,6 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
     'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
-    'GET /admin/betzero-lab', 'GET /admin/betzero-lab/predictions', 'GET /admin/betzero-lab/backtests',
-    'POST /admin/betzero-lab/backtests', 'POST /admin/betzero-lab/strategy-config', 'POST /admin/betzero-lab/minmax-cutover',
-    'POST /admin/betzero-lab/minmax-review', 'POST /admin/betzero-lab/reset-history',
-    'GET /admin/betzero-lab/jobs', 'POST /admin/betzero-lab/jobs', 'POST /admin/betzero-lab/job-cancel',
-    'GET /admin/betzero-lab/protocols', 'POST /admin/betzero-lab/protocols',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
@@ -335,7 +316,7 @@ function getSiteUsers() {
 }
 const siteEmail = createSiteEmail(siteDb, { apiKey: RESEND_API_KEY, from: SITE_EMAIL_FROM, publicUrl: SITE_PUBLIC_URL });
 const automationReports = createAutomationReports(siteDb, automationBridge, getSiteUser, siteEmail);
-// Large JSON (the BetZero Lab sends ~600 KB per refresh) is gzipped when the browser accepts it:
+// Large JSON responses are gzipped when the browser accepts it:
 // about ten times smaller, so slow connections finish before the page's refresh timeout.
 function sendJson(res, status, data) {
     const body = JSON.stringify(data);
@@ -644,11 +625,6 @@ function sniperAllowsEntry(session, trackerKey) {
 let lastDrawId = null, predSentForId = null, lastPrediction = null;
 let lastGlobalDrawId = null; 
 let publicClock = { drawId: null, timeLeftSeconds: null, drawDate: null, observedAt: null };
-let labNumberStatistics = null;
-// The Lab's Minimum/Maximum v2 state, returned by the website after each snapshot. The main
-// High/Low prediction continues from it so both give the same pick.
-let labMinmaxState = null;
-let labBetzeroSingleRecord = null;
 let globalDefaultStakes = { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor2: 0, totalColor1: 0 };
 
 const processedDrawIds = new Set();
@@ -1374,8 +1350,6 @@ async function publishPredictionSnapshotOnce() {
             marketStatsResetAt: getMarketStatsResetAt(),
             current: buildPublicFeedCurrent(),
             clock: publicClock,
-            numberStatistics: labNumberStatistics,
-            labResults: recentLabResults(),
             historyUpdates
         };
         const body = JSON.stringify(snapshot);
@@ -1402,15 +1376,8 @@ async function publishPredictionSnapshotOnce() {
                 response.on('end', () => {
                     if (response.statusCode >= 200 && response.statusCode < 300) {
                         try { syncMarketStatsReset(JSON.parse(responseBody).marketStatsResetAt); } catch { /* Retry synchronization on the next snapshot. */ }
-                        // The Lab's running Minimum/Maximum v2 state as of this snapshot's draw.
-                        try {
-                            const labMinmax = JSON.parse(responseBody).labMinmax;
-                            labBetzeroSingleRecord = JSON.parse(responseBody).labBetzeroSingle || null;
-                            labMinmaxState = labMinmax && typeof labMinmax === 'object' && Number(snapshot.clock?.drawId) > 0
-                                ? { ...labMinmax, asOfDrawId: Number(snapshot.clock.drawId) } : null;
-                        } catch { labMinmaxState = null; labBetzeroSingleRecord = null; }
                         for (const [drawId, recordHash] of batchHistoryHashes) lastPublishedHistoryHashes.set(drawId, recordHash);
-                        try { resolve(JSON.parse(responseBody).labBetzero || null); } catch { resolve(null); }
+                        resolve(true);
                     } else {
                         console.error(`[PredictionFeed] Publish failed (HTTP ${response.statusCode || 'unknown'}): ${responseBody || 'no response body'}`);
                         resolve(false);
@@ -1790,7 +1757,7 @@ function evaluateMLEntryConfidence(key, currentStep, predData, liveStreaks) {
             confidenceScore -= (currentLossStreak * 0.08);
         }
 
-        if (key === 'u4' && predData.brainData.betzero && !['bet49_first_four', 'SMALLEST_ADD10_STEP10_FOUR_V1', 'LAB_STREAK_ONE_EXACT_FOUR_V1', 'LAB_BETZERO_49_V1'].includes(predData.brainData.betzero.strategy)) {
+        if (key === 'u4' && predData.brainData.betzero && !['bet49_first_four', 'SMALLEST_ADD10_STEP10_FOUR_V1', 'LAB_STREAK_ONE_EXACT_FOUR_V1', 'LAB_BETZERO_49_V1', ownPicks.BETZERO_STRATEGY].includes(predData.brainData.betzero.strategy)) {
             let poolSize = predData.brainData.betzero.poolSize || 0;
             if (poolSize < 12) confidenceScore -= 0.20; 
             else if (poolSize >= 15) confidenceScore += 0.15; 
@@ -2645,21 +2612,6 @@ async function sendPrediction(drawId, drawDate, pred) {
 // A collector request that never answers would hold the tick forever (and with it every
 // prediction), so each request gives up after this long.
 const COLLECTOR_TIMEOUT_MS = 20000;
-// The latest results for the Lab: the collector's stored draws (it keeps collecting while the
-// worker is stopped or stuck) plus the worker's own settled records, which win on any overlap.
-// The Lab needs every one of the last 100 draws for BetZero 49, so a few more than that are sent.
-let collectorRecentDraws = [];
-const LAB_RESULTS_SENT = 150;
-function recentLabResults() {
-    const byId = new Map();
-    for (const draw of collectorRecentDraws) {
-        const balls = String(draw?.dr || '').split(',').map(Number).filter(n => n >= 1 && n <= 49);
-        if (Number.isSafeInteger(Number(draw?.id)) && balls.length === 6) byId.set(Number(draw.id), balls);
-    }
-    for (const record of predictionLog) if (record.result?.balls?.length === 6) byId.set(Number(record.drawId), record.result.balls);
-    return [...byId].sort((a, b) => b[0] - a[0]).slice(0, LAB_RESULTS_SENT).map(([drawId, balls]) => ({ drawId, balls }));
-}
-
 function apiPost(path, body) {
     return new Promise((resolve, reject) => {
         const payload = JSON.stringify(Object.assign({ tmp: nowISO() }, body));
@@ -2692,7 +2644,7 @@ function apiGet(path) {
 
 // ownStats: own-draw-statistics.fromDraws() for the target (our replacement for Bet9ja's colour
 // and High/Low statistics), or null when not available.
-function computePredictions(histRaw, ownStats, targetDrawId, labBetzero = null) {
+function computePredictions(histRaw, ownStats, targetDrawId) {
     const ownColours = ownStats?.available ? ownStats.colourTotals : null;
     var colorFreqs100 = {
         red: ownColours ? ownColours.red : 0,
@@ -2778,8 +2730,9 @@ function computePredictions(histRaw, ownStats, targetDrawId, labBetzero = null) 
     const bet49Prediction = predictBet49(histRaw?.data?.draws, targetDrawId, colorRanking);
     var bet49Pick = bet49Prediction.numbers;
 
-    const mainBetZero = predictBetZeroFromLab(labBetzero, targetDrawId);
-    const betzeroSinglePick = betzeroSingle.fromLab(labBetzeroSingleRecord, targetDrawId);
+    // BetZero and BetZero Single are made here from our own data (own-picks.js).
+    const mainBetZero = ownPicks.betzero(ownStats, targetDrawId);
+    const betzeroSinglePick = ownPicks.betzeroSingle(histRaw?.data?.draws, targetDrawId);
     const betzeroStatus = mainBetZero.status;
     const unlikely4 = mainBetZero.numbers.map(number => ({ number }));
     const bzSkipReason = mainBetZero.reason;
@@ -2805,8 +2758,8 @@ function computePredictions(histRaw, ownStats, targetDrawId, labBetzero = null) 
     // Total Color 3-way adds No Winning Color to the active 2-way selection.
     var totalColorPred = totalColor3WayPrediction(colorRanking);
 
-    // High/Low follows the Lab's HIGH/LOW rule: Minimum/Maximum v2 on MAX gives LOW, on MIN gives HIGH.
-    const highLow = predictHighLowFromMinmax(histRaw?.data?.draws, targetDrawId, labMinmaxState);
+    // High/Low follows Minimum/Maximum v2, replayed over the day's draws: MAX gives LOW, MIN gives HIGH.
+    const highLow = predictHighLowFromMinmax(histRaw?.data?.draws, targetDrawId);
     var hiloStatus = highLow.status;
     var sumRange = highLow.range || 'SKIP';
     var hlSkipReason = highLow.reason;
@@ -3618,7 +3571,6 @@ async function tick() {
         var drawsData = await apiGet('/draws?settle=' + encodeURIComponent(settlementIds));
         checkDailyHistoryReset();
         var draws = [...(drawsData.draws || []), ...(drawsData.settlementDraws || [])];
-        if (draws.length) collectorRecentDraws = draws;
         bet49Tracker.observe(draws);
 
         if (lastPrediction && lastPrediction.telegramPredictionQueued !== true) {
@@ -3725,30 +3677,17 @@ async function tick() {
         }
 
         if (nextId && nextId !== lastGlobalDrawId && !lastPrediction) {
-            const statisticsRequestedAt = Date.now();
-            var stats100Num = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_NUM, period: '100' }).catch(() => null);
-            // Statistics supplied to the Lab before copying its saved BetZero prediction.
-            labNumberStatistics = null;
-            const statisticsReceivedAt = Date.now();
-            const sourceResult = predictionLog.find(r => Number(r.drawId) === Number(nextId)-1 && r.result?.balls?.length === 6);
-            const statisticsDeadline = Number(publicClock.observedAt) + Number(publicClock.timeLeftSeconds)*1000;
-            if (sourceResult && Date.parse(sourceResult.settledAt) <= statisticsRequestedAt
-                && String(publicClock.drawId) === String(nextId) && statisticsRequestedAt - publicClock.observedAt <= 30000
-                && statisticsReceivedAt < statisticsDeadline) {
-                labNumberStatistics = { btc:11090,period:'100',sourceDrawId:Number(nextId)-1,targetDrawId:Number(nextId),
-                    requestedAt:statisticsRequestedAt,receivedAt:statisticsReceivedAt,deadline:statisticsDeadline,response:stats100Num };
-            }
             var drawsForPred = await apiGet('/draws');
             checkDailyHistoryReset();
             if (getDailyHistoryResetAt() && Number(drawsForPred.resetAt) !== getDailyHistoryResetAt()) return;
             if (!(drawsForPred.draws || []).length) return;
 
             if (predictionPublishPromise) await predictionPublishPromise;
-            const labBetzero = await publishPredictionSnapshot();
+            await publishPredictionSnapshot();
             // Colour and High/Low statistics are our own, from the collector's draws (own-draw-statistics.js).
             const ownStats = ownDrawStatistics.fromDraws(drawsForPred.draws || [], nextId);
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
-            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId, labBetzero);
+            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId);
             for (const market of ['betzero', 'rainbow']) {
                 const strategy = pred.adaptiveStrategies?.[market];
                 if (strategy?.switched) console.log(`[Strategy] ${market}: ${strategy.selected} selected for draw ${nextId}; paired samples ${strategy.comparison.pairedDraws}.`);
@@ -4300,28 +4239,7 @@ async function handleHttpRequest(req, res) {
                 predictionLog = [...historyByDrawId.values()].sort((left, right) => Number(right.drawId) - Number(left.drawId));
                 rememberTimeHistory(normalizedHistoryUpdates.map(item => historyByDrawId.get(item.drawId)));
             }
-            if (betzeroLab) {
-                try {
-                    betzeroLab.ingestSnapshot({
-                        current: snapshot.current,
-                        clock: snapshot.clock,
-                        historyUpdates: normalizedHistoryUpdates.map(item => item.record),
-                        snapshotAt,
-                        numberStatistics: snapshot.numberStatistics,
-                        // Validated again inside the Lab; bounded here so a bad feed cannot grow the work.
-                        labResults: Array.isArray(snapshot.labResults) ? snapshot.labResults.slice(-200) : []
-                    });
-                } catch (error) {
-                    console.error('[BetZeroLab] Could not process a prediction snapshot; the production feed was stored.', error);
-                }
-            }
-            let labMinmax = null;
-            try { labMinmax = betzeroLab ? betzeroLab.minmaxFollowState() : null; } catch { labMinmax = null; }
-            let labBetzero = null;
-            try { labBetzero = betzeroLab ? betzeroLab.mainBetzeroPrediction(snapshot.clock?.drawId) : null; } catch { labBetzero = null; }
-            let labBetzeroSingle = null;
-            try { labBetzeroSingle = betzeroLab ? betzeroLab.mainBetzeroSinglePrediction(snapshot.clock?.drawId) : null; } catch { labBetzeroSingle = null; }
-            return sendJson(res, 200, { ok: true, updatedAt: snapshotAt, marketStatsResetAt: getMarketStatsResetAt(), labMinmax, labBetzero, labBetzeroSingle });
+            return sendJson(res, 200, { ok: true, updatedAt: snapshotAt, marketStatsResetAt: getMarketStatsResetAt() });
         } catch (error) {
             console.error('[PredictionFeed] Could not store an incoming snapshot.');
             return sendJson(res, 500, { error: 'Prediction snapshot could not be stored.' });
@@ -4703,122 +4621,6 @@ async function handleHttpRequest(req, res) {
             setSessionCookie(res, token, 8 * 3600);
             return sendJson(res, 200, { ok: true });
         } catch (error) { return sendJson(res, error.status || 400, { error: error.status ? error.message : 'Invalid admin request.' }); }
-    }
-
-    if (['/admin/betzero-lab/jobs', '/admin/betzero-lab/job-cancel', '/admin/betzero-lab/protocols'].includes(parsedUrl.pathname)) {
-        if (await handleJobApi({ req, res, url: parsedUrl, session: siteSession(req), store: betzeroJobs, lab: betzeroLab, readJson: readRequestJson, sendJson })) return;
-    }
-    if (parsedUrl.pathname === '/admin/betzero-lab') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        return sendJson(res, 200, betzeroLab.overview());
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/predictions' && req.method === 'GET') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        const strategyId = parsedUrl.searchParams.get('strategyId') || undefined;
-        const requestedLimit = parsedUrl.searchParams.get('limit');
-        const limit = requestedLimit === null ? 500 : Number(requestedLimit);
-        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
-            return sendJson(res, 400, { error: 'Prediction history limit must be between 1 and 500.' });
-        }
-        if (strategyId && !betzeroLab.strategies().some(strategy => strategy.id === strategyId)) {
-            return sendJson(res, 400, { error: 'Unknown BetZero lab strategy.' });
-        }
-        return sendJson(res, 200, { predictions: betzeroLab.listForwardPredictions({ strategyId, strategyVersion:parsedUrl.searchParams.get('strategyVersion') || undefined, limit }) });
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/backtests') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        if (req.method === 'GET') {
-            const runId = parsedUrl.searchParams.get('runId');
-            if (runId) {
-                const run = betzeroLab.getBacktestRun(runId, {
-                    limit: parsedUrl.searchParams.get('limit'),
-                    offset: parsedUrl.searchParams.get('offset')
-                });
-                return run ? sendJson(res, 200, run) : sendJson(res, 404, { error: 'Backtest run not found.' });
-            }
-            return sendJson(res, 200, { runs: betzeroLab.listBacktestRuns() });
-        }
-        if (req.method === 'POST') {
-            let request;
-            try { request = await readRequestJson(req); }
-            catch { return sendJson(res, 400, { error: 'Invalid backtest request.' }); }
-            if (!request || typeof request !== 'object' || Array.isArray(request)) {
-                return sendJson(res, 400, { error: 'Invalid backtest request.' });
-            }
-            try {
-                if (!betzeroJobs) return sendJson(res,503,{ error:'Lab queue unavailable.' });
-                const labRecords = smallBacktestRecords(predictionLog, request.window, request.strategyId);
-                betzeroJobs.reserveSync(labRecords);
-                return sendJson(res, 200, betzeroLab.runBacktest(labRecords, {
-                    window: request.window,
-                    strategyId: request.strategyId || null,
-                    strategyVersion: request.strategyVersion || '1.0.0',
-                    seed: request.seed
-                }));
-            } catch (error) {
-                if (error.status) return sendJson(res, error.status, { error: error.message });
-                console.error('[BetZeroLab] Backtest failed:', error);
-                return sendJson(res, 500, { error: 'The BetZero lab backtest could not be completed.' });
-            }
-        }
-        return sendJson(res, 405, { error: 'Method not allowed.' });
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/minmax-cutover') {
-        return require('./betzero-cutover-api').handleCutoverApi({req,res,session:siteSession(req),lab:betzeroLab,readJson:readRequestJson,sendJson});
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/minmax-review') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        let request;
-        try { request = await readRequestJson(req); }
-        catch { return sendJson(res, 400, { error: 'Invalid review request.' }); }
-        try { return sendJson(res, 200, betzeroLab.resolveMinmaxReview({ confirmed: request?.confirmed })); }
-        catch (error) { return sendJson(res, error.status || 500, { error: error.status ? error.message : 'The MIN/MAX review could not be resolved.' }); }
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/reset-history') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        let request;
-        try { request = await readRequestJson(req); }
-        catch { return sendJson(res, 400, { error: 'Invalid reset request.' }); }
-        try {
-            return sendJson(res, 200, betzeroLab.resetStrategyHistory({
-                strategyId: String(request?.strategyId || ''), version: String(request?.strategyVersion || ''), confirmed: request?.confirmed
-            }));
-        } catch (error) { return sendJson(res, error.status || 500, { error: error.status ? error.message : 'The prediction history could not be reset.' }); }
-    }
-
-    if (parsedUrl.pathname === '/admin/betzero-lab/strategy-config' && req.method === 'POST') {
-        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        if (!betzeroLab) return sendJson(res, 503, { error: 'BetZero lab storage is unavailable; check the server log.' });
-        let request;
-        try { request = await readRequestJson(req); }
-        catch { return sendJson(res, 400, { error: 'Invalid strategy configuration.' }); }
-        if (!request || typeof request !== 'object' || Array.isArray(request)) {
-            return sendJson(res, 400, { error: 'Invalid strategy configuration.' });
-        }
-        try {
-            return sendJson(res, 200, {
-                strategy: betzeroLab.setStrategyConfig(String(request.strategyId || ''), {
-                    version: request.strategyVersion,
-                    ...(Object.hasOwn(request, 'enabled') ? { enabled: request.enabled } : {}),
-                    ...(Object.hasOwn(request, 'alertThresholds') ? { alertThresholds: request.alertThresholds } : {})
-                })
-            });
-        } catch (error) {
-            return sendJson(res, error.status || 500, { error: error.status ? error.message : 'The strategy configuration could not be saved.' });
-        }
     }
 
     if (parsedUrl.pathname === '/public-suggestions-status' && req.method === 'GET') {
