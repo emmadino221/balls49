@@ -42,12 +42,12 @@ These are source-backed rules, not claims about predictive accuracy.
 
 | Market | Current selection |
 | --- | --- |
-| Bet49 | `predictBet49SmallestAdd10`: minimum of the immediately preceding valid six-ball draw +10; one number; no initial wrapping; invalid/missing/conflicting input or overflow skips. Wins on appearance. |
-| BetZero | `own-picks.betzero`: the four lowest numbers whose streak is exactly 1 in our own number streaks (Bet9ja's rule, calculated from the collector's draws; see [47](47-own-number-statistics.md)). Fewer than four, or statistics unavailable, skips. |
-| Rainbow | Majority color of the legacy internal multi-number Bet49 pool, not the new published single-number Bet49 pick. A tie or unavailable pool skips. |
-| Total Color 3-way | Internal ranked colors plus No Winning Color. |
-| Winning Color | First ranked color from the shared internal color ranking. |
-| High/Low | MIN/MAX v2 method MIN gives HIGH; MAX gives LOW, replayed over the day's collector draws (the Lab state input is gone). See [42](42-high-low-follows-minmax.md). |
+| Bet49 | `own-picks.bet49`: the number that came out most in the last 100 draws today. Wins on appearance. |
+| BetZero | `own-picks.betzero`: the 4 numbers that came out least in the last 100 draws today (see [47](47-own-number-statistics.md)). Statistics unavailable skips. |
+| Rainbow | The colour with the fewest wins in our colour totals; a tie for fewest skips. |
+| Total Color 3-way | The two colours with the fewest wins plus No Winning Color; a tie for second-fewest skips. |
+| Winning Color | Same colour as Rainbow. |
+| High/Low | The side (HIGH/LOW) seen more often in the last 100 draws today; a tie skips. |
 
 The public product exposes six markets. Total Color 2-way is not a standalone
 prediction or history market; its ranked color data remains an internal input

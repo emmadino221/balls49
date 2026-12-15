@@ -98,50 +98,44 @@ test('invalid or skipped selections cannot become valid three-way bets', () => {
     }
 });
 
-test('actual generator builds three-way from the active two-way prediction', () => {
+test('the generator builds every colour pick from our own colour totals', () => {
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
     const start = source.indexOf('function computePredictions(');
     const end = source.indexOf('\nfunction processUpdates', start);
     assert.ok(start >= 0 && end > start);
-    const context = vm.createContext({
-        totalColor3WayPrediction,
-        getDailyHistoryResetAt: () => 0,
-        getBallColor: number => number === 49 ? 'yellow' : number % 3 === 1 ? 'red' : number % 3 === 2 ? 'blue' : 'green',
-        predictBet49,
-        predictHighLowFromMinmax,
-        singleColorPrediction,
-        ownPicks: require('./own-picks'),
-        predictBet49SmallestAdd10: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }),
-        bet49Tracker: { predict: () => ({ status: 'SKIP', numbers: [], reason: 'not under test' }) },
-        betzeroSingle: require('./betzero-single')
-    });
+    const context = vm.createContext({ totalColor3WayPrediction, ownPicks: require('./own-picks') });
     vm.runInContext(source.slice(start, end), context);
-    const predict = numbers => {
-        const draws = Array.from({ length: 20 }, (_, index) => draw(100 - index, numbers));
-        return context.computePredictions({ data: { draws } }, null, 101);
-    };
-    // Total Color 2-way is retired; its ranking (colorRanking) still drives 3-way and Winning Color.
-    const tiedPrediction = predict(tie);
-    assert.equal(tiedPrediction.colorRanking.status, 'SKIP');
-    assert.equal(tiedPrediction.totalColorPred.status, 'SKIP');
-    const prediction = predict(red);
-    assert.equal(prediction.colorRanking.status, 'ACTIVE');
-    // Our own colour totals and High/Low streaks replace Bet9ja's statistics.
-    const draws = Array.from({ length: 20 }, (_, index) => draw(100 - index, red));
-    const ownStats = { source: 'OWN_DRAWS', sourceDrawId: 100, available: true, reason: null,
-        colourTotals: { red: 30, blue: 25, green: 20, black: 5, windowSize: 80 }, highLow: { h: 4, l: 6, drawsCounted: 80 } };
-    const own = context.computePredictions({ data: { draws } }, ownStats, 101);
+    const stats = colourTotals => ({ source: 'OWN_DRAWS', sourceDrawId: 100, available: true, reason: null,
+        colourTotals: { black: 5, windowSize: 80, ...colourTotals }, highLow: { h: 4, l: 6, drawsCounted: 80 },
+        highLowCounts: { h: 30, l: 45, m: 5 }, numberCounts: Array(49).fill(10), numberGaps: Array(49).fill(3) });
+    const own = context.computePredictions({ data: { draws: [] } }, stats({ red: 30, blue: 25, green: 20 }), 101);
+    // Fewest wins: green, then blue.
+    assert.equal(own.rainbowStatus, 'ACTIVE');
+    assert.equal(own.topColor.name, 'green');
     assert.deepEqual({ ...own.topColor.freqs }, { red: 30, blue: 25, green: 20 });
-    assert.equal(own.oppositeStreakLimit, own.sumRange === 'HIGH' ? 6 : own.sumRange === 'LOW' ? 4 : 4);
+    assert.deepEqual([...own.totalColor1Pred.top1], ['green']);
+    assert.deepEqual(getTotalColorTargets(own.totalColorPred), ['green', 'blue', 'black']);
+    assert.equal(own.totalColorPred.noWinColor, 'red');
+    // LOW came up more often; the recorded streak is HIGH's (the other side).
+    assert.equal(own.sumRange, 'LOW');
+    assert.equal(own.oppositeStreakLimit, 4);
     assert.equal(own.brainData.statistics.source, 'OWN_DRAWS');
     assert.equal(own.brainData.statistics.colourWindow, 80);
-    const missing = context.computePredictions({ data: { draws } }, { ...ownStats, available: false, reason: 'MISSING_DRAWS' }, 101);
-    assert.deepEqual({ ...missing.topColor.freqs }, { red: 0, blue: 0, green: 0 });
-    assert.equal(missing.oppositeStreakLimit, 0);
-    assert.equal(missing.brainData.statistics.reason, 'MISSING_DRAWS');
-    assert.deepEqual(getTotalColorTargets(prediction.totalColorPred), [...prediction.colorRanking.top2, 'black']);
-    assert.equal(prediction.totalColorPred.noWinColor, 'blue');
-    assert.deepEqual(prediction.totalColor1Pred, singleColorPrediction(prediction.colorRanking));
+    // Ties skip: two colours tied for fewest wins skips Rainbow and Winning Color; 3-way still has a pair.
+    const tied = context.computePredictions({ data: { draws: [] } }, stats({ red: 30, blue: 20, green: 20 }), 101);
+    assert.equal(tied.rainbowStatus, 'SKIP');
+    assert.equal(tied.totalColor1Pred.status, 'SKIP');
+    assert.equal(tied.totalColorPred.status, 'ACTIVE');
+    const tiedSecond = context.computePredictions({ data: { draws: [] } }, stats({ red: 25, blue: 25, green: 20 }), 101);
+    assert.equal(tiedSecond.totalColorPred.status, 'SKIP');
+    assert.equal(tiedSecond.rainbowStatus, 'ACTIVE');
+    // No statistics: every market skips.
+    const missing = context.computePredictions({ data: { draws: [] } }, { available: false, reason: 'MISSING_DRAWS' }, 101);
+    for (const key of ['betzeroStatus', 'rainbowStatus', 'hiloStatus']) assert.equal(missing[key], 'SKIP');
+    assert.equal(missing.totalColorPred.status, 'SKIP');
+    assert.equal(missing.betzeroSinglePick, 'SKIP');
+    assert.equal(missing.bet49Pick.length, 0);
+    assert.match(missing.rbSkipReason, /MISSING_DRAWS/);
 });
 
 function extensionHarness({ missingButton = null, placementSuccess = true } = {}) {

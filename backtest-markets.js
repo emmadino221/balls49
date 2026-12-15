@@ -40,7 +40,7 @@ for (const row of rows) {
         if (byId.get(id).signature !== signature) throw new Error(`Conflicting results for draw ${id}; resolve the input before analysis.`);
         duplicates++; continue;
     }
-    byId.set(id, { id, nums, signature, dr: nums.join(','), total: nums.reduce((s, n) => s + n, 0) });
+    byId.set(id, { id, nums, signature, dr: nums.join(','), total: nums.reduce((s, n) => s + n, 0), timestamp: row.timestamp });
 }
 const draws = [...byId.values()].sort((a, b) => a.id - b.id);
 // Read the current generator itself to avoid maintaining a stale copy of its rules.
@@ -79,7 +79,8 @@ let previousId = null;
 eligible.forEach((index, position) => {
     const actual = draws[index];
     const history = draws.slice(index - 100, index).reverse();
-    const current = context.computePredictions({ data: { draws: history } }, null, actual.id);
+    // Our own statistics need each draw's time (draws.json has it); without it the current rules skip.
+    const current = context.computePredictions({ data: { draws: history } }, require('./own-draw-statistics').fromDraws(draws.slice(0, index), actual.id), actual.id);
     replayPredictions.push({ drawId: actual.id, predicted: {
         betzero: current.betzeroStatus === 'ACTIVE' ? current.unlikely4.map(n => n.number) : []
     } });
@@ -113,7 +114,7 @@ const report = {
     inputSha256: crypto.createHash('sha256').update(raw).digest('hex'),
     data: { validDraws: draws.length, invalid, duplicates, warmup: 100, eligible: eligible.length,
         excludedAfterWarmup: Math.max(0, draws.length - 100 - eligible.length) },
-    limitations: 'Current BetZero requires a saved Lab Streak 1 prediction for the same draw. Draw-only replay cannot reconstruct this record; Current BetZero is unavailable and skips.',
+    limitations: 'Current rules use our own statistics, which need every draw since Nigeria midnight with its time. Where the input does not reach back to midnight (as in the saved draws.json), Current skips; the Least frequent / Most frequent rows use the same ideas without that check.',
     methodology: 'Rules fixed before replay. Oldest 70% development, newest 30% holdout. Each target uses only earlier draws. Skips preserve a loss run; missing-ID gaps and phase boundaries reset it. No ML/summary/sniper gates, stakes, payouts or live execution simulated. Historical results do not establish a future advantage; do not repeatedly tune against holdout.',
     phases: {}
 };

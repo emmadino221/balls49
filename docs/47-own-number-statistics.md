@@ -8,6 +8,15 @@
 > the switch; per-draw results are now kept 90 days (`time-history.js`). The Lab sections below
 > are history.
 
+> **Update, 15 December 2026 (afternoon): new rules for every market** (`own-picks.js`). From the
+> last 100 draws since Nigeria midnight: BetZero = the 4 numbers that came out least; BetZero
+> Single = the one that came out least; Bet49 = the one that came out most (ties: longest/shortest
+> unseen, then lowest); Rainbow and Winning Color = the colour with the fewest wins; Total Color
+> 3-way = the two with the fewest wins plus No Winning Color; High/Low = the side seen more often.
+> Unbreakable ties and unavailable statistics skip. Tested on about 1,900 past draws (first 60% to
+> choose, last 40% to check): no candidate, old or new, beat luck on both parts. The statistics
+> now also carry `numberCounts`, `numberGaps` and `highLowCounts`.
+
 Local implementation, 15 December 2026. Not yet deployed; see "Deployment" below.
 
 ## What changed

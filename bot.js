@@ -2642,153 +2642,64 @@ function apiGet(path) {
     });
 }
 
-// ownStats: own-draw-statistics.fromDraws() for the target (our replacement for Bet9ja's colour
-// and High/Low statistics), or null when not available.
+// Every market's pick, from our own statistics (own-draw-statistics.fromDraws() for the target,
+// or null when not calculated). The rules are in own-picks.js.
 function computePredictions(histRaw, ownStats, targetDrawId) {
     const ownColours = ownStats?.available ? ownStats.colourTotals : null;
-    var colorFreqs100 = {
-        red: ownColours ? ownColours.red : 0,
-        blue: ownColours ? ownColours.blue : 0,
-        green: ownColours ? ownColours.green : 0
-    };
+    const colorFreqs100 = { red: ownColours ? ownColours.red : 0, blue: ownColours ? ownColours.blue : 0, green: ownColours ? ownColours.green : 0 };
 
-    var weightedColorCounts = { red: 0, blue: 0, green: 0 };
-    var hasFreshColorHistory = false;
-
-    if (histRaw && histRaw.data && Array.isArray(histRaw.data.draws) && histRaw.data.draws.length >= 20) {
-        const draws = histRaw.data.draws;
-        const windows = [
-            { size: 20, weight: 0.50 },
-            { size: 50, weight: 0.30 },
-            { size: 100, weight: 0.20 }
-        ];
-
-        windows.forEach(window => {
-            const windowDraws = draws.slice(0, Math.min(window.size, draws.length));
-            const colorCounts = { red: 0, blue: 0, green: 0 };
-
-            windowDraws.forEach(draw => {
-                const nums = (draw.dr || '').split(',').map(Number).filter(n => n >= 1 && n <= 49);
-                nums.forEach(n => {
-                    if (n === 49) return;
-                    const c = getBallColor(n);
-                    if (c === 'red' || c === 'blue' || c === 'green') {
-                        colorCounts[c] += 1;
-                    }
-                });
-            });
-
-            const size = Math.max(window.size, 1);
-            Object.keys(colorCounts).forEach(color => {
-                weightedColorCounts[color] += (colorCounts[color] / size) * window.weight;
-            });
-        });
-
-        hasFreshColorHistory = true;
-    }
-
-    if (!hasFreshColorHistory) {
-        weightedColorCounts.red = colorFreqs100.red;
-        weightedColorCounts.blue = colorFreqs100.blue;
-        weightedColorCounts.green = colorFreqs100.green;
-    }
-
-    var rainbowOptions = ['red', 'blue', 'green']
-        .map(color => ({ name: color, count: weightedColorCounts[color] }))
-        .sort((a, b) => b.count - a.count);
-
-    var rainbowStatus = 'SKIP';
-    var rbSkipReason = '';
-    var topNonBlack = rainbowOptions[0];
-    var secondNonBlack = rainbowOptions[1] || { name: null, count: 0 };
-    var thirdNonBlack = rainbowOptions[2] || { name: null, count: 0 };
-    var maxFreq100 = topNonBlack ? topNonBlack.count : 0;
-
-    const confidenceGap = Math.max(0, topNonBlack.count - secondNonBlack.count);
-    if (topNonBlack && topNonBlack.count > 0 && confidenceGap >= 0.02) {
-        rainbowStatus = 'ACTIVE';
-    } else if (topNonBlack && topNonBlack.count > 0) {
-        rbSkipReason = 'Low color confidence gap or tied top color signal';
-    } else {
-        rbSkipReason = 'Zero Frequency Data';
-    }
-
-    var selectedColorName = topNonBlack ? topNonBlack.name : 'red';
-    var rawColorFreq = colorFreqs100[selectedColorName] || 0;
-    var topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100, weighted: maxFreq100 };
-
-    var colorRanking = { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
-    if (rainbowStatus === 'ACTIVE' && rainbowOptions.length >= 2) {
-        colorRanking.status = 'ACTIVE';
-        colorRanking.top2 = [rainbowOptions[0].name, rainbowOptions[1].name];
-        colorRanking.confidence = Math.max(0, rainbowOptions[0].count - rainbowOptions[1].count);
-        colorRanking.gap = Math.max(0, rainbowOptions[0].count - rainbowOptions[1].count);
-    }
-
-    // Retain the legacy multi-number pool for Rainbow and High/Low.
-    // The published Bet49 selection is replaced independently below.
-    const bet49Prediction = predictBet49(histRaw?.data?.draws, targetDrawId, colorRanking);
-    var bet49Pick = bet49Prediction.numbers;
-
-    // BetZero and BetZero Single are made here from our own data (own-picks.js).
+    // BetZero: the 4 numbers that came out least. BetZero Single: the one that came out least.
     const mainBetZero = ownPicks.betzero(ownStats, targetDrawId);
-    const betzeroSinglePick = ownPicks.betzeroSingle(histRaw?.data?.draws, targetDrawId);
+    const betzeroSinglePick = ownPicks.betzeroSingle(ownStats, targetDrawId);
     const betzeroStatus = mainBetZero.status;
     const unlikely4 = mainBetZero.numbers.map(number => ({ number }));
     const bzSkipReason = mainBetZero.reason;
 
-    // Total Color 2-way is computed first; Rainbow follows the final Bet49 picks,
-    // so a Rainbow tie must not change the two-way prediction retroactively.
-    const bet49ColorCounts = { red: 0, blue: 0, green: 0 };
-    for (const number of bet49Pick) {
-        const color = getBallColor(number);
-        if (Object.hasOwn(bet49ColorCounts, color)) bet49ColorCounts[color]++;
-    }
-    const largestBet49ColorCount = Math.max(...Object.values(bet49ColorCounts));
-    const rainbowLeaders = Object.keys(bet49ColorCounts).filter(color => bet49ColorCounts[color] === largestBet49ColorCount);
-    rainbowStatus = bet49Prediction.status === 'ACTIVE' && largestBet49ColorCount > 0 && rainbowLeaders.length === 1 ? 'ACTIVE' : 'SKIP';
-    rbSkipReason = rainbowStatus === 'ACTIVE' ? '' : bet49Prediction.status !== 'ACTIVE'
-        ? 'Bet49 has no active prediction' : 'Bet49 selected numbers have tied color counts';
-    selectedColorName = rainbowStatus === 'ACTIVE' ? rainbowLeaders[0] : null;
-    rawColorFreq = selectedColorName ? colorFreqs100[selectedColorName] || 0 : 0;
-    topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100,
-        weighted: selectedColorName ? weightedColorCounts[selectedColorName] : 0 };
+    // Bet49: the number that came out most.
+    const mainBet49 = ownPicks.bet49(ownStats, targetDrawId);
+    const bet49Pick = mainBet49.numbers;
 
+    // Colours: the colour(s) with the fewest wins in our colour totals.
+    const colourPick = ownPicks.colours(ownStats, targetDrawId);
+    const unavailable = colourPick.reason ? `Own statistics unavailable (${colourPick.reason})` : null;
+    const rainbowStatus = colourPick.single ? 'ACTIVE' : 'SKIP';
+    const rbSkipReason = colourPick.single ? '' : unavailable || 'Two colours are tied for the fewest wins';
+    const selectedColorName = colourPick.single;
+    const rawColorFreq = selectedColorName ? colorFreqs100[selectedColorName] : 0;
+    const topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100, weighted: rawColorFreq };
+    const gap = colourPick.totals && colourPick.pair
+        ? Math.max(...Object.values(colourPick.totals)) - Math.max(...colourPick.pair.map(c => colourPick.totals[c])) : 0;
+    const colorRanking = colourPick.pair ? { status: 'ACTIVE', top2: colourPick.pair, confidence: gap, gap } : { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
+    const totalColorPred = colourPick.pair ? totalColor3WayPrediction(colorRanking)
+        : { ...totalColor3WayPrediction(null), skipReason: unavailable || 'Two colours are tied for second-fewest wins' };
+    const totalColor1Pred = colourPick.single ? { status: 'ACTIVE', top1: [colourPick.single] } : { status: 'SKIP', top1: [] };
 
-    // Total Color 3-way adds No Winning Color to the active 2-way selection.
-    var totalColorPred = totalColor3WayPrediction(colorRanking);
+    // High / Low: the side that came up more often in the last 100 draws today.
+    const side = ownPicks.highLow(ownStats, targetDrawId);
+    const hiloStatus = side ? 'ACTIVE' : 'SKIP';
+    const sumRange = side || 'SKIP';
+    const hlSkipReason = side ? '' : unavailable || 'HIGH and LOW came up equally often';
+    const oppositeStreakLimit = ownStats?.available && side ? ownStats.highLow[side === 'HIGH' ? 'l' : 'h'] : 0;
 
-    // High/Low follows Minimum/Maximum v2, replayed over the day's draws: MAX gives LOW, MIN gives HIGH.
-    const highLow = predictHighLowFromMinmax(histRaw?.data?.draws, targetDrawId);
-    var hiloStatus = highLow.status;
-    var sumRange = highLow.range || 'SKIP';
-    var hlSkipReason = highLow.reason;
-    const oppositeKey = sumRange === 'HIGH' ? 'l' : 'h';
-    var oppositeStreakLimit = ownStats?.available ? ownStats.highLow[oppositeKey] : 0;
-
-    var brainData = {
+    const brainData = {
         betzero: { ...mainBetZero, selected: mainBetZero.numbers },
-        rainbow: { selected: topColor.name, freqs: colorFreqs100, maxFreq: rawColorFreq, weightedMax: topColor.weighted, selectedNumberColorCounts: bet49ColorCounts, strategy: 'bet49_selected_color_majority' },
-        hilo: { targetLock: sumRange, oppositeStreakLimit: oppositeStreakLimit, analysis: highLow.analysis },
+        bet49: mainBet49,
+        rainbow: { selected: selectedColorName, freqs: colorFreqs100, maxFreq: rawColorFreq, weightedMax: rawColorFreq, strategy: 'OWN_FEWEST_COLOUR_WINS_V1' },
+        hilo: { targetLock: sumRange, oppositeStreakLimit, analysis: { method: 'OWN_HIGH_LOW_MAJORITY_V1', counts: ownStats?.highLowCounts || null } },
         totalColor: { status: totalColorPred.status },
         statistics: { source: ownStats?.source || 'OWN_DRAWS', sourceDrawId: ownStats?.sourceDrawId ?? null,
             available: Boolean(ownStats?.available), reason: ownStats ? ownStats.reason : 'NOT_CALCULATED',
             colourWindow: ownColours ? ownColours.windowSize : 0, highLowDraws: ownStats?.highLow?.drawsCounted || 0 }
     };
 
-    // Longest-gap number from the last 100 draws, kept until it appears (bet49-tracker.js).
-    const mainBet49 = bet49Tracker.predict(histRaw?.data?.draws, targetDrawId);
-    bet49Pick = mainBet49.numbers;
-    brainData.bet49 = mainBet49;
-
-    return { 
+    return {
         unlikely4, betzeroStatus, bzSkipReason, bet49Pick, betzeroSinglePick,
         topColor, rainbowStatus, rbSkipReason,
-        totalColorPred, 
+        totalColorPred,
         colorRanking,
-        totalColor1Pred: singleColorPrediction(colorRanking),
+        totalColor1Pred,
         sumRange, hiloStatus, oppositeStreakLimit, hlSkipReason,
-        brainData 
+        brainData
     };
 }
 

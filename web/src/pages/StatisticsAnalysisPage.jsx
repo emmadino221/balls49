@@ -5,12 +5,15 @@ import MarketDashboard from '../components/MarketDashboard.jsx';
 // (BetZero Lab cleared and switched over, 15 December 2026, 11:32 Nigeria time).
 export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 10, 32);
 
+// The rules in own-picks.js. One idea: numbers that come out often are expected to come out,
+// numbers that rarely come out to stay away, and the colour that has won least to win.
 const RULES = [
-  ['BetZero', 'The four lowest numbers whose streak is exactly 1, from our own number streaks.'],
-  ['Bet49', 'The number missing longest in the last 100 draws, kept until it appears.'],
-  ['BetZero Single', 'The smallest number of the last draw plus 10.'],
-  ['Rainbow, Winning Color, Total Color 3-way', 'From our own colour totals: the winning colour of the last 100 draws today.'],
-  ['High / Low', 'Follows the MIN/MAX rule over today\'s draws; our own High/Low streak is recorded with it.'],
+  ['BetZero', 'The 4 numbers that came out least in the last 100 draws today.'],
+  ['BetZero Single', 'The number that came out least in the last 100 draws today.'],
+  ['Bet49', 'The number that came out most in the last 100 draws today.'],
+  ['Rainbow, Winning Color', 'The colour with the fewest wins in our colour totals (last 100 draws today).'],
+  ['Total Color 3-way', 'The two colours with the fewest wins, plus No Winning Color.'],
+  ['High / Low', 'The side, HIGH or LOW, that came up more often in the last 100 draws today.'],
 ];
 
 export default function StatisticsAnalysisPage({ session }) {
@@ -33,7 +36,7 @@ export default function StatisticsAnalysisPage({ session }) {
         {RULES.map(([name, rule]) => <div key={name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 260px) 1fr', gap: 12 }}>
           <dt style={{ fontWeight: 600 }}>{name}</dt><dd style={{ margin: 0, color: 'var(--muted)' }}>{rule}</dd></div>)}
       </dl>
-      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing, a market skips instead of guessing.</p>
+      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. These rules replaced the earlier ones on 15 December; results from before the server update use the earlier rules. Draws are random: no rule here beat luck on our past draws.</p>
     </section>
   </main>;
 }

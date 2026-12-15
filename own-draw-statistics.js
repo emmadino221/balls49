@@ -87,6 +87,14 @@ function fromDraws(draws, targetDrawId) {
     colourTotals.windowSize = window.length;
     // Bet9ja's number "strk" over the same window: each number's longest run of draws in a row.
     const numberStreaks = longestRuns(window);
+    // How often each number came out in the window, and how many draws since it was last seen
+    // (counted within today's draws; a number not seen today has the whole day as its gap).
+    const numberCounts = Array(49).fill(0), numberGaps = Array(49).fill(day.length);
+    for (const draw of window) for (const n of draw.balls) numberCounts[n - 1]++;
+    day.forEach((draw, index) => { for (const n of draw.balls) numberGaps[n - 1] = day.length - 1 - index; });
+    // HIGH / LOW / MID draws in the window.
+    const highLowCounts = { h: 0, l: 0, m: 0 };
+    for (const draw of window) highLowCounts[highLowSide(draw.balls)]++;
     colourTotals.windowFirstDrawId = window[0].id;
     const highLow = { h: 0, l: 0, drawsCounted: day.length, firstDrawId: day[0].id };
     let side = null, run = 0;
@@ -97,7 +105,8 @@ function fromDraws(draws, targetDrawId) {
         if (side !== 'm') highLow[side] = Math.max(highLow[side], run);
     }
     return { source: SOURCE, sourceDrawId, available: true, reason: null, detail: null,
-        dayStart: new Date(dayStart).toISOString(), colourTotals, highLow, numberStreaks };
+        dayStart: new Date(dayStart).toISOString(), colourTotals, highLow, numberStreaks,
+        numberCounts, numberGaps, highLowCounts };
 }
 
 module.exports = { SOURCE, COLOUR_WINDOW, fromDraws, winningColour, highLowSide };
