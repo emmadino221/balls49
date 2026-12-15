@@ -93,11 +93,19 @@ export function marketSummary(records, market, { days = 0, since = null, fromDra
   };
 }
 
+// Markets with enough results to compare with luck, best against luck first (win rate minus luck).
+// "Best against luck" on the Statistics Analysis page is the first; the automation's "Follow best
+// against luck" uses the same order (best-against-luck.js).
+export function rankAgainstLuck(markets) {
+  return markets.filter(m => m.settled >= MIN_RESULTS && m.winRate !== null && m.luckRate !== null)
+    .map((m, i) => ({ m, i, gap: m.winRate - m.luckRate }))
+    .sort((a, b) => b.gap - a.gap || a.i - b.i).map(x => x.m);
+}
+
 export function dashboard(records, options = {}) {
   const markets = MARKETS.map(([id]) => marketSummary(records, id, options));
   const draws = new Set(records.filter(r => r.drawId > 0 && inRange(r, options)).map(r => r.drawId)).size;
-  const judged = markets.filter(m => m.settled >= MIN_RESULTS && m.winRate !== null && m.luckRate !== null);
-  const best = judged.length ? judged.reduce((a, b) => (b.winRate - b.luckRate) > (a.winRate - a.luckRate) ? b : a) : null;
+  const best = rankAgainstLuck(markets)[0] || null;
   const longest = markets.reduce((a, b) => b.losingRunNow > (a?.losingRunNow ?? -1) ? b : a, null);
   return { markets, draws, best, longestRunNow: longest };
 }

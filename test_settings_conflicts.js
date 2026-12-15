@@ -30,4 +30,15 @@ s = session();
 assert.throws(() => control.command(s, { revision: 3, cbMaxLosses: 4 }), /Cooldown draws/);
 assert.equal(control.command(s, { revision: 3, cbMaxLosses: 4, cbCooldown: 10 }), null);
 assert.equal(control.command(s, { running: true }), null, 'start/stop is never blocked by settings checks');
+// Follow best against luck sets its own stakes and picks the game, so it refuses settings that do either.
+assert.equal(check({ followBestLuck: true }), null, 'Follow best against luck alone');
+assert.equal(check({ followBestLuck: true, cbMaxLosses: 3, cbCooldown: 5 }), null, 'with the circuit breaker');
+for (const extra of [{ bzRbRollover: true }, { hiloRollover: true }, { tc3Rollover: true }, { shadowMode: true, cbMaxLosses: 3 }, { weightedStaking: true },
+    { gapEntry: { betzero: { enabled: true } } }, { tipFollow: 'all' }, { rollover: { enabled: true } }, { accumulatingProfit: { hilo: true } }])
+    assert.match(check({ followBestLuck: true, ...extra }) || '', /Follow best against luck sets its own stakes/, JSON.stringify(extra));
+assert.match(check({ followBestLuck: true, hiloRollover: true, shadowMode: true, cbMaxLosses: 3 }), /Turn off the High \/ Low rollover, Shadow mode,/);
+s = session();
+assert.throws(() => control.command(s, { revision: 3, followBestLuck: true, bzRbRollover: true }), /Follow best against luck/, 'popup cannot turn it on with a rollover');
+s = session(); s.config.hiloRollover = true;
+assert.throws(() => control.command(s, { revision: 3, followBestLuck: true }), /High \/ Low rollover/, 'nor under a saved rollover');
 console.log('settings conflict tests passed');

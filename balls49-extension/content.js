@@ -1224,6 +1224,13 @@ function updateLiveOverlay(data) {
         else if (SELECTED_GAME === 'totalcolor2') targetText = '🎭 Total Color 2W';
         else if (SELECTED_GAME === 'totalcolor1') targetText = '🎭 Winning Color';
         else if (SELECTED_GAME === 'hilo') targetText = '📊 High/Low';
+        // Follow best against luck: the server picks the game each draw.
+        const best = data?.automationControl?.bestLuck;
+        if (best) {
+            const names = { betzero: 'BetZero', bet49: 'Bet49', rainbow: 'Rainbow', hilo: 'High/Low', totalColor: 'Total Color 3W', totalColor1: 'Winning Color' };
+            const game = names[best.next] || names[best.last];
+            targetText = `🏆 ${game ? `Best vs luck: ${game}` : 'Best vs luck: waiting'}${best.deficit > 0 ? ` · to recover ₦${Number(best.deficit).toLocaleString()}` : ''}`;
+        }
         targetEl.innerText = targetText;
     }
 

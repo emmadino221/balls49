@@ -96,7 +96,7 @@ function install(s, plan, previous) {
         if (p) { config.initialStakes[key] = p.base; config.maxSteps[key] = p.steps; }
     }
     config.accumulatingProfit = { betzero: false, rainbow: false, hilo: false };
-    for (const key of ['flatBetting', 'weightedStaking', 'bzRbRollover', 'hiloRollover', 'tc3Rollover']) config[key] = false;
+    for (const key of ['flatBetting', 'weightedStaking', 'bzRbRollover', 'hiloRollover', 'tc3Rollover', 'followBestLuck']) config[key] = false;
     config.dynamicStakePercent = 0;
     config.tc1ProfitMode = 'fixed'; config.hiloMultiplier = 2;
     config.bet49ProfitMode = Bet49Staking.mode(plan.request.bet49ProfitMode);

@@ -5,6 +5,7 @@ const resultsRecord = require('./results-record');
 const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
 const automationControl = require('./automation-control');
+const bestAgainstLuck = require('./best-against-luck');
 const betzeroRollover = require('./betzero-rollover');
 const tradingRuns = require('./trading-runs');
 const dailyLossLimit = require('./daily-loss-limit');
@@ -271,6 +272,12 @@ if (!SITE_PUBLIC_MODE && PREDICTION_INGEST_URL) {
         throw new Error('PREDICTION_INGEST_URL must be an HTTPS URL without credentials, query, or fragment.');
     }
 }
+// Follow best against luck (best-against-luck.js): the worker reads the website's history, the same
+// one the Statistics Analysis page uses, from the website it publishes to (or BEST_LUCK_SITE_URL).
+const BEST_LUCK_SITE_URL = process.env.BEST_LUCK_SITE_URL
+    || (PREDICTION_INGEST_URL ? PREDICTION_INGEST_URL.replace(/\/internal\/prediction-snapshot\/?$/, '/') : '');
+const bestLuckFeed = !SITE_PUBLIC_MODE && BEST_LUCK_SITE_URL
+    ? bestAgainstLuck.createFeed({ origin: BEST_LUCK_SITE_URL, log: message => console.warn(message) }) : null;
 const SITE_ALLOWED_ORIGINS = new Set((process.env.SITE_ALLOWED_ORIGINS || (SITE_PUBLIC_MODE ? '' : 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,https://logigames.bet9ja.com'))
     .split(',').map(origin => origin.trim()).filter(Boolean));
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
@@ -678,6 +685,8 @@ function getSession(clientId) {
                 lastStake: 0,
                 inShadowMode: false
             },
+            // Follow best against luck: one shared shortfall across markets (best-against-luck.js).
+            bestLuck: bestAgainstLuck.fresh(),
             cooldowns: { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor2: 0, totalColor1: 0, unified: 0 },
             sniperState: makeDefaultSniperState(),
             config: {
@@ -704,6 +713,7 @@ function getSession(clientId) {
                 tc3RolloverTarget: 3,
                 shadowMode: false,
                 weightedStaking: false,
+                followBestLuck: false,
                 hiloMultiplier: 2.0,
                 telegramChatId: null
             },
@@ -892,6 +902,7 @@ function snapshotSession(session) {
         wallets: session.wallets,
         martingaleState: session.martingaleState,
         masterState: session.masterState,
+        bestLuck: session.bestLuck || null,
         cooldowns: session.cooldowns,
         sniperState: session.sniperState,
         gapEntryState: session.gapEntryState || {},
@@ -943,6 +954,7 @@ function restoreSession(session, clientId) {
     for (const key of ['userTracker', 'wallets', 'martingaleState', 'masterState', 'cooldowns', 'sniperState', 'config', 'stats', 'balanceVerification']) {
         if (saved[key] && typeof saved[key] === 'object') Object.assign(session[key], saved[key]);
     }
+    session.bestLuck = bestAgainstLuck.clean(saved.bestLuck);
     for (const tracker of SNIPER_TRACKERS) {
         const savedState = saved.sniperState?.[tracker];
         session.sniperState[tracker] = {
@@ -3193,7 +3205,28 @@ function evaluateSessionBets(clientId, session, pLogItem) {
 
     const balString = `\n------------------------------------\n📊 <b>Session P/L:</b> ${session.stats.totalReturned >= 0 ? '+' : '-'}₦${Math.abs(session.stats.totalReturned).toLocaleString()}${progBar}\n📈 <b>Record:</b> ${displayWins} Wins | ${displayLosses} Losses${cbStr}\n🔥 <b>Max Win Streak:</b> ${session.stats.maxWinStreak}\n💀 <b>Max Loss Streak:</b> ${session.stats.maxLossStreak}\n\n👤 <b>USER ID:</b> <code>${clientId}</code>\n💳 <b>VIRTUAL BAL:</b> ${session.stats.virtualBalance > 0 ? `₦${session.stats.virtualBalance.toLocaleString()}` : 'Syncing...'} | Live: ₦${(session.stats.liveAccountBalance||0).toLocaleString()}`;
 
-    if (session.config.unifiedMode) {
+    // Follow best against luck: the one market played this draw settles against the shared shortfall;
+    // the market's own steps are not used.
+    const bestBet = session.config.followBestLuck === true && session.bestLuck?.pending
+        && String(session.bestLuck.pending.drawId) === String(pLogItem.drawId) && details.games?.includes(session.bestLuck.pending.key)
+        ? session.bestLuck.pending : null;
+    if (bestBet) {
+        const bl = session.bestLuck, key = bestBet.key;
+        const won = key === 'totalColor1' ? r.totalColor1 === 'WIN' : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : tcWin;
+        const unit = Number(details.stakes?.[key]) || 0;
+        const count = key === 'bet49' ? Math.max(1, placedBet49.length) : key === 'totalColor' ? (details.colorSelections?.totalColor?.length || 3) : 1;
+        const odds = session.wallets[key].odds;
+        const { spent, returned } = bestAgainstLuck.settle(bl, { unit, count, odds, won });
+        bl.lastKey = key; bl.lastStake = spent; bl.lastDrawId = String(pLogItem.drawId); delete bl.pending;
+        if (won) { session.stats.wins++; session.stats.lastResult = 'win'; } else { session.stats.losses++; session.stats.lastResult = 'loss'; }
+        session.stats.betsPlaced++; session.stats.lastStake = spent; session.stats.lastOdds = odds;
+        if (session.config.telegramChatId) {
+            const name = bestAgainstLuck.NAME[key];
+            sendSessionDM(session, won
+                ? `✅ <b>WIN — ${name}</b> (best against luck)\n💰 Staked ₦${spent.toLocaleString()}, returned ₦${Math.round(returned).toLocaleString()}\n${bl.deficit > 0 ? `📉 Still to recover: <b>₦${bl.deficit.toLocaleString()}</b>` : '🔄 Shortfall cleared: back to base stakes.'}${balString}`
+                : `❌ <b>LOSS — ${name}</b> (best against luck)\n💸 Staked ₦${spent.toLocaleString()}\n📉 To recover: <b>₦${bl.deficit.toLocaleString()}</b> | Losses in a row: <b>${bl.step - 1}</b>${balString}`).catch(() => {});
+        }
+    } else if (session.config.unifiedMode) {
         const mState = session.masterState;
         const playedKey = mState.lastGamePlayed;
         
@@ -3685,7 +3718,12 @@ async function tick() {
                 sess.masterState.step = 1;
                 sess.masterState.deficit = 0;
                 sess.masterState.lastGamePlayed = null;
+                sess.bestLuck = bestAgainstLuck.fresh();
             };
+            // Follow best against luck: refresh the ranking in the background; a missing or stale
+            // one means members on that setting skip the draw.
+            bestLuckFeed?.poll();
+            const bestLuckRanking = bestLuckFeed?.current() || null;
 
             for (const clientId in userSessions) {
                 const session = userSessions[clientId];
@@ -3793,6 +3831,10 @@ async function tick() {
                 } else {
                     let payloadStakes = { u4: 0, bet49: 0, color: 0, sum: 0, totalColor: 0, totalColor2: 0, totalColor1: 0 };
                     let payloadGenerated = false;
+                    // Follow best against luck: every game that could play this draw is a candidate;
+                    // only the best ranked one is staked, after the loop. A suggested plan wins over it.
+                    const followBest = session.config.followBestLuck === true && !session.config.suggestionStrategy;
+                    const bestCandidates = [];
 
                     ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].forEach(key => {
                         if (session.config.enabledGames[key]) {
@@ -3846,6 +3888,11 @@ async function tick() {
                                 isActivePrediction = false;
                             }
 
+                            if (isActivePrediction && !isCoolingDown && followBest) {
+                                // Bet49 plays exactly one number, as its own staking does.
+                                if (session.config.initialStakes[key] > 0 && (key !== 'bet49' || bet49Numbers(pred.bet49Pick).length === 1)) bestCandidates.push(key);
+                                return;
+                            }
                             if (isActivePrediction && !isCoolingDown) {
                                 if (!state.active) {
                                     state.active = true;
@@ -3858,6 +3905,29 @@ async function tick() {
                             } 
                         }
                     });
+
+                    if (followBest) {
+                        const bl = session.bestLuck ||= bestAgainstLuck.fresh();
+                        const chosen = bestAgainstLuck.choose(bestLuckRanking, bestCandidates);
+                        bl.note = !bestLuckRanking ? 'Waiting for the best-against-luck ranking from the website.'
+                            : !chosen ? 'None of your games has a pick this draw with enough results to rank.' : null;
+                        const maxSteps = chosen ? session.config.maxSteps[chosen.key] : 0;
+                        if (chosen && !automationStrategy.warningOnly(session) && maxSteps > 0 && bl.step > maxSteps) {
+                            session.stats.isHalted = true;
+                            session.stats.haltReason = `🛑 Max Step Reached (${maxSteps}) on Follow best against luck`;
+                            if (session.config.telegramChatId) {
+                                sendSessionDM(session, `🛑 <b>Balls49 — Limits Bound!</b>\n\nFollow best against luck reached ${bl.step - 1} losses in a row, above Max Step ${maxSteps} for ${chosen.name}, with ₦${bl.deficit.toLocaleString()} still to recover. Automation paused.`).catch(() => {});
+                            }
+                            clearStrandedStates(session);
+                        } else if (chosen) {
+                            const stake = bestAgainstLuck.nextStake(chosen.key, { base: session.config.initialStakes[chosen.key], odds: session.wallets[chosen.key].odds, deficit: bl.deficit });
+                            if (stake > 0) {
+                                payloadStakes[chosen.key] = stake;
+                                payloadGenerated = true;
+                                bl.pending = { drawId: String(nextId), key: chosen.key, stake, gap: chosen.gap };
+                            }
+                        }
+                    }
 
                     if (session.stats.isHalted || ownerHold.isPaused(session)) continue; 
                     // BetZero Single Number Rollover: its own run, independent of the other markets.
@@ -5965,6 +6035,11 @@ async function handleHttpRequest(req, res) {
                 if (cfg.tc3RolloverTarget !== undefined) session.config.tc3RolloverTarget = validateNumber(cfg.tc3RolloverTarget, 2, 10, 3);
                 if (cfg.shadowMode !== undefined) session.config.shadowMode = Boolean(cfg.shadowMode);
                 if (cfg.weightedStaking !== undefined) session.config.weightedStaking = Boolean(cfg.weightedStaking);
+                // Turning Follow best against luck on or off starts its shared shortfall afresh.
+                if (cfg.followBestLuck !== undefined && Boolean(cfg.followBestLuck) !== (session.config.followBestLuck === true)) {
+                    session.config.followBestLuck = Boolean(cfg.followBestLuck);
+                    session.bestLuck = bestAgainstLuck.fresh();
+                }
                 // A rollover switched off while one is waiting: bank that win and go back to step 1,
                 // so the next bet is not the rolled-over stake of a setting that is now off.
                 const rolloverOn = { u4: session.config.bzRbRollover, color: session.config.bzRbRollover, sum: session.config.hiloRollover, totalColor: session.config.tc3Rollover };

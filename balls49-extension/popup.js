@@ -242,6 +242,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     }
     const bzRbRollover = getToggleValue('bzrb-rollover');
     const hiloRollover = getToggleValue('hilo-rollover');
+    const followBestLuck = getToggleValue('follow-best-luck');
     const cbCooldown = Math.min(300, Math.max(0, parseInt(document.getElementById('cb-cooldown')?.value, 10) || 0));
     const strategyFilters = { u4: 'follow', color: 'follow' };
     const summaryModelMarkets = Object.fromEntries(SUMMARY_MODEL_MARKETS.map(({ id, key }) => ([
@@ -311,7 +312,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
         unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, strategyFilters,
-        shadowMode, weightedStaking, rollover, gapEntry, manualSave: true
+        shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
     chrome.storage.sync.set(payload, async () => {
@@ -403,7 +404,7 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'strategyFilters', 'shadowMode', 'weightedStaking', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
         const rollover = data.rollover || {};
@@ -456,6 +457,7 @@ function loadParameters() {
         setCheckState('unified-mode', data.unifiedMode);
         setCheckState('bzrb-rollover', data.bzRbRollover);
         setCheckState('hilo-rollover', data.hiloRollover);
+        setCheckState('follow-best-luck', data.followBestLuck);
         if (document.getElementById('cb-cooldown')) document.getElementById('cb-cooldown').value = data.cbCooldown ?? 0;
 
         SUMMARY_MODEL_MARKETS.forEach(({ id, key }) => {

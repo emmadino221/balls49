@@ -24,17 +24,30 @@ function heartbeat(s, token, runtimeStartedAt = null) {
 function settings(s) {
  const out = { stakes: {}, gameSteps: {}, enabledGames: {} };
  for (const [key, name] of Object.entries(aliases)) { out.stakes[name] = s.config.initialStakes[key]; out.gameSteps[name] = s.config.maxSteps[key]; out.enabledGames[name] = !!s.config.enabledGames[key]; }
- for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking']) out[key] = s.config[key];
+ for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking','followBestLuck']) out[key] = s.config[key];
+ out.followBestLuck = s.config.followBestLuck === true;
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
  out.rollover = { ...rollover.config(s) };
  return out;
 }
-function view(s) { guard(s); const c = state(s); return { journalRuns: require('./trading-runs').pending(s), rollover: rollover.view(s), gapEntry: gapEntry.view(s), suggestionStrategy: s.config.suggestionStrategy || null, controller: c.controller, revision: c.revision, resetAt: c.resetAt || null, runtimeStartedAt: c.runtimeStartedAt != null && c.runtimeStartedAt < (c.resetAt || 0) ? 0 : c.runtimeStartedAt ?? null, online: Date.now() - c.executorAt < 15000, ownerPaused: !!s.ownerHold, lastSeen: c.executorAt || null, running: !s.stats.isHalted, reason: s.stats.haltReason || (s.lastBetDetails ? 'Waiting for settlement' : s.pendingBetPayload ? 'Bet queued' : 'Waiting for next eligible draw'), settings: settings(s), busy: presetSessionBusy(s) || strategy.recovery(s), balanceAt: s.stats.balanceAt || null, liveBalance: s.stats.balanceAt ? s.stats.liveAccountBalance : null, virtualBalance: s.stats.virtualBalance, profit: s.stats.totalReturned, settledDraws: s.stats.settledDraws || 0, currentLossStreak: s.stats.currentLossStreak || 0, maxLossStreak: s.stats.maxLossStreak || 0, wins: s.stats.wins, losses: s.stats.losses, steps: Object.fromEntries(Object.entries(s.martingaleState).map(([key,value]) => [aliases[key] || key, (s.config.unifiedMode ? s.masterState.step : value.localStep)])), history: s.automationHistory || [] }; }
+// Follow best against luck: the shared shortfall, the game chosen for the next draw and the last one.
+function bestLuckView(s) {
+ if (s.config.followBestLuck !== true) return null;
+ const b = s.bestLuck || {}, name = key => key ? aliases[key] || key : null;
+ return { deficit: b.deficit || 0, lossesInARow: Math.max(0, (b.step || 1) - 1), next: name(b.pending?.key), nextStake: b.pending?.stake || 0, last: name(b.lastKey), note: b.note || null };
+}
+function view(s) { guard(s); const c = state(s); return { journalRuns: require('./trading-runs').pending(s), rollover: rollover.view(s), gapEntry: gapEntry.view(s), suggestionStrategy: s.config.suggestionStrategy || null, controller: c.controller, revision: c.revision, resetAt: c.resetAt || null, runtimeStartedAt: c.runtimeStartedAt != null && c.runtimeStartedAt < (c.resetAt || 0) ? 0 : c.runtimeStartedAt ?? null, online: Date.now() - c.executorAt < 15000, ownerPaused: !!s.ownerHold, lastSeen: c.executorAt || null, running: !s.stats.isHalted, reason: s.stats.haltReason || (s.lastBetDetails ? 'Waiting for settlement' : s.pendingBetPayload ? 'Bet queued' : 'Waiting for next eligible draw'), settings: settings(s), busy: presetSessionBusy(s) || strategy.recovery(s), balanceAt: s.stats.balanceAt || null, liveBalance: s.stats.balanceAt ? s.stats.liveAccountBalance : null, virtualBalance: s.stats.virtualBalance, profit: s.stats.totalReturned, settledDraws: s.stats.settledDraws || 0, currentLossStreak: s.stats.currentLossStreak || 0, maxLossStreak: s.stats.maxLossStreak || 0, wins: s.stats.wins, losses: s.stats.losses, steps: Object.fromEntries(Object.entries(s.martingaleState).map(([key,value]) => [aliases[key] || key, (s.config.unifiedMode ? s.masterState.step : value.localStep)])), bestLuck: bestLuckView(s), history: s.automationHistory || [] }; }
 // Settings that cannot work together. Checked on every save, from the website or the extension,
 // so neither can store a combination that silently stops a game or makes two bets cancel out.
-// c: { gapEntry, shadowMode, cbMaxLosses, cbCooldown, bzRbRollover, hiloRollover, tc3Rollover, enabledGames, rollover }
+// c: { gapEntry, shadowMode, cbMaxLosses, cbCooldown, bzRbRollover, hiloRollover, tc3Rollover, enabledGames, rollover, followBestLuck }
 function conflict(c) {
  const accumulated = Object.values(accumulatingProfit.normalize(c.accumulatingProfit)).some(Boolean);
+ // Follow best against luck sets the stake itself (one shared recovery across markets) and picks
+ // the market every draw, so settings that change the stake or decide when to bet cannot join it.
+ if (c.followBestLuck === true) {
+  const clash = [[accumulated, 'accumulating profit'], [c.weightedStaking, 'weighted staking'], [c.bzRbRollover, 'the BetZero / Rainbow rollover'], [c.hiloRollover, 'the High / Low rollover'], [c.tc3Rollover, 'the 3-way rollover'], [c.shadowMode, 'Shadow mode'], [Object.values(c.gapEntry || {}).some(v => v?.enabled), 'gap playing windows'], [tipFollow.isOn(c.tipFollow), 'Follow the auto tip'], [c.rollover?.enabled, 'the BetZero Single rollover']].filter(([on]) => on).map(([, name]) => name);
+  if (clash.length) return `Follow best against luck sets its own stakes and picks the game each draw. Turn off ${clash.join(', ')}, or turn off Follow best against luck.`;
+ }
  if (accumulated && (c.flatBetting || c.weightedStaking || c.bzRbRollover || (c.accumulatingProfit?.hilo && c.hiloRollover))) return 'Accumulating profit requires ordinary recovery: turn off flat betting, weighted staking and the affected market rollover.';
  const gap = Object.values(c.gapEntry || {}).some(v => v?.enabled);
  if (gap && (c.shadowMode || c.bzRbRollover || c.hiloRollover || c.tc3Rollover)) return 'Gap playing windows cannot be used with Shadow mode or the BetZero / Rainbow, High / Low or 3-way rollovers: a game with gap windows would never play. Turn those off, or turn gap windows off.';
@@ -57,7 +70,7 @@ function normalize(input) {
  out.accumulatingProfit = accumulatingProfit.normalize(input.accumulatingProfit);
  out.tc1ProfitMode = input.tc1ProfitMode === 'accumulating' ? 'accumulating' : 'fixed';
  out.bet49ProfitMode = input.bet49ProfitMode === 'accumulating' ? 'accumulating' : 'fixed';
- for (const key of ['flatBetting','unifiedMode','bzRbRollover','hiloRollover','tc3Rollover','shadowMode','weightedStaking']) out[key] = input[key] === true;
+ for (const key of ['flatBetting','unifiedMode','bzRbRollover','hiloRollover','tc3Rollover','shadowMode','weightedStaking','followBestLuck']) out[key] = input[key] === true;
  out.sniperSettings = {};
  for (const key of [...Object.values(aliases),'unified']) { const v = input.sniperSettings?.[key] || {}; const step = Number(v.step || 0), resetLosses = Number(v.resetLosses || 0); if (!Number.isInteger(step) || step < 0 || step > 10 || !Number.isInteger(resetLosses) || resetLosses < 0 || resetLosses > 50 || (v.enabled && (!step || !resetLosses))) throw fail('Sniper needs step 1-10 and reset losses 1-50.'); out.sniperSettings[key] = { enabled: v.enabled === true, step, resetLosses }; }
  out.gapEntry = gapEntry.normalize(input.gapEntry);
@@ -91,7 +104,7 @@ function command(s, cfg, busy, records = []) {
   if (Object.keys(cfg).some(key => key !== 'running' && key !== 'revision')) {
    const pick = key => cfg[key] !== undefined ? cfg[key] : s.config[key];
    const problem = conflict({ accumulatingProfit: pick('accumulatingProfit'), flatBetting: pick('flatBetting'), weightedStaking: pick('weightedStaking'), gapEntry: cfg.gapEntry !== undefined ? gapEntry.normalize(cfg.gapEntry) : s.config.gapEntry, shadowMode: pick('shadowMode'), cbMaxLosses: pick('cbMaxLosses'), cbCooldown: pick('cbCooldown'),
-    bzRbRollover: pick('bzRbRollover'), hiloRollover: pick('hiloRollover'), tc3Rollover: pick('tc3Rollover'),
+    bzRbRollover: pick('bzRbRollover'), hiloRollover: pick('hiloRollover'), tc3Rollover: pick('tc3Rollover'), followBestLuck: pick('followBestLuck'),
     enabledGames: { bet49: cfg.enabledGames?.bet49 !== undefined ? cfg.enabledGames.bet49 === true : !!s.config.enabledGames?.bet49 },
     rollover: cfg.rollover !== undefined ? rollover.normalize(cfg.rollover) : rollover.config(s),
     tipFollow: pick('tipFollow'), optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });

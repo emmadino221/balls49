@@ -38,3 +38,13 @@ test('unsupported values are still rejected', () => {
     assert.throws(() => automationControl.command(session, { dashboardAction: 'save', revision: 4, settings: { ...legacySettings(), hiloMultiplier: 3 } }, false, []), /High\/Low multiplier/);
     assert.throws(() => automationControl.command(session, { dashboardAction: 'save', revision: 4, settings: { ...legacySettings(), stakes: { ...legacySettings().stakes, betzero: 60000 } } }, false, []), /Invalid stakes/);
 });
+
+test('a website save keeps Follow best against luck and the page view shows its shortfall', () => {
+    const session = stoppedWebsiteSession();
+    const result = automationControl.command(session, { dashboardAction: 'save', revision: 4, settings: { ...legacySettings(), followBestLuck: true } }, false, []);
+    assert.equal(result.config.followBestLuck, true);
+    assert.equal(automationControl.command(stoppedWebsiteSession(), { dashboardAction: 'save', revision: 4, settings: legacySettings() }, false, []).config.followBestLuck, false);
+    assert.throws(() => automationControl.command(stoppedWebsiteSession(), { dashboardAction: 'save', revision: 4, settings: { ...legacySettings(), followBestLuck: true, hiloRollover: true } }, false, []), /Follow best against luck/);
+    const saved = { ...stoppedWebsiteSession(), config: { ...stoppedWebsiteSession().config, followBestLuck: true }, bestLuck: { deficit: 1500, step: 3, lastKey: 'sum', lastStake: 1000 } };
+    assert.equal(automationControl.settings(saved).followBestLuck, true);
+});
