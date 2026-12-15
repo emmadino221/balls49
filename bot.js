@@ -19,6 +19,7 @@ const { createVirtualFootball } = require('./virtual-football');
 const { createDailyStreakArchive } = require('./daily-streak-archive');
 const { historySuggestions, youtubeId } = require('./site-content');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
+const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
 const { predictBetZeroFromLab } = require('./betzero');
 const { createBetZeroLab } = require('./betzero-lab');
@@ -68,7 +69,6 @@ if (TOKEN && !CHANNEL_CHAT_ID) console.warn('[WARNING] TELEGRAM_CHANNEL_ID is no
 
 const GAME_ID = 11000;
 const BTC_NUM = 11090; 
-const BTC_TC  = 11120;
 const POLL_SEC = 5;
 
 const GOOGLE_SHEET_URL = process.env.GOOGLE_SHEET_URL || '';
@@ -836,7 +836,24 @@ function saveJSON(file, data) {
         console.error(message);
         throw new Error(message);
     }
+    writeFileAtomically(file, serialized);
+}
 
+// The full history is large; only records that can still change are re-serialized (history-writer.js).
+const predictionHistoryWriter = require('./history-writer').createHistoryWriter();
+function savePredictionLog(log) {
+    let serialized;
+    try {
+        serialized = predictionHistoryWriter.render(log);
+    } catch (error) {
+        const message = `[Persistence] Failed to serialize JSON for "${PREDICTIONS_FILE}": ${error.message || error}`;
+        console.error(message);
+        throw new Error(message);
+    }
+    writeFileAtomically(PREDICTIONS_FILE, serialized);
+}
+
+function writeFileAtomically(file, serialized) {
     const temporaryFile = `${file}.${process.pid}.tmp`;
     try {
         fs.writeFileSync(temporaryFile, serialized);
@@ -2614,7 +2631,7 @@ async function sendPrediction(drawId, drawDate, pred) {
     } else {
         predictionLog.unshift(predictionRecord);
     }
-    saveJSON(PREDICTIONS_FILE, predictionLog);
+    savePredictionLog(predictionLog);
     const predictionQueued = !TOKEN || !CHANNEL_CHAT_ID
         ? true
         : queueTelegramPrediction(drawId, lines.join('\n'));
@@ -2673,32 +2690,14 @@ function apiGet(path) {
     });
 }
 
-function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, targetDrawId, labBetzero = null) {
-
-    if (getDailyHistoryResetAt()) {
-        stats100TC = null;
-        stats24HiLo = null;
-    }
-    var tc4 = [
-        { name: 'green', count: 0 },
-        { name: 'red', count: 0 },
-        { name: 'blue', count: 0 },
-        { name: 'black', count: 0 }
-    ];
-
-    if (stats100TC && stats100TC.data && Array.isArray(stats100TC.data.stats)) {
-        stats100TC.data.stats.forEach(item => {
-            if (item.sel === 'g') tc4.find(x => x.name === 'green').count = parseInt(item.total, 10) || 0;
-            if (item.sel === 'r') tc4.find(x => x.name === 'red').count = parseInt(item.total, 10) || 0;
-            if (item.sel === 'b') tc4.find(x => x.name === 'blue').count = parseInt(item.total, 10) || 0;
-            if (item.sel === 'd') tc4.find(x => x.name === 'black').count = parseInt(item.total, 10) || 0;
-        });
-    }
-
+// ownStats: own-draw-statistics.fromDraws() for the target (our replacement for Bet9ja's colour
+// and High/Low statistics), or null when not available.
+function computePredictions(histRaw, ownStats, targetDrawId, labBetzero = null) {
+    const ownColours = ownStats?.available ? ownStats.colourTotals : null;
     var colorFreqs100 = {
-        red: tc4.find(x => x.name === 'red').count,
-        blue: tc4.find(x => x.name === 'blue').count,
-        green: tc4.find(x => x.name === 'green').count
+        red: ownColours ? ownColours.red : 0,
+        blue: ownColours ? ownColours.blue : 0,
+        green: ownColours ? ownColours.green : 0
     };
 
     var weightedColorCounts = { red: 0, blue: 0, green: 0 };
@@ -2812,14 +2811,16 @@ function computePredictions(histRaw, stats24Num, stats100Num, stats24HiLo, stats
     var sumRange = highLow.range || 'SKIP';
     var hlSkipReason = highLow.reason;
     const oppositeKey = sumRange === 'HIGH' ? 'l' : 'h';
-    const hiloStats = Array.isArray(stats24HiLo?.data?.stats) ? stats24HiLo.data.stats : [];
-    var oppositeStreakLimit = Math.max(0, parseInt(hiloStats.find(item => item.sel === oppositeKey)?.strk, 10) || 0);
+    var oppositeStreakLimit = ownStats?.available ? ownStats.highLow[oppositeKey] : 0;
 
     var brainData = {
         betzero: { ...mainBetZero, selected: mainBetZero.numbers },
         rainbow: { selected: topColor.name, freqs: colorFreqs100, maxFreq: rawColorFreq, weightedMax: topColor.weighted, selectedNumberColorCounts: bet49ColorCounts, strategy: 'bet49_selected_color_majority' },
         hilo: { targetLock: sumRange, oppositeStreakLimit: oppositeStreakLimit, analysis: highLow.analysis },
-        totalColor: { status: totalColorPred.status }
+        totalColor: { status: totalColorPred.status },
+        statistics: { source: ownStats?.source || 'OWN_DRAWS', sourceDrawId: ownStats?.sourceDrawId ?? null,
+            available: Boolean(ownStats?.available), reason: ownStats ? ownStats.reason : 'NOT_CALCULATED',
+            colourWindow: ownColours ? ownColours.windowSize : 0, highLowDraws: ownStats?.highLow?.drawsCounted || 0 }
     };
 
     // Longest-gap number from the last 100 draws, kept until it appears (bet49-tracker.js).
@@ -2910,7 +2911,7 @@ function processUpdates(pred, actualDraw) {
         for (const [key, resultKey] of Object.entries(shadowResultKeys)) {
             if (targetItem.mlShadow?.[key]) targetItem.mlShadow[key].outcome = targetItem.result[resultKey];
         }
-        saveJSON(PREDICTIONS_FILE, predictionLog);
+        savePredictionLog(predictionLog);
         scheduleRetrainingRefresh(predictionLog.length);
     }
 
@@ -3691,7 +3692,7 @@ async function tick() {
                 }
             });
             if (updatedLog) {
-                saveJSON(PREDICTIONS_FILE, predictionLog);
+                savePredictionLog(predictionLog);
                 saveJSON(DAILY_PENDING_FILE, dailyPendingSettlements);
             }
         }
@@ -3724,7 +3725,6 @@ async function tick() {
         }
 
         if (nextId && nextId !== lastGlobalDrawId && !lastPrediction) {
-            var stats24Num = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_NUM, period: '24HRS' }).catch(() => null);
             const statisticsRequestedAt = Date.now();
             var stats100Num = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_NUM, period: '100' }).catch(() => null);
             // Statistics supplied to the Lab before copying its saved BetZero prediction.
@@ -3738,9 +3738,6 @@ async function tick() {
                 labNumberStatistics = { btc:11090,period:'100',sourceDrawId:Number(nextId)-1,targetDrawId:Number(nextId),
                     requestedAt:statisticsRequestedAt,receivedAt:statisticsReceivedAt,deadline:statisticsDeadline,response:stats100Num };
             }
-            var stats24HiLo = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: 11050, period: '24HRS' }).catch(() => null);
-            var stats100HiLo = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: 11050, period: '100' }).catch(() => null);
-            var stats100TC = await apiPost('/Games/Balls49/Statistics', { pff: 1, gameId: GAME_ID, btc: BTC_TC, period: '100' }).catch(() => null);
             var drawsForPred = await apiGet('/draws');
             checkDailyHistoryReset();
             if (getDailyHistoryResetAt() && Number(drawsForPred.resetAt) !== getDailyHistoryResetAt()) return;
@@ -3748,7 +3745,10 @@ async function tick() {
 
             if (predictionPublishPromise) await predictionPublishPromise;
             const labBetzero = await publishPredictionSnapshot();
-            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, stats24Num, stats100Num, stats24HiLo, stats100HiLo, stats100TC, nextId, labBetzero);
+            // Colour and High/Low statistics are our own, from the collector's draws (own-draw-statistics.js).
+            const ownStats = ownDrawStatistics.fromDraws(drawsForPred.draws || [], nextId);
+            if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
+            var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId, labBetzero);
             for (const market of ['betzero', 'rainbow']) {
                 const strategy = pred.adaptiveStrategies?.[market];
                 if (strategy?.switched) console.log(`[Strategy] ${market}: ${strategy.selected} selected for draw ${nextId}; paired samples ${strategy.comparison.pairedDraws}.`);

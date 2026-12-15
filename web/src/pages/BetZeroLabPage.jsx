@@ -59,6 +59,7 @@ function OutcomeChart({ rows, title, historical = false }) {
 }
 
 const SKIP_REASONS = {
+  OWN_STATISTICS_UNAVAILABLE: 'our statistics could not be calculated because a draw in the last 100 is missing or disputed',
   'Strategy is disabled.': 'this strategy was switched off',
   UNRESOLVED_PREDICTION: 'still waiting for the result of an earlier prediction',
   RESULT_CONFLICT_REVIEW_REQUIRED: 'paused because a draw was reported with two different results',
@@ -83,26 +84,22 @@ function skipText(row) {
   const text = SKIP_REASONS[reason] || reason || 'no eligible prediction';
   return Array.isArray(qualified) ? `${text} (${qualified.length} qualified${qualified.length ? `: ${qualified.join(', ')}` : ''})` : text;
 }
-const STATISTICS_REASONS = {
-  WRONG_MARKET_OR_PERIOD: 'the sample was not the 100-draw number statistics',
-  NO_PROVIDER_RESPONSE: 'Bet9ja returned no statistics response',
-  NO_STATS_ARRAY: 'the Bet9ja response had no statistics list',
-  ROW_COUNT_NOT_49: 'the Bet9ja response did not list exactly 49 numbers',
-  INVALID_ROW: 'a statistics row had a missing or non-numeric number or streak',
-  DUPLICATE_NUMBER: 'a number was listed twice',
-  INVALID_TIMING: 'the capture timing was not valid',
-  RECEIVED_IN_FUTURE: 'the worker and website clocks disagree',
-  ARRIVED_AFTER_DRAW_DEADLINE: 'it reached the website after the draw closed',
-  DIFFERENT_VALUES_FOR_SAME_DRAW: 'two different sets of values were reported for the same draw',
+const OWN_STATISTICS_REASONS = {
+  NO_DRAWS: 'no draw results have been archived yet',
+  SOURCE_RESULT_TIME_MISSING: 'the latest draw has no result time',
+  MISSING_DRAWS_IN_WINDOW: 'a draw in the last 100 is missing from the archive',
+  SOURCE_DRAW_MISSING: 'the latest draw is missing from the archive',
 };
+// Statistics are calculated from our own draw archive (Bet9ja's strk rule); Bet9ja's figures are only compared.
 function statisticsStatus(statistics) {
-  const last = statistics?.lastIngest;
-  if (!last) return 'No statistics input has been checked yet (this appears after the update is running on both the worker and the website).';
-  const when = last.at ? ` (${dateTime(last.at)})` : '';
-  if (last.outcome === 'STORED' || last.outcome === 'DUPLICATE') return `Latest statistics input: saved for draw #${last.sourceDrawId}${when}.`;
-  if (last.outcome === 'NOT_PROVIDED') return `Latest statistics input: the worker sent none${when}. It captures one at the start of each draw.`;
-  const shape = last.shape ? ` Response seen: ${last.shape.rows ?? 'no'} rows; fields ${(last.shape.firstRowKeys || last.shape.dataKeys || last.shape.responseKeys || []).join(', ') || 'none'}.` : '';
-  return `Latest statistics input was not usable${when}: ${STATISTICS_REASONS[last.reason] || last.reason || 'unknown reason'}.${shape}`;
+  if (!statistics?.latestSourceDraw) return 'Our statistics appear once draw results reach the Lab.';
+  const draw = `#${statistics.latestSourceDraw}`;
+  const own = statistics.latestAvailable
+    ? `Calculated from our draws after ${draw} (${statistics.windowSize} draw${statistics.windowSize === 1 ? '' : 's'} since midnight, up to 100). Streak 1 now: ${statistics.streakOne?.length ? statistics.streakOne.join(', ') : 'none'}.`
+    : `Not available after ${draw}: ${OWN_STATISTICS_REASONS[statistics.latestReason] || statistics.latestReason || 'unknown reason'}.`;
+  const a = statistics.agreement;
+  const check = a ? ` Check against Bet9ja: ${a.matches} matched, ${a.differences} differed, ${a.oursUnavailable} not comparable.` : '';
+  return own + check;
 }
 
 function Fact({ label, children }) {
@@ -143,7 +140,7 @@ function PredictionCard({ strategy, count, title, summary, onToggle, onReset, sa
       <div><h3>{title}</h3><p>{summary}</p></div>
       <button type="button" role="switch" aria-checked={enabled}
         aria-label={`${title} research predictions`} aria-busy={saving}
-        disabled={!strategy || !['1.0.0','2.0.0','3.0.0'].includes(strategy.version) || controlsBusy}
+        disabled={!strategy || !['1.0.0','2.0.0','3.0.0','4.0.0'].includes(strategy.version) || controlsBusy}
         className="betzero-toggle" onClick={() => onToggle(strategy, title)}>
         <span className="betzero-switch-track" aria-hidden="true"><span /></span>
         <span>{saving ? 'Saving…' : enabled ? 'On' : 'Off'}</span>
@@ -182,7 +179,7 @@ function PredictionCard({ strategy, count, title, summary, onToggle, onReset, sa
         {isMinmax && <Fact label="Current method">{displayed?.conditions?.method || decision?.method || 'Not chosen yet (needs five completed draws in a row)'}</Fact>}
         {isMinmax && !decision?.paused && decision?.pending && <Fact label="Waiting on">The result of draw #{decision.pending} before the next prediction.</Fact>}
         {isMinmax && !decision?.paused && !decision?.pending && decision?.released && <Fact label="Set aside">The result of draw #{decision.released.targetDrawId} never arrived ({dateTime(decision.released.at)}), so the method restarts from the latest five draws.</Fact>}
-        {isStatistics && <Fact label="Statistics input">{statisticsStatus(statistics)} {statistics?.snapshots ?? 0} collected, {statistics?.conflicts ?? 0} conflicts.</Fact>}
+        {isStatistics && <Fact label="Our statistics">{statisticsStatus(statistics)}</Fact>}
         {latestSkip && <Fact label="Latest skip">Draw #{latestSkip.targetDrawId}: {skipText(latestSkip)}.</Fact>}
         {displayed && <Fact label="Prediction saved">{dateTime(displayed.predictedAt)}</Fact>}
         {pending && !resultMissing && live?.clock && <Fact label="Draw clock">
@@ -394,7 +391,7 @@ export default function BetZeroLabPage({ session }) {
   }
 
   async function toggleResearchStrategy(strategy, title) {
-    if (!session?.admin || busy || strategySaveLock.current || !strategy || !['1.0.0','2.0.0','3.0.0'].includes(strategy.version)
+    if (!session?.admin || busy || strategySaveLock.current || !strategy || !['1.0.0','2.0.0','3.0.0','4.0.0'].includes(strategy.version)
       || !['simple_smallest_number_add_10', 'smallest_add10_step10_four', 'minimum_maximum_three', 'minmax_high_low', 'statistics_streak_drop_betzero', 'statistics_streak_drop_bet49'].includes(strategy.id)) return;
     // The first time v2 is switched on it must go through the confirmed cutover.
     if (strategy.id === 'minimum_maximum_three' && strategy.version === '2.0.0' && !strategy.enabled && !strategy.decisionState?.cutoverAt) return cutoverMinmax();
@@ -481,8 +478,8 @@ export default function BetZeroLabPage({ session }) {
   const cards = [
     { key: 'simple_smallest_number_add_10@1.0.0', count: 1, title: '1-Number BetZero', summary: 'Smallest number of the last draw + 10.' },
     { key: 'smallest_add10_step10_four@1.0.0', count: 4, title: '4-Number BetZero', summary: 'Smallest + 10, then steps of 10.' },
-    { key: 'statistics_streak_drop_betzero@3.0.0', count: [1,2,3,4], title: 'BetZero - Streak 1', summary: 'Up to four numbers whose streak is exactly 1.', statistics: true },
-    { key: 'statistics_streak_drop_bet49@3.0.0', count: 1, title: 'Bet49 - Streak 1', summary: 'One number picked from the streak-1 numbers.', statistics: true },
+    { key: 'statistics_streak_drop_betzero@4.0.0', count: [1,2,3,4], title: 'BetZero - Streak 1', summary: 'Up to four numbers whose streak is exactly 1, from our own statistics.', statistics: true },
+    { key: 'statistics_streak_drop_bet49@4.0.0', count: 1, title: 'Bet49 - Streak 1', summary: 'One number picked from the streak-1 numbers, from our own statistics.', statistics: true },
     { key: 'minimum_maximum_three@2.0.0', count: 3, title: 'Minimum/Maximum v2', summary: 'Three numbers. After a win: keep method. After a loss: switch.', review: true },
     { key: 'minmax_high_low@1.0.0', count: 1, title: 'HIGH/LOW', summary: 'Follows Minimum/Maximum v2: MAX gives LOW, MIN gives HIGH. Needs v2 switched on.' },
   ];

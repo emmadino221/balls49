@@ -17,7 +17,7 @@ const STATIC_PORT = 8080;
 const LISTEN_HOST = '127.0.0.1';
 const DRAWS_FILE  = path.join(__dirname, 'draws.json');
 const COOKIES_FILE = path.join(__dirname, 'cookies.txt');
-const MAX_DRAWS   = 1000;
+const MAX_DRAWS   = 2000; // a full Nigeria day (about 1,730 draws) for own-draw-statistics.js
 const COLLECT_INTERVAL_MS = 10000;
 
 const TARGET  = 'logigames.bet9ja.com';

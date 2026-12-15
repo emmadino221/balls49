@@ -79,7 +79,7 @@ let previousId = null;
 eligible.forEach((index, position) => {
     const actual = draws[index];
     const history = draws.slice(index - 100, index).reverse();
-    const current = context.computePredictions({ data: { draws: history } }, null, null, null, null, null, actual.id);
+    const current = context.computePredictions({ data: { draws: history } }, null, actual.id);
     replayPredictions.push({ drawId: actual.id, predicted: {
         betzero: current.betzeroStatus === 'ACTIVE' ? current.unlikely4.map(n => n.number) : []
     } });

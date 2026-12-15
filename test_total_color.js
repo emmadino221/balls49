@@ -120,7 +120,7 @@ test('actual generator builds three-way from the active two-way prediction', () 
     vm.runInContext(source.slice(start, end), context);
     const predict = numbers => {
         const draws = Array.from({ length: 20 }, (_, index) => draw(100 - index, numbers));
-        return context.computePredictions({ data: { draws } }, null, null, null, null, null, 101);
+        return context.computePredictions({ data: { draws } }, null, 101);
     };
     // Total Color 2-way is retired; its ranking (colorRanking) still drives 3-way and Winning Color.
     const tiedPrediction = predict(tie);
@@ -128,6 +128,19 @@ test('actual generator builds three-way from the active two-way prediction', () 
     assert.equal(tiedPrediction.totalColorPred.status, 'SKIP');
     const prediction = predict(red);
     assert.equal(prediction.colorRanking.status, 'ACTIVE');
+    // Our own colour totals and High/Low streaks replace Bet9ja's statistics.
+    const draws = Array.from({ length: 20 }, (_, index) => draw(100 - index, red));
+    const ownStats = { source: 'OWN_DRAWS', sourceDrawId: 100, available: true, reason: null,
+        colourTotals: { red: 30, blue: 25, green: 20, black: 5, windowSize: 80 }, highLow: { h: 4, l: 6, drawsCounted: 80 } };
+    const own = context.computePredictions({ data: { draws } }, ownStats, 101);
+    assert.deepEqual({ ...own.topColor.freqs }, { red: 30, blue: 25, green: 20 });
+    assert.equal(own.oppositeStreakLimit, own.sumRange === 'HIGH' ? 6 : own.sumRange === 'LOW' ? 4 : 4);
+    assert.equal(own.brainData.statistics.source, 'OWN_DRAWS');
+    assert.equal(own.brainData.statistics.colourWindow, 80);
+    const missing = context.computePredictions({ data: { draws } }, { ...ownStats, available: false, reason: 'MISSING_DRAWS' }, 101);
+    assert.deepEqual({ ...missing.topColor.freqs }, { red: 0, blue: 0, green: 0 });
+    assert.equal(missing.oppositeStreakLimit, 0);
+    assert.equal(missing.brainData.statistics.reason, 'MISSING_DRAWS');
     assert.deepEqual(getTotalColorTargets(prediction.totalColorPred), [...prediction.colorRanking.top2, 'black']);
     assert.equal(prediction.totalColorPred.noWinColor, 'blue');
     assert.deepEqual(prediction.totalColor1Pred, singleColorPrediction(prediction.colorRanking));

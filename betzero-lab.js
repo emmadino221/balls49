@@ -63,7 +63,7 @@ const STRATEGIES = [
 
 // Versions the Lab no longer offers. Their saved history stays in the database, but the Lab
 // does not list them, show their records or offer them for testing.
-const RETIRED = new Set([`${bz49.ID}@${bz49.VERSION}`, `${transitions.ZERO}@1.0.0`, `${transitions.ZERO}@2.0.0`, `${transitions.HIT}@1.0.0`, `${transitions.HIT}@2.0.0`, `${minmax.ID}@1.0.0`]);
+const RETIRED = new Set([`${bz49.ID}@${bz49.VERSION}`, `${transitions.ZERO}@1.0.0`, `${transitions.ZERO}@2.0.0`, `${transitions.HIT}@1.0.0`, `${transitions.HIT}@2.0.0`, `${transitions.ZERO}@3.0.0`, `${transitions.HIT}@3.0.0`, `${minmax.ID}@1.0.0`]);
 const isRetired = (id, version) => RETIRED.has(`${id}@${version}`);
 const activeDefinitions = () => STRATEGIES.filter(strategy => !isRetired(strategy.id, strategy.version));
 
@@ -519,6 +519,17 @@ function createBetZeroLab(db, options = {}) {
 
     require('./betzero-version-migration').migrateVersionKeys(db);
     const statisticsStore = transitions.createStore(db);
+    // Streak 1 v4 uses our own statistics, calculated from the draw archive (own-number-statistics.js).
+    const ownStatistics = require('./own-number-statistics').createOwnStatistics(db);
+    function predictStatistics(strategy, target, seed, before) {
+        return transitions.isOwnVersion(strategy.version)
+            ? ownStatistics.predict(transitions.pick, strategy, target, seed, before)
+            : statisticsStore.predict(strategy, target, seed, before);
+    }
+    function statisticsInput(strategy, target) {
+        if (transitions.isOwnVersion(strategy.version)) return { statistics: ownStatistics.read(target - 1) };
+        return { previousStatistics: statisticsStore.read(target - 2), statistics: statisticsStore.read(target - 1) };
+    }
 
     const insertStrategy = db.prepare(`INSERT OR IGNORE INTO betzero_lab_strategies
         (strategy_id, version, label, status, kind, description, missing_information)
@@ -538,6 +549,17 @@ function createBetZeroLab(db, options = {}) {
     if (db.prepare(`INSERT OR IGNORE INTO betzero_lab_state(state_key, state_value) VALUES ('streak_drop_v1_v2_retired_at', ?)`).run(String(now())).changes) {
         db.prepare(`UPDATE betzero_lab_strategy_configs SET enabled=0, updated_at=? WHERE enabled=1 AND strategy_id IN (?,?) AND version IN ('1.0.0','2.0.0')`)
             .run(now(), transitions.ZERO, transitions.HIT);
+    }
+    // One-time switch to our own statistics: v4 takes over v3's on/off setting and configuration,
+    // and v3 (Bet9ja statistics) stops predicting. Its history is kept.
+    if (db.prepare(`INSERT OR IGNORE INTO betzero_lab_state(state_key, state_value) VALUES ('own_statistics_v4_cutover_at', ?)`).run(String(now())).changes) {
+        for (const id of [transitions.ZERO, transitions.HIT]) {
+            const old = db.prepare(`SELECT enabled, config_json FROM betzero_lab_strategy_configs WHERE strategy_id=? AND version='3.0.0'`).get(id);
+            if (!old) continue;
+            db.prepare(`UPDATE betzero_lab_strategy_configs SET enabled=?, config_json=?, updated_at=? WHERE strategy_id=? AND version=?`)
+                .run(old.enabled, old.config_json, now(), id, transitions.OWN_VERSION);
+            db.prepare(`UPDATE betzero_lab_strategy_configs SET enabled=0, updated_at=? WHERE strategy_id=? AND version='3.0.0'`).run(now(), id);
+        }
     }
     db.prepare(`INSERT OR IGNORE INTO betzero_lab_state(state_key, state_value) VALUES ('started_at', ?)`)
         .run(String(now()));
@@ -582,7 +604,7 @@ function createBetZeroLab(db, options = {}) {
             ...row, label: strategyDefinition(row.id, row.version)?.displayLabel || row.label,
             market: strategyDefinition(row.id, row.version)?.market || 'BETZERO',
             selectionCount: strategyDefinition(row.id, row.version)?.selectionCount || null,
-            selectionCounts: row.id === transitions.ZERO && row.version === '3.0.0' ? [1,2,3,4] : row.id === transitions.ZERO && row.version === '2.0.0' ? [3,4] : [strategyDefinition(row.id, row.version)?.selectionCount].filter(Boolean),
+            selectionCounts: row.id === transitions.ZERO && (row.version === '3.0.0' || transitions.isOwnVersion(row.version)) ? [1,2,3,4] : row.id === transitions.ZERO && row.version === '2.0.0' ? [3,4] : [strategyDefinition(row.id, row.version)?.selectionCount].filter(Boolean),
             enabled: row.enabled === 1, config: JSON.parse(row.configJson)
         }));
     }
@@ -857,9 +879,9 @@ function createBetZeroLab(db, options = {}) {
             pending: Number.isSafeInteger(state.pending) ? state.pending : null,
             afterTargetId: Number(state.afterTargetId) || 0 };
     }
-    // Main BetZero reads the saved Streak 1 record; its consumer requires exactly four numbers.
+    // Main BetZero reads the saved Streak 1 (own statistics) record; its consumer requires exactly four numbers.
     function mainBetzeroPrediction(targetDrawId) {
-        return savedMainPrediction(targetDrawId, transitions.ZERO, '3.0.0');
+        return savedMainPrediction(targetDrawId, transitions.ZERO, transitions.OWN_VERSION);
     }
     function mainBetzeroSinglePrediction(targetDrawId) {
         return savedMainPrediction(targetDrawId, 'simple_smallest_number_add_10', '1.0.0');
@@ -893,6 +915,7 @@ function createBetZeroLab(db, options = {}) {
             db.prepare('UPDATE betzero_lab_minmax_draws SET conflicted=1 WHERE draw_id=?').run(id);
             for (const version of ['1.0.0','2.0.0']) saveMinmaxState({ ...minmaxState(version), paused: true, conflictDrawId: id }, version);
         } else if (!previous) db.prepare('INSERT OR IGNORE INTO betzero_lab_minmax_draws(draw_id,balls_json,observed_at) VALUES(?,?,?)').run(id,json,observedAt);
+        ownStatistics.noteResultTime(id, Number.isFinite(settledAt) ? Math.min(settledAt, observedAt) : observedAt);
     }
     // Draws the Lab had stored before a BetZero 49 prediction was made, for replaying its rule.
     function bz49Draws(target, recordedAt) {
@@ -964,7 +987,7 @@ function createBetZeroLab(db, options = {}) {
             : state && strategy.enabled
             ? minmax.decide({ id: drawIdFromRecord(sourceRecord), balls: sourceBalls }, targetDrawId, minmaxHistory(targetDrawId, predictedAt), state, strategy.version)
             : transitions.isStrategy(strategy.id) && strategy.enabled
-                ? statisticsStore.predict(strategy, targetDrawId, transitions.SEED, predictedAt + 1)
+                ? predictStatistics(strategy, targetDrawId, transitions.SEED, predictedAt + 1)
             : strategy.id === bz49.ID && strategy.enabled
                 ? bz49.predict(bz49Draws(targetDrawId, predictedAt), targetDrawId)
                 : predictionFromStrategy(strategy, { balls: sourceBalls });
@@ -974,7 +997,7 @@ function createBetZeroLab(db, options = {}) {
             drawId: sourceId,
             settledAt: sourceRecord.settledAt,
             balls: sourceBalls,
-            ...(transitions.isStrategy(strategy.id) ? {previousStatistics:statisticsStore.read(targetDrawId-2),statistics:statisticsStore.read(targetDrawId-1)} : {})
+            ...(transitions.isStrategy(strategy.id) ? statisticsInput(strategy, targetDrawId) : {})
         };
         const inserted = db.prepare(`INSERT OR IGNORE INTO betzero_lab_forward_predictions
             (prediction_id, strategy_id, strategy_version, source_draw_id, target_draw_id, predicted_at,
@@ -1001,14 +1024,21 @@ function createBetZeroLab(db, options = {}) {
         return [...byId].filter(([, balls]) => balls).sort((a, b) => a[0] - b[0]).map(([drawId, balls]) => ({ drawId, balls }));
     }
     // Keeps the first decisive outcome per source draw so the 5-second feed repeats do not hide it.
-    function recordStatisticsIngest(outcome, snapshotAt) {
-        let previous = null;
-        try { previous = JSON.parse(getState.get('statistics_last_ingest')?.state_value || 'null'); } catch { previous = null; }
-        if (previous && previous.outcome === outcome.outcome && previous.reason === outcome.reason
-            && previous.sourceDrawId === outcome.sourceDrawId) return;
-        if (previous && outcome.sourceDrawId !== null && previous.sourceDrawId === outcome.sourceDrawId
-            && !['STORED','CONFLICT'].includes(outcome.outcome)) return;
-        setState.run('statistics_last_ingest', JSON.stringify({ ...outcome, at: snapshotAt }));
+    // Bet9ja statistics are no longer stored or used for predictions. While the worker still sends
+    // them, each one is compared with our own values for the same draw as an ongoing check.
+    function recordStatisticsAgreement(numberStatistics, snapshotAt) {
+        const provider = numberStatistics ? transitions.inspect(numberStatistics).sample : null;
+        if (!provider) return;
+        let totals;
+        try { totals = JSON.parse(getState.get('statistics_agreement')?.state_value || 'null'); } catch { totals = null; }
+        totals = totals && typeof totals === 'object' ? totals : { matches: 0, differences: 0, oursUnavailable: 0, last: null };
+        if (totals.last?.sourceDrawId === provider.sourceDrawId) return;
+        const result = ownStatistics.compare(provider);
+        if (result.outcome === 'MATCH') totals.matches++;
+        else if (result.outcome === 'DIFFERENT') totals.differences++;
+        else totals.oursUnavailable++;
+        totals.last = { ...result, at: snapshotAt };
+        setState.run('statistics_agreement', JSON.stringify(totals));
     }
 
     function ingestSnapshot({ current, clock, historyUpdates, snapshotAt, numberStatistics, labResults }) {
@@ -1020,9 +1050,6 @@ function createBetZeroLab(db, options = {}) {
             const noteChange = changedTarget => {
                 if (changedTarget !== null && (changedFromTarget === null || changedTarget < changedFromTarget)) changedFromTarget = changedTarget;
             };
-            recordStatisticsIngest(numberStatistics
-                ? statisticsStore.rememberDetailed(numberStatistics, now())
-                : { stored: false, outcome: 'NOT_PROVIDED', reason: null, sourceDrawId: null, targetDrawId: null }, snapshotAt);
             const updates = Array.isArray(historyUpdates) ? historyUpdates : [];
             for (const record of updates) {
                 rememberMinmaxResult(record, snapshotAt);
@@ -1042,6 +1069,7 @@ function createBetZeroLab(db, options = {}) {
                 }
             }
             noteChange(healMinmax(snapshotAt, validatedAt));
+            recordStatisticsAgreement(numberStatistics, snapshotAt);
 
             // Before main publication, wait for this draw's validated statistics so an
             // earlier clock-only snapshot cannot permanently save a missing-input SKIP.
@@ -1136,7 +1164,8 @@ function createBetZeroLab(db, options = {}) {
         }));
     }
 
-    function inputQuality(strategyId) {
+    function inputQuality(strategyId, version) {
+        if (transitions.isStrategy(strategyId) && transitions.isOwnVersion(version)) return {};
         return transitions.isStrategy(strategyId) ? {provisional:true, provisionalReason:'Statistics are associated with the observed clock; provider draw alignment is not independently verified.'} : {};
     }
     function stats(versioned = false) {
@@ -1149,7 +1178,7 @@ function createBetZeroLab(db, options = {}) {
                 ...require('./betzero-reconciliation').pendingQuality(db, strategy.id, strategy.version, now()),
                 ...versionSummary(strategy.id, strategy.version),
                 historyResetAt: historyResetAt(strategy.id, strategy.version),
-                ...inputQuality(strategy.id)
+                ...inputQuality(strategy.id, strategy.version)
             }
         ]));
     }
@@ -1157,7 +1186,7 @@ function createBetZeroLab(db, options = {}) {
     function statsForVersion(strategyId, version) {
         const strategy = strategies().find(item => item.id === strategyId && item.version === version);
         if (!strategy) throw new Error('Unknown lab strategy version.');
-        return { ...strategy, ...(strategyId === minmax.ID ? {decisionState:minmaxState(version)} : {}), ...require('./betzero-reconciliation').pendingQuality(db, strategyId, version, now()), ...versionSummary(strategyId, version), historyResetAt: historyResetAt(strategyId, version), ...inputQuality(strategyId) };
+        return { ...strategy, ...(strategyId === minmax.ID ? {decisionState:minmaxState(version)} : {}), ...require('./betzero-reconciliation').pendingQuality(db, strategyId, version, now()), ...versionSummary(strategyId, version), historyResetAt: historyResetAt(strategyId, version), ...inputQuality(strategyId, version) };
     }
 
     function alerts(limit = 100) {
@@ -1223,6 +1252,8 @@ function createBetZeroLab(db, options = {}) {
             if (id && Number.isFinite(time)) targetSettledTimes.set(id, Math.min(targetSettledTimes.get(id) ?? Infinity,time));
         }
         const transitionPicks = new Map(transitionStrategies.map(s => [`${s.id}@${s.version}`, new Map(opportunities.map(({target}) => {
+            // Own statistics use only draws up to the source draw, never the target's result.
+            if (transitions.isOwnVersion(s.version)) return [target.id, predictStatistics(s,target.id,safeSeed,Infinity)];
             const snapshot=statisticsStore.read(target.id-1);
             const before = Math.min(snapshot?.deadline || 0, targetSettledTimes.get(target.id) ?? 0);
             // The capture deadline is fixed before this target; never reconstruct statistics from its result.
@@ -1291,7 +1322,7 @@ function createBetZeroLab(db, options = {}) {
             eligibleOpportunities: opportunities.length,
             firstTargetDrawId: opportunities[0].target.id,
             lastTargetDrawId: opportunities.at(-1).target.id,
-            statisticsInputWarning: transitionStrategies.length ? 'Observed statistics clock association is provisional. Missing snapshots are skipped; no past strk values reconstructed.' : null,
+            statisticsInputWarning: transitionStrategies.some(s => !transitions.isOwnVersion(s.version)) ? 'Observed statistics clock association is provisional. Missing snapshots are skipped; no past strk values reconstructed.' : null,
             evaluationMode: mode, protocolId, researchStrategyId: strategyId, researchStrategyVersion: strategyId ? strategyVersion : null, initialization: mm ? 'Five preceding valid consecutive pairs; fresh simulation state; state continues across segments.' : null,
             split: { development: segments.development?.length || 0, validation: segments.validation?.length || 0, finalTest: segments.final_test.length },
             strategies: effectiveStrategies.map(strategy => ({
@@ -1336,7 +1367,7 @@ function createBetZeroLab(db, options = {}) {
                         strategyConfig: strategy.config,
                         selections: prediction.selections,
                         conditions: prediction.conditions,
-                        sourceInput: { drawId: source.id, balls: source.balls, ...(transitions.isStrategy(strategy.id) ? {previousStatistics:statisticsStore.read(target.id-2),statistics:statisticsStore.read(target.id-1)} : {}) },
+                        sourceInput: { drawId: source.id, balls: source.balls, ...(transitions.isStrategy(strategy.id) ? statisticsInput(strategy, target.id) : {}) },
                         status,
                         actualBalls: target.balls
                     });
@@ -1440,10 +1471,15 @@ function createBetZeroLab(db, options = {}) {
             forwardWindows: require('./betzero-forward-metrics').forwardWindows(db, active, now()),
             predictions: listForwardPredictions({ limit: 100 }),
             alerts: alerts(500).filter(alert => !isRetired(alert.strategyId, alert.strategyVersion)).slice(0, 100),
-            numberStatistics: {
-                ...db.prepare('SELECT COUNT(*) AS snapshots, MIN(source_draw_id) AS firstSourceDraw, MAX(source_draw_id) AS lastSourceDraw, COALESCE(SUM(conflicted),0) AS conflicts FROM betzero_lab_number_statistics').get(),
-                lastIngest: (() => { try { return JSON.parse(getState.get('statistics_last_ingest')?.state_value || 'null'); } catch { return null; } })()
-            },
+            numberStatistics: (() => {
+                const latest = db.prepare('SELECT MAX(draw_id) AS id FROM betzero_lab_minmax_draws WHERE conflicted=0').get()?.id;
+                const own = latest ? ownStatistics.readDetailed(latest) : { sample: null, reason: 'NO_DRAWS' };
+                let agreement = null;
+                try { agreement = JSON.parse(getState.get('statistics_agreement')?.state_value || 'null'); } catch { agreement = null; }
+                return { source: 'OWN_DRAWS', latestSourceDraw: latest || null,
+                    latestAvailable: Boolean(own.sample), latestReason: own.reason, windowSize: own.sample?.windowSize ?? null,
+                    streakOne: own.sample ? own.sample.values.flatMap((v, i) => v === 1 ? [i + 1] : []) : [], agreement };
+            })(),
             backtestRuns: listBacktestRuns(20)
         };
     }

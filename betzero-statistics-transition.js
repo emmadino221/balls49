@@ -20,9 +20,17 @@ definitions.push(...definitions.filter(s => s.version === '1.0.0').map(s => ({ .
     label: s.id === ZERO ? 'BetZero - Streak 1 v3 (up to 4 numbers)' : 'Bet49 - Streak 1 v3 (one of the streak-1 numbers)',
     description: 'Latest observed 100-draw statistics: numbers whose strk is exactly 1; first four ascending, fewer when fewer qualify. A number is dropped once its strk is no longer 1. Skip when none qualify. Bet49 selects one seeded random candidate.'
 })));
+// v4 is v3's rule fed by our own statistics (own-number-statistics.js), calculated from the Lab's
+// draw archive with Bet9ja's strk rule, instead of statistics requested from Bet9ja.
+definitions.push(...definitions.filter(s => s.version === '1.0.0').map(s => ({ ...s, version: '4.0.0',
+    label: s.id === ZERO ? 'BetZero - Streak 1 v4 (own statistics, up to 4 numbers)' : 'Bet49 - Streak 1 v4 (own statistics, one of the streak-1 numbers)',
+    description: 'Own statistics from our draw archive: longest consecutive-draw run per number over the last 100 draws since Nigeria midnight (Bet9ja strk rule). Numbers whose streak is exactly 1; first four ascending, fewer when fewer qualify. Skip when none qualify. Bet49 selects one seeded random candidate.',
+    missingInformation: 'Calculated from archived results; skips when any draw in the window is missing or disputed.' })));
+const OWN_VERSION = '4.0.0';
+const isOwnVersion = version => version === OWN_VERSION;
 
 function acceptsCount(strategy, count) {
-    if (strategy.id === ZERO && strategy.version === '3.0.0') return count >= 1 && count <= 4;
+    if (strategy.id === ZERO && (strategy.version === '3.0.0' || isOwnVersion(strategy.version))) return count >= 1 && count <= 4;
     if (strategy.id === ZERO && strategy.version === '2.0.0') return count === 3 || count === 4;
     return count === strategy.selectionCount;
 }
@@ -75,7 +83,7 @@ function describe(raw) {
 
 function pick(strategy, previous, current, targetId, seed = SEED) {
     const skip = reason => ({ status:'SKIP', selections:[], conditions:{reason, market:strategy.id === HIT ? 'BET49' : 'BETZERO'} });
-    if (strategy.version === '3.0.0') {
+    if (strategy.version === '3.0.0' || isOwnVersion(strategy.version)) {
         const market = strategy.id === HIT ? 'BET49' : 'BETZERO';
         if (!current) return skip('MISSING_LATEST_STATISTICS');
         if (current.conflicted) return skip('CONFLICTING_STATISTICS_SNAPSHOTS');
@@ -89,10 +97,13 @@ function pick(strategy, previous, current, targetId, seed = SEED) {
             const bytes = crypto.createHash('sha256').update(`${randomSeed}:${nonce}`).digest();
             for (const byte of bytes) if (byte < 252) { index=byte % candidates.length; break; }
         }
+        const own = isOwnVersion(strategy.version);
         return { status:'PENDING', selections:strategy.id === HIT ? [candidates[index]] : candidates,
-            conditions:{model:'OBSERVED_STATISTICS_STREAK_ONE', market, qualified, betzeroCandidates:candidates,
+            conditions:{model:own ? 'OWN_STATISTICS_STREAK_ONE' : 'OBSERVED_STATISTICS_STREAK_ONE', market, qualified, betzeroCandidates:candidates,
                 randomSeed:strategy.id === HIT ? randomSeed : null, currentHash:current.signature,
-                sourceDrawId:current.sourceDrawId, inputReceivedAt:current.receivedAt, providerDrawAlignmentVerified:false} };
+                sourceDrawId:current.sourceDrawId, inputReceivedAt:current.receivedAt,
+                ...(own ? {statisticsSource:current.source, statisticsRule:current.rule, windowFirstDrawId:current.windowFirstDrawId, windowSize:current.windowSize}
+                    : {providerDrawAlignmentVerified:false})} };
     }
     if (!previous || !current) return skip('MISSING_STATISTICS_SNAPSHOTS');
     if (previous.conflicted || current.conflicted) return skip('CONFLICTING_STATISTICS_SNAPSHOTS');
@@ -153,4 +164,4 @@ function createStore(db) {
     }
     return {read,remember,rememberDetailed,predict};
 }
-module.exports={ZERO,HIT,SEED,isStrategy,definitions,normalize,inspect,describe,pick,createStore,acceptsCount};
+module.exports={ZERO,HIT,SEED,OWN_VERSION,isOwnVersion,isStrategy,definitions,normalize,inspect,describe,pick,createStore,acceptsCount};

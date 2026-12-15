@@ -4,14 +4,16 @@ const { randomInt } = require('crypto');
 const { predictBet49SmallestAdd10 } = require('./bet49');
 // Accept only the persisted Lab record returned by the authenticated feed receiver: the Lab's
 // Streak 1 prediction, requiring exactly four numbers, so both show the same selections.
-const LAB_BETZERO = { strategyId: 'statistics_streak_drop_betzero', version: '3.0.0' };
+// v4 uses our own statistics; v3 (Bet9ja statistics) is still accepted so the worker and the
+// website can be updated in either order.
+const LAB_BETZERO = { strategyId: 'statistics_streak_drop_betzero', versions: ['4.0.0', '3.0.0'] };
 function predictBetZeroFromLab(record, targetDrawId, now = Date.now()) {
     const strategy = 'LAB_STREAK_ONE_EXACT_FOUR_V1';
     const skip = reason => ({ status: 'SKIP', numbers: [], strategy, reason });
     const target = Number(targetDrawId);
     if (!Number.isSafeInteger(target) || target <= 0) return skip('INVALID_TARGET_DRAW');
     if (!record) return skip('LAB_PREDICTION_UNAVAILABLE');
-    if (record.strategyId !== LAB_BETZERO.strategyId || record.version !== LAB_BETZERO.version
+    if (record.strategyId !== LAB_BETZERO.strategyId || !LAB_BETZERO.versions.includes(record.version)
         || Number(record.targetDrawId) !== target || Number(record.sourceDrawId) !== target - 1)
         return skip('LAB_PREDICTION_TARGET_OR_VERSION_MISMATCH');
     if (!record.enabled) return skip('LAB_STRATEGY_DISABLED');

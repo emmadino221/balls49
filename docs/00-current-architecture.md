@@ -2,6 +2,7 @@
 
 Reviewed: **15 November 2026**, local Balls49 source baseline **0336076**.
 Local update 17 November: main BetZero now uses [Streak 1](43-main-betzero-streak-one.md).
+Local update 15 December: Streak 1 v4.0.0 uses [our own number statistics](47-own-number-statistics.md), not Bet9ja's. Colour totals and the High/Low streak are also our own (`own-draw-statistics.js`); the worker requests only Bet9ja's number statistics, for comparison.
 Main BetZero requires exactly four qualifiers and skips fewer; this is not a deployment record.
 This is a documentation and targeted source review, not a live VPS audit or a
 fresh regression-test report. Saved strategy settings and deployed revisions
@@ -42,7 +43,7 @@ These are source-backed rules, not claims about predictive accuracy.
 | Market | Current selection |
 | --- | --- |
 | Bet49 | `predictBet49SmallestAdd10`: minimum of the immediately preceding valid six-ball draw +10; one number; no initial wrapping; invalid/missing/conflicting input or overflow skips. Wins on appearance. |
-| BetZero | `predictBetZeroFromLab`: copies the saved Lab Streak 1 v3.0.0 prediction for the exact draw. Requires an enabled, pending, unexpired Lab record with exactly four selections; otherwise skips. Wins when all selected numbers are absent. |
+| BetZero | `predictBetZeroFromLab`: copies the saved Lab Streak 1 v4.0.0 prediction (our own statistics; see [47](47-own-number-statistics.md)) for the exact draw. The worker still accepts a v3.0.0 record during the update. Requires an enabled, pending, unexpired Lab record with exactly four selections; otherwise skips. Wins when all selected numbers are absent. |
 | Rainbow | Majority color of the legacy internal multi-number Bet49 pool, not the new published single-number Bet49 pick. A tie or unavailable pool skips. |
 | Total Color 3-way | Internal ranked colors plus No Winning Color. |
 | Winning Color | First ranked color from the shared internal color ranking. |
@@ -63,7 +64,7 @@ retain their issued selections and should not be reinterpreted using today's rul
 | `simple_smallest_number_add_10` | v1: one-number absence experiment. Main Bet49 copies its calculation but grades appearance instead. |
 | `smallest_add10_step10_four` | v1: four-number absence experiment. |
 | `minimum_maximum_three` | v1: switch after WIN, keep after LOSS. v2: keep after WIN, switch after LOSS. Separate state and history. |
-| `statistics_streak_drop_betzero` / `statistics_streak_drop_bet49` | v1: require four transitions from streak 2 or 3 to 1. v2: accept three or four. v3: latest snapshot only, first up to four ascending numbers currently at streak 1; skip if none. Bet49 chooses one seeded random candidate. |
+| `statistics_streak_drop_betzero` / `statistics_streak_drop_bet49` | v1: require four transitions from streak 2 or 3 to 1. v2: accept three or four. v3: latest snapshot only, first up to four ascending numbers currently at streak 1; skip if none. Bet49 chooses one seeded random candidate. v4: v3's rule on our own statistics calculated from the draw archive (Bet9ja's strk rule); v1-v3 retired. |
 | `minmax_high_low` | v1: HIGH/LOW research derived from MIN/MAX v2. |
 
 The six incomplete tutorial placeholders were removed from the active registry;

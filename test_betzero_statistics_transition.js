@@ -112,6 +112,8 @@ test('forward snapshots, repeated settlement and independent streaks',ctx=>{
     f.lab.setStrategyEnabled(t.ZERO,true); f.lab.setStrategyEnabled(t.HIT,true);
     function ingest(raw) {
         f.setTime(raw.receivedAt+10);
+        // The Lab no longer stores Bet9ja samples; these retired versions read ones saved earlier.
+        f.store.remember(raw,raw.receivedAt+10);
         f.lab.ingestSnapshot({current:{drawId:raw.targetDrawId},clock:{drawId:raw.targetDrawId,timeLeftSeconds:.9,observedAt:raw.requestedAt},
             snapshotAt:raw.receivedAt+10,numberStatistics:raw,
             historyUpdates:[{drawId:String(raw.sourceDrawId),result:{balls},settledAt:new Date(raw.sourceDrawId*1000+50).toISOString()}]});

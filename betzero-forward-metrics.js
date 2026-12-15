@@ -10,7 +10,9 @@ function forwardWindows(db, strategies, now = Date.now(), versioned = false) {
             AND status IN ('WIN','LOSS','SKIP','INVALID') ORDER BY CAST(target_draw_id AS INTEGER) DESC LIMIT 1000`).all(strategy.id,strategy.version).reverse();
         const pending = db.prepare("SELECT COUNT(*) AS n FROM betzero_lab_forward_predictions WHERE strategy_id=? AND strategy_version=? AND status='PENDING'").get(strategy.id,strategy.version).n;
         const quality = require('./betzero-reconciliation').pendingQuality(db, strategy.id, strategy.version, now);
-        if (require('./betzero-statistics-transition').isStrategy(strategy.id)) Object.assign(quality,{provisional:true,provisionalReason:'Provider statistics draw alignment is observational, not independently verified.'});
+        const statisticsRules = require('./betzero-statistics-transition');
+        // Own statistics (v4) come from our archived results, so only Bet9ja-statistics versions are provisional.
+        if (statisticsRules.isStrategy(strategy.id) && !statisticsRules.isOwnVersion(strategy.version)) Object.assign(quality,{provisional:true,provisionalReason:'Provider statistics draw alignment is observational, not independently verified.'});
         const key = `${strategy.id}:${strategy.version}`, signature = JSON.stringify([rows,pending,quality,strategy.config.alertThresholds]);
         if (saved.get(key)?.signature === signature) return [versioned ? key : strategy.id,saved.get(key).value];
         const measured = rows.map(row => {
