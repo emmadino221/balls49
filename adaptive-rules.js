@@ -53,9 +53,16 @@ function tag(rule) {
     return t ? { rule, short: t[0], long: t[1], tone: t[2] } : null;
 }
 // Each market's tag from a { market: rule } map; markets without a known rule are left out.
-function tags(rules) {
+// worst: optional { market: { rule: longest losing streak } }; adds `worst` to a tag when known.
+function tags(rules, worst = null) {
     const out = {};
-    for (const market of MARKETS) { const t = RULES[market].includes(rules?.[market]) ? tag(rules[market]) : null; if (t) out[market] = t; }
+    for (const market of MARKETS) {
+        const t = RULES[market].includes(rules?.[market]) ? tag(rules[market]) : null;
+        if (!t) continue;
+        const w = worst?.[market]?.[t.rule];
+        if (Number.isSafeInteger(w) && w >= 0 && w <= 100000) t.worst = w;
+        out[market] = t;
+    }
     return out;
 }
 

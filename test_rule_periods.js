@@ -72,3 +72,12 @@ test('a tie for the longest streak lists every rule that reached it', () => {
     const worst = rulePeriods(rows).markets.rainbow.worst;
     assert.deepEqual(worst.map(w => [w.rule, w.length]), [['FEWEST_WINS', 2], ['MOST_WINS', 2]]);
 });
+
+test('worstByRule gives each used rule its longest losing streak', () => {
+    const { worstByRule } = require('./loss-review');
+    const rows = [row(10, 'L', 'FEWEST_WINS'), row(11, 'L', 'FEWEST_WINS'), row(12, 'L', 'FEWEST_WINS'),
+        row(13, 'W', 'MOST_WINS', 'FEWEST_WINS'), row(14, 'L', 'MOST_WINS')];
+    const worst = worstByRule(rulePeriods(rows));
+    assert.deepEqual(worst.rainbow, { FEWEST_WINS: 3, MOST_WINS: 1 });
+    assert.deepEqual(worst.hilo, {});
+});

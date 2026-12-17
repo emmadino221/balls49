@@ -371,4 +371,14 @@ function rulePeriods(rows) {
     return { fromDraw: firstDraw, markets };
 }
 
-module.exports = { createLossReview, explain, drawTime, rulePeriods, MARKETS, SITUATIONS, HAPPENED };
+// Each rule's longest losing streak per market, for rules that have been used: { market: { rule: n } }.
+function worstByRule(periods) {
+    const out = {};
+    for (const market of MARKETS) {
+        const rules = periods?.markets?.[market]?.rules || [];
+        out[market] = Object.fromEntries(rules.filter(r => r.periods > 0).map(r => [r.rule, r.longest]));
+    }
+    return out;
+}
+
+module.exports = { createLossReview, explain, drawTime, rulePeriods, worstByRule, MARKETS, SITUATIONS, HAPPENED };

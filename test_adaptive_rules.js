@@ -143,3 +143,11 @@ test('every rule has a short public tag in one of three tones', () => {
     assert.equal(tags.rainbow.short, 'Last win');
     assert.deepEqual(adaptiveRules.tags(null), {});
 });
+
+test('a tag carries its rule\'s worst losing streak when it is known', () => {
+    const adaptiveRules = require('./adaptive-rules');
+    const tags = adaptiveRules.tags({ rainbow: 'MOST_WINS', hilo: 'MAJORITY' }, { rainbow: { MOST_WINS: 7, FEWEST_WINS: 9 }, hilo: {} });
+    assert.equal(tags.rainbow.worst, 7);
+    assert.equal('worst' in tags.hilo, false);
+    assert.equal('worst' in adaptiveRules.tags({ rainbow: 'MOST_WINS' }).rainbow, false);
+});

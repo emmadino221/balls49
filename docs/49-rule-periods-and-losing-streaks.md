@@ -63,3 +63,8 @@ under the current market, with the longer name on hover.
 The colours stay off red, blue, green and yellow, the ball colours. The names live in
 `adaptive-rules.js` (`TAGS`). `GET /public-current-prediction` sends `prediction.ruleTag` with a
 revealed pick; the worker's extension stats send `ruleTags` for every market.
+
+The bubble also shows the rule's worst losing streak in that market since rule switching started
+(`Worst losing streak: 5`), from `GET /public-rule-worst` (built from the rule periods above). The
+worker, which keeps no draw records, reads that address from the website at most once a minute for
+the overlay (extension 2.6). Until a rule has been used, the bubble shows only its name.

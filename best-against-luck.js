@@ -126,4 +126,4 @@ function createFeed({ origin, fetchJson = path => getJson(origin, path), now = (
     return { poll, refresh, current, updatedAt: () => updatedAt, start: () => start };
 }
 
-module.exports = { createFeed, rank, choose, nextStake, gainPerUnit, settle, fresh, clean, KEY, NAME, KEYS, OWN_STATISTICS_SINCE, STALE_MS };
+module.exports = { createFeed, getJson, rank, choose, nextStake, gainPerUnit, settle, fresh, clean, KEY, NAME, KEYS, OWN_STATISTICS_SINCE, STALE_MS };

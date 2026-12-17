@@ -25,7 +25,7 @@ const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path
 const ownPicks = require('./own-picks');
 const adaptiveRules = require('./adaptive-rules');
 const { createTimeHistory } = require('./time-history');
-const { createLossReview } = require('./loss-review');
+const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
 const { createPredictionWatchdog } = require('./prediction-watchdog');
@@ -278,6 +278,21 @@ const BEST_LUCK_SITE_URL = process.env.BEST_LUCK_SITE_URL
     || (PREDICTION_INGEST_URL ? PREDICTION_INGEST_URL.replace(/\/internal\/prediction-snapshot\/?$/, '/') : '');
 const bestLuckFeed = !SITE_PUBLIC_MODE && BEST_LUCK_SITE_URL
     ? bestAgainstLuck.createFeed({ origin: BEST_LUCK_SITE_URL, log: message => console.warn(message) }) : null;
+// Each rule's worst losing streak, for the overlay's rule tags. The website keeps the draw records, so the
+// worker reads it from there at most once a minute; the last answer is kept if a read fails.
+const ruleWorst = (() => {
+    let value = null, lastTry = 0, inFlight = false;
+    return { current() {
+        if (!SITE_PUBLIC_MODE && BEST_LUCK_SITE_URL && !inFlight && Date.now() - lastTry > 60000) {
+            lastTry = Date.now(); inFlight = true;
+            bestAgainstLuck.getJson(BEST_LUCK_SITE_URL, '/public-rule-worst')
+                .then(body => { if (body && typeof body === 'object') value = body; })
+                .catch(error => console.warn(`[RuleTags] Could not read the worst losing streaks: ${error.message}`))
+                .finally(() => { inFlight = false; });
+        }
+        return value;
+    } };
+})();
 const SITE_ALLOWED_ORIGINS = new Set((process.env.SITE_ALLOWED_ORIGINS || (SITE_PUBLIC_MODE ? '' : 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,https://logigames.bet9ja.com'))
     .split(',').map(origin => origin.trim()).filter(Boolean));
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
@@ -303,7 +318,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
@@ -5074,6 +5089,11 @@ async function handleHttpRequest(req, res) {
     }
 
     // Why picks lost, per market, for the Statistics Analysis page.
+    // Each rule's longest losing streak per market (loss-review.js), for the rule tags; the worker reads it too.
+    if (parsedUrl.pathname === '/public-rule-worst' && req.method === 'GET') {
+        return sendJson(res, 200, worstByRule(lossReview.periods()));
+    }
+
     if (parsedUrl.pathname === '/public-loss-review' && req.method === 'GET') {
         return sendJson(res, 200, lossReview.read({ days: parsedUrl.searchParams.get('days'), since: parsedUrl.searchParams.get('since'), fromDraw: parsedUrl.searchParams.get('fromDraw') }));
     }
@@ -5266,7 +5286,7 @@ async function handleHttpRequest(req, res) {
         // The owner also sees which rule made this market's pick and which draw of that rule it is.
         if (session?.admin) publicPrediction.rule = currentRule(market, logged, lastPrediction.drawId);
         // Everyone sees a short tag naming the rule behind the pick (adaptive-rules.js TAGS).
-        publicPrediction.ruleTag = adaptiveRules.tags(adaptiveRules.cleanRecord(logged?.adaptive)?.rules)[market] || null;
+        publicPrediction.ruleTag = adaptiveRules.tags(adaptiveRules.cleanRecord(logged?.adaptive)?.rules, worstByRule(lossReview.periods()))[market] || null;
         const planTier = session?.admin ? session.previewTier || 'elite' : activePlan?.tier;
         const planGames = session?.admin ? session.previewGames : activePlan?.games;
         // BetZero Single has its own prediction but shares Bet49 plan access.
@@ -5609,7 +5629,7 @@ async function handleHttpRequest(req, res) {
             extensionAccess: req.extensionAccess || null,
             automationControl: automationControl.view(session),
             // The short rule tag of each market's current pick, for the overlay.
-            ruleTags: adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules),
+            ruleTags: adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
             cbStatus: activeCb,
             retryStatus,
             currentStep: session.config.unifiedMode 
