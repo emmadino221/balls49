@@ -38,6 +38,27 @@ const LABELS = {
     MAJORITY: 'Side that came up more often', MINORITY: 'Side that came up less often', LAST_SIDE: 'Side of the last draw',
 };
 
+// Short public tags for each rule: [tag, longer name shown on hover or tap, tone]. Tone groups the
+// rules by idea: 'least' (cold, fewest, minority), 'most' (hot, most, majority), 'last' (follows the
+// last draw). Shown with every prediction on the predictions page and the extension overlay.
+const TAGS = {
+    COLDEST: ['Cold', 'Least drawn', 'least'], HOTTEST: ['Hot', 'Most drawn', 'most'], LAST_DRAW: ['Repeat', "Last draw's numbers", 'last'],
+    FEWEST_WINS: ['Fewest', 'Fewest wins', 'least'], MOST_WINS: ['Most', 'Most wins', 'most'], LAST_WINNER: ['Last win', 'Last winning colour', 'last'],
+    FEWEST_PAIR: ['Fewest 2', 'Fewest wins, 2 colours', 'least'], MOST_PAIR: ['Most 2', 'Most wins, 2 colours', 'most'],
+    MAJORITY: ['Majority', 'More frequent side', 'most'], MINORITY: ['Minority', 'Less frequent side', 'least'], LAST_SIDE: ['Last side', "Last draw's side", 'last'],
+};
+// A rule's tag, or null for an unknown rule.
+function tag(rule) {
+    const t = TAGS[rule];
+    return t ? { rule, short: t[0], long: t[1], tone: t[2] } : null;
+}
+// Each market's tag from a { market: rule } map; markets without a known rule are left out.
+function tags(rules) {
+    const out = {};
+    for (const market of MARKETS) { const t = RULES[market].includes(rules?.[market]) ? tag(rules[market]) : null; if (t) out[market] = t; }
+    return out;
+}
+
 // The last draw's numbers (seen 0 draws ago), in the given order.
 const lastDraw = (order, s) => order.filter(n => s.numberGaps[n - 1] === 0);
 function lastBalls(s) { return s.numberGaps.map((gap, i) => gap === 0 ? i + 1 : null).filter(Boolean); }
@@ -216,4 +237,4 @@ function cleanRecord(value) {
     return { rules, runs, switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
 }
 
-module.exports = { WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };
+module.exports = { WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };

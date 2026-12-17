@@ -5265,6 +5265,8 @@ async function handleHttpRequest(req, res) {
         const activePlan = account?.plan;
         // The owner also sees which rule made this market's pick and which draw of that rule it is.
         if (session?.admin) publicPrediction.rule = currentRule(market, logged, lastPrediction.drawId);
+        // Everyone sees a short tag naming the rule behind the pick (adaptive-rules.js TAGS).
+        publicPrediction.ruleTag = adaptiveRules.tags(adaptiveRules.cleanRecord(logged?.adaptive)?.rules)[market] || null;
         const planTier = session?.admin ? session.previewTier || 'elite' : activePlan?.tier;
         const planGames = session?.admin ? session.previewGames : activePlan?.games;
         // BetZero Single has its own prediction but shares Bet49 plan access.
@@ -5606,6 +5608,8 @@ async function handleHttpRequest(req, res) {
             ...session.stats, status: statusDisplay,
             extensionAccess: req.extensionAccess || null,
             automationControl: automationControl.view(session),
+            // The short rule tag of each market's current pick, for the overlay.
+            ruleTags: adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules),
             cbStatus: activeCb,
             retryStatus,
             currentStep: session.config.unifiedMode 

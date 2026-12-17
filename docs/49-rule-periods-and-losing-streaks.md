@@ -46,3 +46,20 @@ market skipped still starts the new period on that draw.
 
 The loss review keeps 31 days, so older periods drop off. A market's first period, if no switch
 began it, shows `first draw kept`: it may have started earlier.
+
+## Rule tags on the live prediction (everyone)
+
+Added 17 December 2026. Every pick on the predictions page shows a short coloured tag naming its
+rule, under the pick (`Rule · Cold`). Hovering shows a slightly longer name; on a phone, tapping
+opens it and tapping elsewhere closes it. The extension overlay (version 2.5) shows the same tag
+under the current market, with the longer name on hover.
+
+| Tag | Longer name | Colour |
+| --- | --- | --- |
+| Cold / Fewest / Fewest 2 / Minority | Least drawn / Fewest wins / Fewest wins, 2 colours / Less frequent side | purple |
+| Hot / Most / Most 2 / Majority | Most drawn / Most wins / Most wins, 2 colours / More frequent side | orange |
+| Repeat / Last win / Last side | Last draw's numbers / Last winning colour / Last draw's side | grey |
+
+The colours stay off red, blue, green and yellow, the ball colours. The names live in
+`adaptive-rules.js` (`TAGS`). `GET /public-current-prediction` sends `prediction.ruleTag` with a
+revealed pick; the worker's extension stats send `ruleTags` for every market.

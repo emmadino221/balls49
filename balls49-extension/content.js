@@ -853,6 +853,26 @@ function injectLiveOverlay() {
             background: #10b981; color: #000; font-size: 9px; font-weight: 800;
             padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;
         }
+        /* Rule tag: purple = least/fewest, orange = most/majority, grey = follows the last draw. */
+        .b49-rule-line { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10px; color: #a1a1aa; }
+        .b49-rule-line[hidden] { display: none; }
+        .b49-rule-tag {
+            --tag: #a78bfa; position: relative; display: inline-flex; align-items: center; gap: 5px;
+            padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--tag) 60%, transparent); border-radius: 999px;
+            background: color-mix(in srgb, var(--tag) 16%, transparent); color: var(--tag);
+            font-size: 10px; font-weight: 700; cursor: help; outline: none;
+        }
+        .b49-rule-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--tag); }
+        .b49-rule-tag.is-most { --tag: #fb923c; }
+        .b49-rule-tag.is-last { --tag: #cbd5e1; }
+        .b49-rule-tag::after {
+            content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 5;
+            width: max-content; max-width: 180px; padding: 5px 8px; border-radius: 6px;
+            background: #000; color: #fff; font-size: 10px; font-weight: 600; white-space: normal;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); opacity: 0; visibility: hidden; transition: opacity .15s;
+        }
+        .b49-rule-tag:hover::after, .b49-rule-tag:focus-visible::after { opacity: 1; visibility: visible; }
+        .b49-rule-tag:focus-visible { box-shadow: 0 0 0 2px var(--tag); }
 
         .b49-decision-reason {
             background: rgba(255, 255, 255, 0.03);
@@ -972,6 +992,7 @@ function injectLiveOverlay() {
                         <span id="overlayTarget">WAITING FOR DATA...</span>
                         <span class="b49-badge-action" id="overlayActionBadge">HOLD</span>
                     </div>
+                    <div class="b49-rule-line" id="overlayRuleLine" hidden>Rule <span class="b49-rule-tag" id="overlayRuleTag" tabindex="0" data-tip=""></span></div>
                 </div>
 
                 <div class="b49-decision-reason">
@@ -1232,6 +1253,22 @@ function updateLiveOverlay(data) {
             targetText = `🏆 ${game ? `Best vs luck: ${game}` : 'Best vs luck: waiting'}${best.deficit > 0 ? ` · to recover ₦${Number(best.deficit).toLocaleString()}` : ''}`;
         }
         targetEl.innerText = targetText;
+
+        // The short tag naming the rule behind this market's current pick (sent by the server as ruleTags).
+        const ruleLine = document.getElementById('overlayRuleLine');
+        const ruleTag = document.getElementById('overlayRuleTag');
+        if (ruleLine && ruleTag) {
+            const marketOf = { betzero: 'betzero', bet49: 'bet49', rainbow: 'rainbow', totalcolor: 'totalColor', totalcolor1: 'totalColor1', hilo: 'hilo' };
+            const market = best ? (best.next || best.last) : marketOf[SELECTED_GAME];
+            const tag = data?.ruleTags?.[market];
+            ruleLine.hidden = !tag;
+            if (tag) {
+                ruleTag.textContent = String(tag.short || '');
+                ruleTag.dataset.tip = String(tag.long || '');
+                ruleTag.setAttribute('aria-label', `Prediction rule: ${tag.short}, ${tag.long}`);
+                ruleTag.className = `b49-rule-tag is-${['least', 'most', 'last'].includes(tag.tone) ? tag.tone : 'last'}`;
+            }
+        }
     }
 
     const badge = document.getElementById('overlayActionBadge');

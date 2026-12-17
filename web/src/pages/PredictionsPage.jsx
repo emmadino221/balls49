@@ -7,6 +7,7 @@ import { apiRequest } from '../auth.js';
 import PredictionMarketStats from '../components/PredictionMarketStats.jsx';
 import PredictionAnalysisPanel from '../components/PredictionAnalysisPanel.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
+import RuleTag from '../components/RuleTag.jsx';
 import './predictions-page.css';
 import { OptimizerCall, OptimizerRecord } from '../components/OptimizerCall.jsx';
 
@@ -409,6 +410,7 @@ export default function PredictionsPage() {
                 ? <LiveMarketPick key={activePredictionKey} record={activeMarketPrediction} marketId={activeGame.id} />
                 : <span className="trial-pick-message">{activeMarketHasAccess ? 'No prediction is available for this market yet. It will appear here when the bot publishes one.' : previewPlan?.tier === 'trial' || accountPlan?.tier === 'trial' ? 'Your trial pick is on the Free Trial page' : 'Unlock this market with Premium or Elite'}</span>}
             </div>
+            {activeMarketReveal && activeMarketPrediction.ruleTag && <div className="prediction-rule-row"><span>Rule</span><RuleTag tag={activeMarketPrediction.ruleTag} /></div>}
             {activeGame.id === 'betzeroSingle'
               ? <p className="prediction-market-description">BetZero Single is played with rollover stakes, not a stake plan. Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</p>
               : <section className="prediction-stake-plan" aria-label={`${activeGame.name} personal stake plan`}>
