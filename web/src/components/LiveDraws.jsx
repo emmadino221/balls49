@@ -50,6 +50,19 @@ function Pick({ market, p }) {
   return null;
 }
 
+// The rule behind a pick (owner only): which rule, which draw of it this is, and how close it is to switching.
+function RuleTag({ r }) {
+  if (!r) return null;
+  const where = r.drawOfRule ? <>draw <b>{r.drawOfRule}</b> of this rule</> : 'draw count unknown';
+  const since = r.replaced ? <>new · replaced <i>{r.replaced.label}</i> after {r.replaced.run} losses in a row</>
+    : r.startDraw ? <>since draw {r.startDraw}{r.fromStart ? ' (first draw kept)' : ''}</> : null;
+  return <span className="ld-rule">
+    <span><b>{r.label}</b> · {where}</span>
+    {since && <span>{since}</span>}
+    {Number.isInteger(r.run) && <span>losing run {r.run} · switches after {r.switchAfter} losses in a row</span>}
+  </span>;
+}
+
 function countdown(seconds) {
   if (seconds === null) return '--:--';
   const s = Math.max(0, seconds);
@@ -69,7 +82,7 @@ export default function LiveDraws({ onNewDraw }) {
   const [now, setNow] = useState(Date.now());
   const [draws, setDraws] = useState([]);
   const [error, setError] = useState('');
-  const [picks, setPicks] = useState(null);   // { drawId, markets: { market: pick } }
+  const [picks, setPicks] = useState(null);   // { drawId, markets: { market: pick }, rules: { market: rule } }
   const latest = useRef(0), clockDraw = useRef(0), reload = useRef(null);
   const onNew = useRef(onNewDraw);
   onNew.current = onNewDraw;
@@ -153,7 +166,8 @@ export default function LiveDraws({ onNewDraw }) {
           return [market, (await response.json())?.prediction];
         }));
         const ready = results.filter(([, p]) => p && Number(p.drawId) === openDraw);
-        if (active && ready.length) setPicks({ drawId: openDraw, markets: Object.fromEntries(ready.map(([m, p]) => [m, p.predicted?.[m]])) });
+        if (active && ready.length) setPicks({ drawId: openDraw, markets: Object.fromEntries(ready.map(([m, p]) => [m, p.predicted?.[m]])),
+          rules: Object.fromEntries(ready.map(([m, p]) => [m, p.rule || null])) });
         if (active && ready.length === MARKETS.length) return;
       } catch (e) {
         if (e.name === 'AbortError') return;
@@ -182,7 +196,7 @@ export default function LiveDraws({ onNewDraw }) {
       <h3 id="ld-picks-title">Current predictions{openDraw ? ` for draw #${openDraw}` : ''}</h3>
       <ul>
         {MARKETS.map(([id, name]) => <li key={id}><span>{name}</span>
-          {showPicks ? <Pick market={id} p={showPicks.markets[id]} /> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
+          {showPicks ? <><Pick market={id} p={showPicks.markets[id]} /><RuleTag r={showPicks.rules?.[id]} /></> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
       </ul>
     </div>
     {error && <p className="md-error" role="alert">{error} Showing the last draws loaded.</p>}

@@ -285,7 +285,73 @@ function createLossReview(db, now = () => Date.now()) {
         return value;
     }
 
-    return { remember, read };
+    // Each market's rule periods since rule switching started (all kept draws), oldest first:
+    // { rule, label, startDraw, startTime, endDraw, endTime, draws, picks, losses, streaks, run, longest,
+    //   counts: { 2, 3, 4, '5+' }, endedBy, open, fromStart }. fromStart: in use since the first draw kept. streaks lists every finished losing
+    // streak in order (skips do not break a streak); run is the open streak; endedBy is the streak
+    // that made the rule switch. Also a summary per rule over all its periods.
+    let periodCache = null;
+    function periods() {
+        if (periodCache && now() - periodCache.at < 60000) return periodCache.value;
+        const first = db.prepare(`SELECT MIN(draw_id) AS id FROM loss_review WHERE instr(data, '"_a":') > 0`).get();
+        const value = rulePeriods(Number.isSafeInteger(first?.id)
+            ? db.prepare('SELECT draw_id, draw_time, data FROM loss_review WHERE draw_id >= ? ORDER BY draw_id ASC').all(first.id) : []);
+        periodCache = { at: now(), value };
+        return value;
+    }
+
+    const plainRemember = remember;
+    return { remember: (...args) => { const saved = plainRemember(...args); if (saved) periodCache = null; return saved; }, read, periods };
 }
 
-module.exports = { createLossReview, explain, drawTime, MARKETS, SITUATIONS, HAPPENED };
+const tally = streaks => {
+    const counts = { 2: 0, 3: 0, 4: 0, '5+': 0 };
+    for (const s of streaks) if (s >= 5) counts['5+']++; else if (s >= 2) counts[s]++;
+    return counts;
+};
+
+// rows: loss_review rows ({ draw_id, draw_time, data }), oldest first, from the first draw with rules.
+function rulePeriods(rows) {
+    const out = Object.fromEntries(MARKETS.map(m => [m, []]));
+    const firstDraw = rows.length ? rows[0].draw_id : null;
+    const close = (p, final) => { if (p.run) p.streaks.push(p.run); p.endedBy = final ? p.run || null : null; p.run = 0; p.open = false; };
+    for (const row of rows) {
+        let data; try { data = JSON.parse(row.data); } catch { continue; }
+        for (const market of MARKETS) {
+            const item = data[market], list = out[market];
+            const switched = (data._a?.switched || []).find(x => x.market === market);
+            const rule = item?.r || switched?.to;
+            if (!rule) continue;
+            let p = list[list.length - 1];
+            if (!p || p.rule !== rule || switched) {
+                if (p) close(p, true);
+                // A market's first period that no switch began has been in use since the first draw kept.
+                const fromStart = !switched && !list.length;
+                p = { rule, label: adaptiveRules.LABELS[rule], startDraw: switched?.drawId ?? (fromStart ? firstDraw : row.draw_id), startTime: row.draw_time,
+                    endDraw: row.draw_id, endTime: row.draw_time, picks: 0, losses: 0, streaks: [], run: 0, open: true, fromStart };
+                list.push(p);
+            }
+            p.endDraw = row.draw_id; p.endTime = row.draw_time;
+            if (!item) continue;
+            p.picks++;
+            if (item.o === 'L') { p.losses++; p.run++; }
+            else if (p.run) { p.streaks.push(p.run); p.run = 0; }
+        }
+    }
+    const markets = {};
+    for (const market of MARKETS) {
+        const list = out[market].map(p => {
+            const all = p.open && p.run ? [...p.streaks, p.run] : p.streaks;
+            return { ...p, draws: p.endDraw - p.startDraw + 1, longest: all.length ? Math.max(...all) : 0, counts: tally(all) };
+        });
+        const rules = adaptiveRules.RULES[market].map(rule => {
+            const mine = list.filter(p => p.rule === rule), all = mine.flatMap(p => p.open && p.run ? [...p.streaks, p.run] : p.streaks);
+            return { rule, label: adaptiveRules.LABELS[rule], periods: mine.length, picks: mine.reduce((s, p) => s + p.picks, 0),
+                losses: mine.reduce((s, p) => s + p.losses, 0), longest: all.length ? Math.max(...all) : 0, counts: tally(all) };
+        });
+        markets[market] = { periods: list.slice(-500), rules };
+    }
+    return { fromDraw: firstDraw, markets };
+}
+
+module.exports = { createLossReview, explain, drawTime, rulePeriods, MARKETS, SITUATIONS, HAPPENED };

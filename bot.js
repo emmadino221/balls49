@@ -311,7 +311,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
     'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /account/loss-runs', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
-    'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
+    'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/rule-periods', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
 
 function isAllowedApiOrigin(origin) {
@@ -2696,6 +2696,22 @@ function currentAdaptiveRules(draws, targetDrawId) {
     }
 }
 
+// The rule behind a market's live pick for the owner: the rule, which draw of it this is (counted from the
+// draw it started on), its losing run and the run that would make it switch, and the rule it replaced.
+function currentRule(market, logged, drawId) {
+    const adaptive = adaptiveRules.cleanRecord(logged?.adaptive), rule = adaptive?.rules?.[market];
+    if (!rule) return null;
+    const target = Number(drawId), switched = adaptive.switched.find(x => x.market === market);
+    const open = lossReview.periods().markets[market]?.periods.slice(-1)[0];
+    const startDraw = switched ? target : open && open.rule === rule ? open.startDraw : null;
+    const run = adaptive.runs?.[market];
+    return { rule, label: adaptiveRules.LABELS[rule], startDraw, fromStart: !switched && !!open?.fromStart,
+        startTime: switched ? null : open && open.rule === rule ? open.startTime : null,
+        drawOfRule: Number.isSafeInteger(startDraw) && Number.isSafeInteger(target) ? target - startDraw + 1 : null,
+        run: Array.isArray(run) ? run[0] : null, switchAfter: Array.isArray(run) ? run[1] + 1 : null,
+        replaced: switched ? { rule: switched.from, label: adaptiveRules.LABELS[switched.from], run: switched.run } : null };
+}
+
 function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRules.DEFAULT) {
     const ownColours = ownStats?.available ? ownStats.colourTotals : null;
     const colorFreqs100 = { red: ownColours ? ownColours.red : 0, blue: ownColours ? ownColours.blue : 0, green: ownColours ? ownColours.green : 0 };
@@ -4948,6 +4964,12 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, virtualFootball.history(Object.fromEntries(parsedUrl.searchParams)));
     }
 
+    // Owner only: every market's rule periods and their losing streaks (loss-review.js).
+    if (parsedUrl.pathname === '/admin/rule-periods' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view rule periods.' });
+        return sendJson(res, 200, lossReview.periods());
+    }
+
     if (parsedUrl.pathname === '/admin/football' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view football.' });
         return sendJson(res, 200, footballService.read(parsedUrl.searchParams.get('league') || 'PL'));
@@ -5241,6 +5263,8 @@ async function handleHttpRequest(req, res) {
         const session = siteSession(req);
         const account = publicAccount(session);
         const activePlan = account?.plan;
+        // The owner also sees which rule made this market's pick and which draw of that rule it is.
+        if (session?.admin) publicPrediction.rule = currentRule(market, logged, lastPrediction.drawId);
         const planTier = session?.admin ? session.previewTier || 'elite' : activePlan?.tier;
         const planGames = session?.admin ? session.previewGames : activePlan?.games;
         // BetZero Single has its own prediction but shares Bet49 plan access.
