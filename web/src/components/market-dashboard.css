@@ -154,3 +154,15 @@
 .rs-streak.is-now { border-style: dashed; }
 .rs-more { margin-top: 10px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .rs-more:focus-visible { outline: 3px solid var(--green, #2e7d32); outline-offset: 2px; }
+
+/* Which rule gave each market's longest losing streak. */
+.rs-worst { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.rs-worst-card { display: grid; align-content: start; gap: 4px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, var(--line)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rs-worst-card:hover { border-color: #c62828; }
+.rs-worst-card:focus-visible { outline: 3px solid var(--green, #2e7d32); outline-offset: 2px; }
+.rs-worst-card > span { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.rs-worst-card strong { color: #c62828; font-size: 20px; }
+.rs-worst-card small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.rs-worst-card small b { color: var(--ink); font-weight: 600; }
+.rs-table tr.is-worst { background: color-mix(in srgb, #c62828 8%, transparent); }
+.rs-worst-tag { color: #c62828 !important; font-weight: 600 !important; }

@@ -33,6 +33,12 @@ Per market:
   order it happened, the longest, the 2/3/4/5+ counts, and the streak that made it switch. The
   period in use now shows its running losing streak.
 
+Above those, "Which rule gave the longest losing streak" shows one card per market: its longest
+losing streak since rule switching started, the rule that made it (every rule, on a tie), and the
+draws it ran from and to. Clicking a card opens that market below. The per-rule table is ranked
+worst first (longest streak, then loss rate; unused rules last) and marks the worst rule. On equal
+lengths the most recent streak is the one shown.
+
 Skipped draws do not end a streak, the same as the switching rule. A switch recorded on a draw the
 market skipped still starts the new period on that draw.
 

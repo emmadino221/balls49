@@ -37,9 +37,16 @@ test('splits periods at switches and lists every losing streak, skips not breaki
     assert.equal(second.longest, 2);
     assert.deepEqual(second.counts, { 2: 1, 3: 0, 4: 0, '5+': 0 });
 
-    const fewest = markets.rainbow.rules.find(r => r.rule === 'FEWEST_WINS');
+    assert.deepEqual(first.worst, { length: 3, from: 16, to: 18, fromTime: 16000, toTime: 18000, running: false });
+    assert.deepEqual(second.worst, { length: 2, from: 20, to: 21, fromTime: 20000, toTime: 21000, running: true });
+
+    // Worst first: FEWEST_WINS (3) before MOST_WINS (2); the unused rule last.
+    assert.deepEqual(markets.rainbow.rules.map(r => r.rule), ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER']);
+    const fewest = markets.rainbow.rules[0];
     assert.equal(fewest.periods, 1);
     assert.equal(fewest.longest, 3);
+    assert.equal(fewest.worst.from, 16);
+    assert.deepEqual(markets.rainbow.worst.map(w => [w.rule, w.length, w.from, w.to]), [['FEWEST_WINS', 3, 16, 18]]);
     assert.equal(markets.rainbow.rules.find(r => r.rule === 'LAST_WINNER').periods, 0);
     assert.deepEqual(markets.hilo.periods, []);
 });
@@ -55,5 +62,13 @@ test('a switch seen on a draw the market skipped still starts the new period the
 test('no rows gives empty periods', () => {
     const { fromDraw, markets } = rulePeriods([]);
     assert.equal(fromDraw, null);
-    assert.deepEqual(markets.rainbow, { periods: [], rules: markets.rainbow.rules });
+    assert.deepEqual(markets.rainbow.periods, []);
+    assert.deepEqual(markets.rainbow.worst, []);
+});
+
+test('a tie for the longest streak lists every rule that reached it', () => {
+    const rows = [row(10, 'L', 'FEWEST_WINS'), row(11, 'L', 'FEWEST_WINS'), row(12, 'W', 'MOST_WINS', 'FEWEST_WINS'),
+        row(13, 'L', 'MOST_WINS'), row(14, 'L', 'MOST_WINS'), row(15, 'W', 'MOST_WINS')];
+    const worst = rulePeriods(rows).markets.rainbow.worst;
+    assert.deepEqual(worst.map(w => [w.rule, w.length]), [['FEWEST_WINS', 2], ['MOST_WINS', 2]]);
 });

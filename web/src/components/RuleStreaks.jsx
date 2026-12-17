@@ -17,6 +17,26 @@ function Streaks({ p }) {
   </span>;
 }
 
+// Where a streak ran: "draws 5961200–5961206" with the Nigeria time it started.
+const span = w => w.from === w.to ? `draw ${w.from}` : `draws ${w.from}–${w.to}`;
+
+// The rule with each market's longest losing streak (all rules that reached it, on a tie).
+function Worst({ markets, onPick }) {
+  return <div className="rs-worst" role="list" aria-label="The rule with the longest losing streak in each market">
+    {MARKETS.map(([key, name]) => {
+      const worst = markets?.[key]?.worst || [];
+      return <button type="button" role="listitem" key={key} className="rs-worst-card" onClick={() => onPick(key)} title={`Show ${name} below`}>
+        <span>{name}</span>
+        {worst.length ? <>
+          <strong>{worst[0].length} in a row</strong>
+          {worst.map(w => <small key={w.rule}><b>{w.label}</b>{w.from ? ` · ${span(w)}${w.running ? ', still running' : ''} · ${time(w.fromTime)}` : ''}</small>)}
+          {worst.length > 1 && <small className="md-muted">{worst.length} rules tied</small>}
+        </> : <small className="md-muted">No losing streak yet</small>}
+      </button>;
+    })}
+  </div>;
+}
+
 // Owner only: each market's rule from one switch to the next, with every losing streak while it was in use.
 // refresh: changes when a new draw is settled, to reload at once.
 export default function RuleStreaks({ refresh = 0 }) {
@@ -55,14 +75,21 @@ export default function RuleStreaks({ refresh = 0 }) {
     </div>
     {error && <p className="md-error" role="alert">{error}</p>}
     {!m ? <p className="md-empty">{error ? 'No streaks to show.' : 'Loading the losing streaks…'}</p> : <>
-      <div className="md-card"><div className="md-card-title"><strong>{name}: each rule over all its periods</strong>
-        <span>Times lost 2, 3, 4 and 5 or more in a row.</span></div>
+      <div className="md-card"><div className="md-card-title"><strong>Which rule gave the longest losing streak</strong>
+        <span>Each market's longest losing streak since rule switching started, and the rule that made it. Tap a market to see it below.</span></div>
+        <Worst markets={data.markets} onPick={key => { setMarket(key); setAll(false); }} />
+      </div>
+
+      <div className="md-card"><div className="md-card-title"><strong>{name}: each rule over all its periods, worst first</strong>
+        <span>Ranked by longest losing streak, then by how often it lost. Times lost 2, 3, 4 and 5 or more in a row.</span></div>
         <div className="md-table-wrap"><table className="md-table rs-table">
           <thead><tr><th scope="col">Rule</th><th scope="col">Periods</th><th scope="col">Picks</th><th scope="col">Lost</th><th scope="col">Longest losing streak</th><th scope="col">2 / 3 / 4 / 5+ in a row</th></tr></thead>
-          <tbody>{m.rules.map(r => <tr key={r.rule}><th scope="row">{r.label}</th>
+          <tbody>{m.rules.map(r => { const isWorst = r.periods > 0 && r.longest > 0 && r.longest === m.rules[0].longest;
+            return <tr key={r.rule} className={isWorst ? 'is-worst' : ''}><th scope="row">{r.label}{isWorst && <small className="rs-worst-tag">longest losing streak</small>}</th>
             <td>{r.periods}</td><td>{r.picks.toLocaleString()}</td>
             <td>{r.picks ? `${r.losses.toLocaleString()} (${Math.round(r.losses / r.picks * 100)}%)` : '–'}</td>
-            <td><strong>{r.periods ? r.longest : '–'}</strong></td><td>{r.periods ? counts(r.counts) : 'Not used yet'}</td></tr>)}</tbody>
+            <td><strong>{r.periods ? r.longest : '–'}</strong>{r.worst?.from && <small>{span(r.worst)}{r.worst.running ? ', still running' : ''}</small>}</td>
+            <td>{r.periods ? counts(r.counts) : 'Not used yet'}</td></tr>; })}</tbody>
         </table></div>
       </div>
 

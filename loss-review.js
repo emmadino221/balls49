@@ -314,7 +314,13 @@ const tally = streaks => {
 function rulePeriods(rows) {
     const out = Object.fromEntries(MARKETS.map(m => [m, []]));
     const firstDraw = rows.length ? rows[0].draw_id : null;
-    const close = (p, final) => { if (p.run) p.streaks.push(p.run); p.endedBy = final ? p.run || null : null; p.run = 0; p.open = false; };
+    // A finished (or, at the end, still running) streak: kept as the period's worst when it is the longest so far.
+    // A later streak of the same length takes over, so the worst shown is the most recent.
+    const note = (p, running = false) => {
+        if (p.run && (!p.worst || p.run >= p.worst.length)) p.worst = { length: p.run, from: p.runFrom, to: p.runTo, fromTime: p.runFromTime, toTime: p.runToTime, running };
+    };
+    const endRun = p => { if (p.run) { p.streaks.push(p.run); note(p); } p.run = 0; };
+    const close = (p, final) => { const run = p.run; endRun(p); p.endedBy = final ? run || null : null; p.open = false; };
     for (const row of rows) {
         let data; try { data = JSON.parse(row.data); } catch { continue; }
         for (const market of MARKETS) {
@@ -328,28 +334,39 @@ function rulePeriods(rows) {
                 // A market's first period that no switch began has been in use since the first draw kept.
                 const fromStart = !switched && !list.length;
                 p = { rule, label: adaptiveRules.LABELS[rule], startDraw: switched?.drawId ?? (fromStart ? firstDraw : row.draw_id), startTime: row.draw_time,
-                    endDraw: row.draw_id, endTime: row.draw_time, picks: 0, losses: 0, streaks: [], run: 0, open: true, fromStart };
+                    endDraw: row.draw_id, endTime: row.draw_time, picks: 0, losses: 0, streaks: [], run: 0, open: true, fromStart, worst: null };
                 list.push(p);
             }
             p.endDraw = row.draw_id; p.endTime = row.draw_time;
             if (!item) continue;
             p.picks++;
-            if (item.o === 'L') { p.losses++; p.run++; }
-            else if (p.run) { p.streaks.push(p.run); p.run = 0; }
+            if (item.o === 'L') {
+                p.losses++;
+                if (!p.run) { p.runFrom = row.draw_id; p.runFromTime = row.draw_time; }
+                p.run++; p.runTo = row.draw_id; p.runToTime = row.draw_time;
+            } else endRun(p);
         }
     }
     const markets = {};
     for (const market of MARKETS) {
         const list = out[market].map(p => {
+            if (p.open) note(p, true);
             const all = p.open && p.run ? [...p.streaks, p.run] : p.streaks;
-            return { ...p, draws: p.endDraw - p.startDraw + 1, longest: all.length ? Math.max(...all) : 0, counts: tally(all) };
+            const { runFrom, runTo, runFromTime, runToTime, ...kept } = p;
+            return { ...kept, draws: p.endDraw - p.startDraw + 1, longest: all.length ? Math.max(...all) : 0, counts: tally(all) };
         });
-        const rules = adaptiveRules.RULES[market].map(rule => {
+        // Each rule over all its periods, worst first: longest losing streak, then loss rate; unused rules last.
+        const rules = adaptiveRules.RULES[market].map((rule, order) => {
             const mine = list.filter(p => p.rule === rule), all = mine.flatMap(p => p.open && p.run ? [...p.streaks, p.run] : p.streaks);
-            return { rule, label: adaptiveRules.LABELS[rule], periods: mine.length, picks: mine.reduce((s, p) => s + p.picks, 0),
-                losses: mine.reduce((s, p) => s + p.losses, 0), longest: all.length ? Math.max(...all) : 0, counts: tally(all) };
-        });
-        markets[market] = { periods: list.slice(-500), rules };
+            const worst = mine.reduce((w, p) => p.worst && (!w || p.worst.length >= w.length) ? { ...p.worst, periodStart: p.startDraw } : w, null);
+            return { rule, label: adaptiveRules.LABELS[rule], order, periods: mine.length, picks: mine.reduce((s, p) => s + p.picks, 0),
+                losses: mine.reduce((s, p) => s + p.losses, 0), longest: all.length ? Math.max(...all) : 0, counts: tally(all), worst };
+        }).sort((a, b) => (b.periods > 0) - (a.periods > 0) || b.longest - a.longest
+            || (b.picks ? b.losses / b.picks : 0) - (a.picks ? a.losses / a.picks : 0) || a.order - b.order);
+        // The rule (or rules, on a tie) with the market's longest losing streak.
+        const top = rules.length ? rules[0].longest : 0;
+        const worst = top > 0 ? rules.filter(r => r.longest === top).map(r => ({ rule: r.rule, label: r.label, ...r.worst })) : [];
+        markets[market] = { periods: list.slice(-500), rules, worst };
     }
     return { fromDraw: firstDraw, markets };
 }
