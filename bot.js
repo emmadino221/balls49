@@ -1,6 +1,7 @@
 const retiredMarkets = require('./retired-markets');
 const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
+const logicFilter = require('./logic-filter');
 const resultsRecord = require('./results-record');
 const { createAutomationReports } = require('./automation-reports');
 const automationStrategy = require('./automation-strategy');
@@ -721,6 +722,7 @@ function getSession(clientId) {
                 optimizerGate: predictionOptimizer.normalizeGate(),
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 tipFollow: 'off',
+                logicFilter: {},
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1719,7 +1721,12 @@ function tipActiveKeys(session, p) {
         color: p.rainbowStatus === 'ACTIVE', sum: p.hiloStatus === 'ACTIVE', totalColor: p.totalColorPred?.status === 'ACTIVE', totalColor1: p.totalColor1Pred?.status === 'ACTIVE' };
     // A game with no stake cannot bet, so All games never picks it.
     const staked = key => Number(session.config.initialStakes?.[key]) > 0 || (session.config.dynamicStakePercent > 0 && session.wallets?.[key]?.bankroll > 0);
-    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key));
+    // Nor can a game whose logic this draw is not ticked.
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && logicFilter.allows(session.config.logicFilter, key, p));
+}
+// Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
+function passesLogicGate(session, key, prediction = lastPrediction) {
+    return logicFilter.allows(session.config.logicFilter, key, prediction?.pred);
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
     if (!tipFollow.isOn(session.config.tipFollow)) return true;
@@ -3918,6 +3925,9 @@ async function tick() {
                             if (isActivePrediction && !passesTipGate(session, key)) {
                                 isActivePrediction = false;
                             }
+                            if (isActivePrediction && !passesLogicGate(session, key)) {
+                                isActivePrediction = false;
+                            }
 
                             if (isActivePrediction && !isCoolingDown && followBest) {
                                 // Bet49 plays exactly one number, as its own staking does.
@@ -5587,11 +5597,14 @@ async function handleHttpRequest(req, res) {
                 && !passesOptimizerGate(session, key, lastPredData));
             const tipBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesTipGate(session, key, lastPredData));
+            const logicBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
+                && !passesLogicGate(session, key, lastPredData));
             const readyKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && passesSummaryModelGate(session, key, lastPredData)
                 && passesStrategyFilter(session, key, lastPredData)
                 && passesOptimizerGate(session, key, lastPredData)
                 && passesTipGate(session, key, lastPredData)
+                && passesLogicGate(session, key, lastPredData)
                 && !gapEntry.reason(session, key, lastPrediction?.drawId));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
@@ -5604,6 +5617,8 @@ async function handleHttpRequest(req, res) {
                 decisionReason = `${decisionLabels[strategyBlockedKey]} is waiting for the ${session.config.strategyFilters[strategyBlockedKey]} strategy. Progression is held.${readyKey ? ` ${decisionLabels[readyKey]} meets its prediction gates.` : ''}`;
             } else if (summaryBlockedKey) {
                 decisionReason = `${decisionLabels[summaryBlockedKey]} is waiting for Summary ${getSummaryGateTarget(session.config, summaryBlockedKey)} on this draw.`;
+            } else if (logicBlockedKey && !readyKey) {
+                decisionReason = `${decisionLabels[logicBlockedKey]} is waiting for a logic you ticked (${logicFilter.describe(session.config.logicFilter, logicBlockedKey, lastPredData?.pred)}). Progression is held.`;
             } else if (optimizerBlockedKey && !readyKey) {
                 const waitAfter = Number(session.config.optimizerLossPlay?.[optimizerBlockedKey]) || 0;
                 const lost = waitAfter ? predictionOptimizer.lossStreak(predictionLog, predictionOptimizer.GATE_MARKETS[optimizerBlockedKey], lastPredData?.drawId) : 0;
@@ -6062,6 +6077,7 @@ async function handleHttpRequest(req, res) {
                     session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });
                 }
                 if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
+                if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
                 if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
                     session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
                 }
@@ -6102,7 +6118,8 @@ async function handleHttpRequest(req, res) {
                 enforceSessionLimits(session);
                 persistSessions();
 
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true }));
+                // logicFilter is sent back so the extension can tell the filter was really applied.
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter) }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });
             }

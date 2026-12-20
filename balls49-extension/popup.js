@@ -174,6 +174,30 @@ document.getElementById('sound-btn')?.addEventListener('click', () => {
     });
 });
 
+// Logics to Play: one row of tick boxes per game (logics.js). Everything starts ticked.
+function renderLogics(saved) {
+    const list = document.getElementById('logic-list');
+    if (!list) return;
+    list.replaceChildren(...Balls49Logics.GAMES.map(game => {
+        const row = document.createElement('fieldset'), name = document.createElement('legend'), options = document.createElement('div');
+        row.className = 'logic-row'; options.className = 'logic-options'; name.textContent = game.name;
+        for (const rule of game.rules) {
+            const label = document.createElement('label'), box = document.createElement('input');
+            label.className = `check-wrap is-${rule.tone}`; label.title = rule.long;
+            box.type = 'checkbox'; box.id = `logic-${game.market}-${rule.rule}`;
+            box.checked = Balls49Logics.ticked(saved, game.market, rule.rule);
+            label.append(box, rule.short); options.append(label);
+        }
+        row.append(name, options);
+        return row;
+    }));
+}
+function readLogics() {
+    return Object.fromEntries(Balls49Logics.GAMES.map(game => [game.market,
+        game.rules.filter(rule => document.getElementById(`logic-${game.market}-${rule.rule}`)?.checked).map(rule => rule.rule)]));
+}
+renderLogics();
+
 document.getElementById('save-btn')?.addEventListener('click', async () => {
     try {
         const response = await extensionFetch(`${SERVER_URL}/stats?dashboard=1`);
@@ -234,6 +258,13 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         alert('Turn off Unified mode to use Winning Color with its separate progression.');
         return;
     } 
+    const logicFilter = readLogics();
+    const noLogic = Balls49Logics.GAMES.find(game => currentGames[game.market] && !logicFilter[game.market].length);
+    if (noLogic) {
+        btn.textContent = originalText;
+        alert(`Tick at least one logic for ${noLogic.name} under Logics to Play, or turn ${noLogic.name} off.`);
+        return;
+    }
     const gapEntry = readGapEntry();
     if (typeof gapEntry === 'string') {
         btn.textContent = originalText;
@@ -311,7 +342,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -339,6 +370,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             const result = await response.json().catch(() => ({}));
             if (!response.ok || result.ok !== true) {
                 throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            // An older bot ignores Logics to Play and would bet every logic, so say so.
+            if (Balls49Logics.limits(logicFilter) && result.logicFilter === undefined) {
+                setFeedback('Saved, but the bot is not updated yet and ignores Logics to Play: it will bet on every logic. Stop automation until the server is updated.', false);
+                btn.textContent = originalText;
+                return;
             }
             setFeedback('Settings saved in Chrome and accepted by the bot.', true);
         } catch (error) {
@@ -404,8 +441,9 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
+        renderLogics(data.logicFilter);
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);

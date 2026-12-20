@@ -70,6 +70,13 @@
 
         .check-wrap { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-main); margin-bottom: 6px; }
         .check-wrap input { accent-color: var(--accent-green); }
+        .logic-row { border: 0; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: 78px 1fr; align-items: center; }
+        .logic-row legend { float: left; padding: 0; font-size: 10px; font-weight: 700; color: var(--text-main); }
+        .logic-options { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+        .logic-options .check-wrap { margin-bottom: 0; font-weight: 700; cursor: pointer; }
+        .logic-options .is-least { color: #a78bfa; }
+        .logic-options .is-most { color: #fb923c; }
+        .logic-options .is-last { color: #cbd5e1; }
 
     </style>
 </head>
@@ -119,6 +126,12 @@
             <div id="btn-rollover" class="game-btn" style="margin-top: 6px;" title="The Lab single number on BetZero at 1.10, using its own gaps and WIN trigger">BZ Single Rollover</div>
             <label class="check-wrap" style="margin-top: 8px;"><input type="checkbox" id="follow-best-luck-toggle"> 🏆 Follow best against luck</label>
             <p class="sniper-help" style="margin-top: 0;">Plays only one of your games each draw: the one the Statistics Analysis page ranks best against luck. After a loss the next stake is set so one win covers everything lost plus that game's normal profit, whichever game plays next. Max steps, stop loss and take profit still apply. Rollovers, Shadow mode, weighted staking, gap windows and Follow the auto tip must be off. Best against luck is past results only; it does not make a game more likely to win.</p>
+        </div>
+
+        <div class="section">
+            <div class="section-label">🧠 Logics to Play</div>
+            <div id="logic-list"></div>
+            <p class="sniper-help">A game bets only on draws whose prediction comes from a logic you ticked. On other draws it waits and keeps its step, so a recovery carries on when a ticked logic comes back. All ticked = plays every prediction. Draws are random: this chooses which predictions to bet on, it does not make them win more. The BZ Single Rollover is not affected. Save settings to apply.</p>
         </div>
 
         <div class="section">
@@ -354,6 +367,7 @@
 <script src="api.js"></script>
 <script src="tc1-staking.js"></script>
 <script src="bet49-staking.js"></script>
+<script src="logics.js"></script>
 <script src="popup.js"></script>
     <script src="popup-plans.js"></script>
 </body>

@@ -3,6 +3,7 @@ const accumulatingProfit = require('./accumulating-profit');
 const strategy = require('./automation-strategy');
 const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
+const logicFilter = require('./logic-filter');
 const rollover = require('./betzero-rollover');
 const { getTotalColorOutcome } = require('./total-color');
 const { presetSessionBusy } = require('./preset-history');
@@ -26,6 +27,7 @@ function settings(s) {
  for (const [key, name] of Object.entries(aliases)) { out.stakes[name] = s.config.initialStakes[key]; out.gameSteps[name] = s.config.maxSteps[key]; out.enabledGames[name] = !!s.config.enabledGames[key]; }
  for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking','followBestLuck']) out[key] = s.config[key];
  out.followBestLuck = s.config.followBestLuck === true;
+ out.logicFilter = logicFilter.normalize(s.config.logicFilter);
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
  out.rollover = { ...rollover.config(s) };
  return out;
@@ -78,6 +80,8 @@ function normalize(input) {
  out.rollover = rollover.normalize(input.rollover || {});
  if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games, All games or WAIT draws only for Follow the auto tip.');
  out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
+ // Left out when the page did not send it, so the saved logics are kept.
+ if (input.logicFilter !== undefined) out.logicFilter = logicFilter.normalize(input.logicFilter);
  out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
  const problem = conflict(out); if (problem) throw fail(problem);
  out.summaryModelMarkets = {}; out.summaryModelTargets = {};
