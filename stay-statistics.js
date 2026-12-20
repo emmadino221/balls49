@@ -95,19 +95,20 @@ function track(tracker, drawId, s, archive) {
     t.picks = t.picks.slice(-WINDOW);
     return t;
 }
-// Each rule's record over the tracked draws: bets, losses, losing run now, longest losing run, and
-// the latest draws with their picks.
+// Each rule's record over the tracked draws: bets, losses, losing and winning runs now and their
+// longest, and the latest draws with their picks.
 function trackSummary(tracker, latest = 20) {
     const t = cleanTracker(tracker), out = {};
     RULE_KEYS.forEach((key, k) => {
-        let bets = 0, losses = 0, run = 0, longest = 0;
+        let bets = 0, losses = 0, run = 0, longest = 0, winRun = 0, longestWin = 0;
         for (const r of t.picks) {
             const x = r[3]?.[k];
             if (x !== 'W' && x !== 'L') continue;
             bets++;
-            if (x === 'L') { losses++; run++; longest = Math.max(longest, run); } else run = 0;
+            if (x === 'L') { losses++; run++; longest = Math.max(longest, run); winRun = 0; }
+            else { run = 0; winRun++; longestWin = Math.max(longestWin, winRun); }
         }
-        out[key] = { bets, losses, run, longest };
+        out[key] = { bets, losses, run, longest, winRun, longestWin };
     });
     const settled = t.picks.filter(r => r[3] !== null);
     return { ...out, since: settled[0]?.[0] ?? null,

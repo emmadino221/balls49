@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
+import { apiRequest } from '../auth.js';
 import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
@@ -74,6 +75,14 @@ const drawClock = d => {
   const m = /(\d{1,2})-([A-Z]{3})-\d{4} (\d{1,2}):/.exec(String(d || ''));
   return m ? `${m[1]} ${m[2][0]}${m[2].slice(1).toLowerCase()}, ${m[3].padStart(2, '0')}:00 hour` : '';
 };
+
+// BetZero's Fast and Slow (owner only, /admin/stay-statistics): followed every draw beside the markets.
+const STAY = [['fast', 'BetZero Fast', 0], ['slow', 'BetZero Slow', 1]];
+function StayPick({ list, r }) {
+  return <>{list ? <><span className="ld-balls">{list.map(n => <Ball key={n} n={n} />)}</span><small>none of these to come out</small></> : skipped}
+    {r && <span className="ld-rule"><span><b>{r.bets ? `${Math.round(100 * (r.bets - r.losses) / r.bets)}% won` : 'No results yet'}</b> · {r.bets} draws</span>
+      <span>losing run {r.run} · longest {r.longest}</span><span>winning run {r.winRun ?? 0} · longest {r.longestWin ?? 0}</span></span>}</>;
+}
 
 // The live draw clock and the latest draws with their balls, colours and how each market did.
 // onNewDraw(drawId) is called when a newer settled draw arrives, so the analysis can refresh.
@@ -179,6 +188,23 @@ export default function LiveDraws({ onNewDraw }) {
   }, [openDraw, picks?.drawId]);
   const showPicks = picks && picks.drawId === openDraw ? picks : null;
 
+  // Fast and Slow: loaded when the draw changes, and again until the bot has picked for the open draw.
+  const [stay, setStay] = useState(null);
+  const stayDraw = stay?.tracking?.recent?.[0]?.drawId || 0;
+  useEffect(() => {
+    if (!openDraw) return undefined;
+    let active = true, timer;
+    async function load() {
+      try { const body = await apiRequest('/admin/stay-statistics'); if (active) setStay(body); if (Number(body?.tracking?.recent?.[0]?.drawId) === openDraw) return; }
+      catch { /* owner only; the markets still show */ }
+      if (active) timer = setTimeout(load, 4000);
+    }
+    if (stayDraw !== openDraw) load();
+    return () => { active = false; clearTimeout(timer); };
+  }, [openDraw, stayDraw]);
+  const stayNow = stay?.tracking?.recent?.find(r => r.drawId === openDraw) || null;
+  const stayResult = new Map((stay?.tracking?.recent || []).map(r => [r.drawId, r.result]));
+
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const live = clock && now - clock.receivedAt < 15000;
 
@@ -197,6 +223,8 @@ export default function LiveDraws({ onNewDraw }) {
       <ul>
         {MARKETS.map(([id, name]) => <li key={id}><span>{name}</span>
           {showPicks ? <><Pick market={id} p={showPicks.markets[id]} /><RuleTag r={showPicks.rules?.[id]} /></> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
+        {stay?.tracking && STAY.map(([key, name]) => <li key={key}><span>{name}</span>
+          {stayNow ? <StayPick list={stayNow[key]} r={stay.tracking[key]} /> : <span className="md-muted">Waiting for the bot…</span>}</li>)}
       </ul>
     </div>
     {error && <p className="md-error" role="alert">{error} Showing the last draws loaded.</p>}
@@ -204,9 +232,10 @@ export default function LiveDraws({ onNewDraw }) {
       <table className="md-table ld-table">
         <caption className="sr-only">Latest draws, newest first, with each market's result</caption>
         <thead><tr><th scope="col">Draw</th><th scope="col">Balls</th><th scope="col">Total</th><th scope="col">Winning colour</th>
-          {MARKETS.map(([id, name]) => <th scope="col" key={id}>{name}</th>)}</tr></thead>
+          {MARKETS.map(([id, name]) => <th scope="col" key={id}>{name}</th>)}
+          {stay?.tracking && STAY.map(([key, name]) => <th scope="col" key={key}>{name}</th>)}</tr></thead>
         <tbody>
-          {draws.length === 0 && <tr><td colSpan={4 + MARKETS.length}>{error ? 'No draws loaded.' : 'Loading the latest draws…'}</td></tr>}
+          {draws.length === 0 && <tr><td colSpan={4 + MARKETS.length + (stay?.tracking ? 2 : 0)}>{error ? 'No draws loaded.' : 'Loading the latest draws…'}</td></tr>}
           {draws.map(d => {
             const total = d.balls.reduce((a, b) => a + b, 0), colour = winningColour(d.balls);
             const range = String(d.result?.range || '').toLowerCase();
@@ -220,6 +249,10 @@ export default function LiveDraws({ onNewDraw }) {
                 const outcome = d.result?.[id];
                 const mark = OUTCOME_MARK[outcome];
                 return <td key={id}>{mark ? <span className={`ld-out is-${outcome.toLowerCase()}`} title={`${name} ${OUTCOME_TEXT[outcome]}`}>{mark}</span> : <span className="md-muted">…</span>}</td>;
+              })}
+              {stay?.tracking && STAY.map(([key, name, k]) => {
+                const x = stayResult.get(d.drawId)?.[k], outcome = x === 'W' ? 'WIN' : x === 'L' ? 'LOSS' : x === '-' ? 'SKIP' : null;
+                return <td key={key}>{outcome ? <span className={`ld-out is-${outcome.toLowerCase()}`} title={`${name} ${OUTCOME_TEXT[outcome]}`}>{OUTCOME_MARK[outcome]}</span> : <span className="md-muted">…</span>}</td>;
               })}
             </tr>;
           })}

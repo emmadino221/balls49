@@ -110,13 +110,16 @@ test('Fast and Slow are followed every draw: picks saved, settled when the draw 
     assert.equal(t.picks[0][3], 'LW', 'Fast lost (its number came out), Slow won');
     assert.deepEqual(stay.track(t, 602, { available: false }, next).picks.length, 2, 'a draw is saved once');
     const sum = stay.trackSummary(t);
-    assert.deepEqual(sum.fast, { bets: 1, losses: 1, run: 1, longest: 1 });
-    assert.deepEqual(sum.slow, { bets: 1, losses: 0, run: 0, longest: 0 });
+    assert.deepEqual(sum.fast, { bets: 1, losses: 1, run: 1, longest: 1, winRun: 0, longestWin: 0 });
+    assert.deepEqual(sum.slow, { bets: 1, losses: 0, run: 0, longest: 0, winRun: 1, longestWin: 1 });
     assert.equal(sum.since, 601);
     assert.equal(sum.recent[0].drawId, 602);
     // No pick while the statistics are not ready: saved as no pick, not as a loss.
     const off = stay.track(null, 5, { available: false }, [[5, [1, 2, 3, 4, 5, 6]]]);
     assert.deepEqual(off.picks[0], [5, null, null, '--']);
-    assert.deepEqual(stay.trackSummary(off).fast, { bets: 0, losses: 0, run: 0, longest: 0 });
+    assert.deepEqual(stay.trackSummary(off).fast, { bets: 0, losses: 0, run: 0, longest: 0, winRun: 0, longestWin: 0 });
+    const runs = stay.trackSummary({ picks: ['WL', 'WW', 'WL', 'LW', 'LL', 'WW'].map((r, i) => [i + 1, [1, 2, 3, 4], [5, 6, 7, 8], r]) });
+    assert.deepEqual(runs.fast, { bets: 6, losses: 2, run: 0, longest: 2, winRun: 1, longestWin: 3 });
+    assert.deepEqual(runs.slow, { bets: 6, losses: 3, run: 0, longest: 1, winRun: 1, longestWin: 1 });
     assert.deepEqual(stay.cleanTracker({ picks: [[1, [1, 2], null, null], 'x', [2, null, null, 'XX']] }), { picks: [] });
 });

@@ -32,9 +32,11 @@ the last draw is missing, Fast and Slow pick nothing.
   `/admin/stay-statistics`. Owner only, because the first 4 are the BetZero pick when the rule is in use.
 - Followed every draw: the worker saves Fast and Slow's picks for every draw in `stay_tracker.json`
   (the last 2,000 draws, kept through midnight), whether or not BetZero uses them, and settles them
-  when the draw is in the archive. The owner page shows each one's win rate, losing run now and
-  longest, the next draw's two picks and the latest 20 draws with their results. A draw with no
-  pick (statistics not ready) is not counted.
+  when the draw is in the archive. A draw with no pick (statistics not ready) is not counted.
+- At the top of the owner page, "BetZero Fast" and "BetZero Slow" sit with the other current
+  predictions (the 4 numbers, win rate, losing and winning run now and their longest), and the
+  latest draws table has a W/L column for each. "Stay on 1" further down repeats the record and
+  lists the latest 20 draws with both picks.
 
 ## Backtest
 

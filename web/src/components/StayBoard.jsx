@@ -21,6 +21,7 @@ function Record({ name, r }) {
     <strong>{rate === null ? '–' : `${rate}% won`}</strong>
     <small>{r.bets - r.losses} won · {r.losses} lost · {r.bets} draws</small>
     <small>Losing run now <b>{r.run}</b> · longest <b>{r.longest}</b></small>
+    <small>Winning run now <b>{r.winRun ?? 0}</b> · longest <b>{r.longestWin ?? 0}</b></small>
   </div>;
 }
 
