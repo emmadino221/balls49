@@ -50,7 +50,7 @@
 
 .site.home-site .welcome-time {
   color: #c1d9bf;
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   letter-spacing: .035em;
 }
 
@@ -160,7 +160,7 @@
 
 .site.home-site .welcome-feature .overline {
   color: #b9d497;
-  font-size: 9px;
+  font-size: var(--text-2xs, 9px);
   letter-spacing: .18em;
 }
 
@@ -208,7 +208,7 @@
   border-radius: 9px;
   color: var(--home-accent);
   background: rgba(233, 189, 91, .055);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   transition: background .18s ease, transform .18s ease, border-color .18s ease;
 }
 
@@ -232,7 +232,7 @@
 
 .site.home-site .home-destinations-heading .overline {
   color: var(--green);
-  font-size: 9px;
+  font-size: var(--text-2xs, 9px);
   letter-spacing: .16em;
 }
 
@@ -302,7 +302,7 @@
   border-radius: 10px;
   color: var(--green);
   background: color-mix(in srgb, var(--green-soft) 55%, var(--surface));
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
   font-weight: 900;
 }
 
@@ -330,7 +330,7 @@
 .site.home-site .home-destination-kind {
   margin-top: 18px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: var(--text-2xs, 8px);
   font-weight: 900;
   letter-spacing: .15em;
 }
@@ -347,7 +347,7 @@
 .site.home-site .welcome-shortcuts p {
   margin: 0 0 15px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   line-height: 1.6;
 }
 
@@ -360,7 +360,7 @@
   padding-top: 11px;
   border-top: 1px solid var(--line);
   color: var(--green);
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 .site.home-site .welcome-shortcuts strong span {

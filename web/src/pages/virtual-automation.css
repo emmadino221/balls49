@@ -36,7 +36,7 @@
 }
 .va-stadium { color: var(--va-chalk); }
 /* Floodlight yellow is too pale as text on white: use a deep gold outside the stadium. */
-.site:not(.dark-theme) .va-page :is(.va-alert a, .va-licence-state, .va-pick-label, .va-mode.is-selected) { color: #8a6417; }
+.site:not(.dark-theme) .va-page :is(.va-alert a, .va-licence-state, .va-pick-label, .va-mode.is-selected) { color: #7a5510; }
 .va-page :is(a, button, input, summary, label):focus-visible,
 .va-page .va-mode:focus-within { outline: 3px solid var(--va-flood); outline-offset: 3px; }
 .va-page h1, .va-page h2, .va-page h3 { font-family: var(--va-board); font-weight: 700; letter-spacing: .01em; margin: 0; }

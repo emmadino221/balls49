@@ -120,7 +120,7 @@
   border-radius: 10px;
   color: var(--muted);
   background: var(--page);
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 .site .prediction-clean-layout .prediction-market-tab.is-active .market-tab-index {
@@ -139,7 +139,7 @@
 }
 
 .site .prediction-clean-layout .market-tab-copy small {
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 .site .prediction-clean-layout .market-tab-state {
@@ -297,7 +297,7 @@
 
 .site .prediction-clean-layout .summary-streak-chart-row > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   font-weight: 750;
 }
 
@@ -319,14 +319,14 @@
 
 .site .prediction-clean-layout .summary-streak-chart-row > strong {
   color: var(--ink);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .site .prediction-clean-layout .summary-streak-chart > small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 @keyframes market-pick-arrive {

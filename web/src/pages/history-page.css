@@ -105,7 +105,7 @@
   color: var(--muted);
   background: var(--page);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   font-weight: 750;
   cursor: pointer;
   transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease;
@@ -175,7 +175,7 @@
 }
 
 .site .history-dashboard .summary-card > span {
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   letter-spacing: .02em;
 }
 
@@ -192,7 +192,7 @@
 }
 
 .site .history-dashboard .summary-card small {
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 .site .history-dashboard .history-record-strip {
@@ -279,7 +279,7 @@
 .site .history-dashboard .history-record-counts {
   grid-column: 1 / -1;
   gap: 8px 20px;
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard .history-record-counts span:first-child {
@@ -357,7 +357,7 @@
 
 .site .history-dashboard .analytics-counts {
   gap: 7px 11px;
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
 }
 
 .site .history-dashboard .market-analytics-card > p {
@@ -367,7 +367,7 @@
   border-radius: 10px;
   color: var(--ink);
   background: var(--surface);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard .market-analytics-card > small {
@@ -388,7 +388,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard .history-updated::before {
@@ -435,7 +435,7 @@
 }
 
 .site .history-dashboard .draw-heading time {
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard .draw-pending-label {
@@ -454,7 +454,7 @@
 }
 
 .site .history-dashboard .actual-label span {
-  font-size: 9px;
+  font-size: var(--text-2xs, 9px);
   letter-spacing: .1em;
 }
 
@@ -500,7 +500,7 @@
 
 .site .history-dashboard .market-pick {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard .outcome-badge {
@@ -509,7 +509,7 @@
   padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: var(--text-2xs, 9px);
   font-weight: 900;
   letter-spacing: .045em;
   text-align: center;
@@ -662,7 +662,7 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
 }
 
 .site .history-dashboard :is(.daily-streak-history, .history-simulator) :is(input, select, button):focus-visible {

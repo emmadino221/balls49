@@ -4,22 +4,29 @@
  * animated draw has a stage to play on.
  */
 .site.home-site:not(.dark-theme) {
-  --page: #ffffff;
+  --page: #eaf1ec;
   --surface: #ffffff;
-  --surface-soft: #eef2ef;
+  --surface-soft: #eef4f0;
   --surface-elevated: #ffffff;
   --sidebar-surface: #ffffff;
-  --ink: #10231b;
-  --text-secondary: #33473c;
-  --muted: #4c6156;
-  --line: #dde4df;
-  --green: #0f5f43;
-  --green-hover: #0a4a34;
-  --green-bright: #14805a;
-  --green-soft: #e3efe6;
+  --ink: #0a1a13;
+  --text-secondary: #22352b;
+  --muted: #3a4d42;
+  --line: #c5d2c9;
+  --green: #0b5a3e;
+  --green-hover: #08462f;
+  --green-bright: #12754f;
+  --green-soft: #d5e9db;
   --lime: #a9781c;
-  --light-gold: #8a6417;
-  --shadow: 0 10px 30px rgba(16, 35, 27, .08);
+  --light-gold: #7a5510;
+  --shadow: 0 10px 28px rgba(10, 45, 30, .1);
+  --success: #11652f;
+  --error: #b91c1c;
+  --warning: #8a3d0c;
+  --win: #11652f;
+  --loss: #b91c1c;
+  --text-2xs: 11px;   /* smallest print; dark keeps its own sizes */
+  --text-xs: 12px;
   color: var(--ink);
   background: var(--page);   /* plain white in the light theme */
 }
@@ -69,7 +76,7 @@
 
 /* Highlights strip. */
 .site.home-site:not(.dark-theme) .home-page .home-proof-strip { border-color: var(--line); color: var(--ink); background: #f4f7f5; }
-.site.home-site:not(.dark-theme) .home-page .proof-brand { color: #6a6650; }
+.site.home-site:not(.dark-theme) .home-page .proof-brand { color: var(--muted); }
 .site.home-site:not(.dark-theme) .home-page .proof-item strong { color: var(--green); font-family: var(--font-display); font-size: 19px; }
 .site.home-site:not(.dark-theme) .home-page .proof-item span { color: var(--muted); }
 .site.home-site:not(.dark-theme) .home-page .proof-separator { background: #c9d3cc; }
@@ -79,7 +86,7 @@
 .site.home-site:not(.dark-theme) .home-page .cinematic-section-heading .overline { color: var(--light-gold); }
 .site.home-site:not(.dark-theme) .home-page .cinematic-section-heading h2 { color: var(--ink); }
 .site.home-site:not(.dark-theme) .home-page .cinematic-section-heading h2 span {
-  background: linear-gradient(100deg, #0f5f43, #14805a 45%, #b5852a);
+  background: linear-gradient(100deg, var(--green), var(--green-bright) 45%, #b5852a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -99,7 +106,7 @@
 .site.home-site:not(.dark-theme) .home-page .cinematic-feature-card h3 { color: var(--ink); }
 .site.home-site:not(.dark-theme) .home-page .cinematic-feature-card p { color: var(--muted); }
 .site.home-site:not(.dark-theme) .home-page .cinematic-feature-card .feature-icon { border-color: #cfe0d3; color: var(--green); background: var(--green-soft); }
-.site.home-site:not(.dark-theme) .home-page .cinematic-feature-card .feature-number { color: #8a8468; }
+.site.home-site:not(.dark-theme) .home-page .cinematic-feature-card .feature-number { color: var(--muted); }
 .site.home-site:not(.dark-theme) .home-page .cinematic-feature-card::before { background: linear-gradient(90deg, #c99a3c, transparent); }
 .site.home-site:not(.dark-theme) .home-page .feature-card-line { background: linear-gradient(90deg, #dccfa9, transparent); }
 

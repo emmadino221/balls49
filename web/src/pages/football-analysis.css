@@ -1,6 +1,6 @@
 /* Real football: league selector, fixture spotlight with analysis, fixture list and results table. */
 
-.rfx-kicker { color: var(--light-gold, var(--green)); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.rfx-kicker { color: var(--light-gold, var(--green)); font-size: var(--text-xs, 11px); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .real-football-page :is(.rfx-stage, .rfx-fixtures, .rfx-results, .rfx-league-picker) button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
 
 /* ---------- Crest: club badge on a light plate so dark badges stay visible on the dark theme ---------- */
@@ -11,7 +11,7 @@
 .rfx-crest-lg b { font-size: 26px; }
 .rfx-crest-sm { width: 26px; }
 .rfx-crest-sm img { width: 74%; height: 74%; }
-.rfx-crest-sm b { font-size: 9.5px; }
+.rfx-crest-sm b { font-size: var(--text-2xs, 9.5px); }
 
 /* ---------- League selector ---------- */
 .rfx-league-picker { display: grid; gap: 12px; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
@@ -32,15 +32,15 @@
 .rfx-matchup { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 16px; padding: 34px 28px 28px; }
 .rfx-team { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .rfx-team h2 { display: grid; min-height: 2.4em; max-width: 100%; margin: 10px 0 0; align-items: center; overflow-wrap: anywhere; color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: clamp(18px, 2.6vw, 26px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
-.rfx-team-role { color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.rfx-team-role { color: var(--muted); font-size: var(--text-xs, 11.5px); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .rfx-center { display: grid; min-width: 150px; align-self: center; justify-items: center; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); text-align: center; }
-.rfx-center span { color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.rfx-center span { color: var(--muted); font-size: var(--text-xs, 10.5px); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .rfx-center strong { color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: clamp(20px, 2.6vw, 26px); font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
-.rfx-center small { color: var(--muted); font-size: 11.5px; }
+.rfx-center small { color: var(--muted); font-size: var(--text-xs, 11.5px); }
 
 .rfx-form { display: inline-flex; gap: 4px; margin-top: 8px; }
 .rfx-form i,
-.rfx-formlist li > i { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 6px; color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; line-height: 1; }
+.rfx-formlist li > i { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 6px; color: #fff; font-size: var(--text-xs, 10.5px); font-style: normal; font-weight: 800; line-height: 1; }
 .rfx-form-w { background: #1f9d63; }
 .rfx-form-d { background: #8a948c; }
 .rfx-form-l { background: #d2524a; }
@@ -53,7 +53,7 @@
 .rfx-tabs button[aria-pressed="true"] { border-color: var(--green); color: var(--surface); background: var(--green); }
 .rfx-pick-panel { display: flex; min-height: 104px; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--green) 28%, var(--line)); border-radius: 16px; background: color-mix(in srgb, var(--green-soft) 46%, var(--surface)); }
 .rfx-pick-copy { display: grid; min-width: 0; gap: 5px; }
-.rfx-pick-copy small { color: var(--light-gold, var(--muted)); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.rfx-pick-copy small { color: var(--light-gold, var(--muted)); font-size: var(--text-xs, 11px); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .rfx-pick-copy strong { overflow-wrap: anywhere; color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 .rfx-pick-copy span { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .rfx-ring { --estimate: 0; position: relative; display: grid; width: 84px; aspect-ratio: 1; flex: 0 0 auto; place-items: center; border-radius: 50%; background: conic-gradient(var(--green) calc(var(--estimate) * 1%), var(--line) 0); }
@@ -64,7 +64,7 @@
 /* Analysis blocks. */
 .rfx-analysis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 26px 36px; padding: 26px 28px; border-top: 1px solid var(--line); }
 .rfx-block { display: grid; min-width: 0; align-content: start; gap: 14px; }
-.rfx-block h3 { margin: 0; color: var(--light-gold, var(--green)); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.rfx-block h3 { margin: 0; color: var(--light-gold, var(--green)); font-size: var(--text-xs, 11px); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .rfx-block h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--ink); font-size: 13px; font-weight: 700; }
 
 .rfx-bars { display: grid; gap: 7px; }
@@ -80,14 +80,14 @@
 .rfx-compare-head,
 .rfx-compare-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: 8px; text-align: center; }
 .rfx-compare-head { justify-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.rfx-compare-head small { color: var(--muted); font-size: 11.5px; }
+.rfx-compare-head small { color: var(--muted); font-size: var(--text-xs, 11.5px); }
 .rfx-compare-row span { color: var(--muted); font-size: 12.5px; }
 .rfx-compare-row b { padding: 4px 0; border-radius: 8px; color: var(--text-secondary); font-size: 13.5px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .rfx-compare-row b.is-leading { color: var(--ink); background: color-mix(in srgb, var(--green) 16%, var(--surface)); font-weight: 800; }
 
 .rfx-formlist ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rfx-formlist li { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12.5px; }
-.rfx-formlist-venue { width: 16px; flex: 0 0 auto; color: var(--muted); font-size: 11px; }
+.rfx-formlist-venue { width: 16px; flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs, 11px); }
 .rfx-formlist-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rfx-formlist li > b { flex: 0 0 auto; color: var(--ink); font-variant-numeric: tabular-nums; }
 .rfx-formlist p { margin: 0; color: var(--muted); font-size: 12.5px; }
@@ -118,31 +118,31 @@
 .rfx-fixture-teams { display: grid; min-width: 0; gap: 6px; }
 .rfx-fixture-teams > span { display: flex; min-width: 0; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .rfx-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.rfx-chip { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--green) 36%, var(--line)); border-radius: 100px; color: var(--text-secondary); background: var(--surface); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.rfx-chip { padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--green) 36%, var(--line)); border-radius: 100px; color: var(--text-secondary); background: var(--surface); font-size: var(--text-xs, 11.5px); font-weight: 600; white-space: nowrap; }
 .rfx-chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .rfx-chip.is-muted { border-color: var(--line); color: var(--muted); }
 
 /* ---------- Results ---------- */
 .rfx-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .rfx-record article { display: grid; gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.rfx-record span { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.rfx-record span { color: var(--muted); font-size: var(--text-xs, 11px); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .rfx-record strong { color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: 32px; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.1; }
 .rfx-record small { color: var(--muted); font-size: 12px; }
 .rfx-table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
 .rfx-table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
 .rfx-table th,
 .rfx-table td { padding: 14px 18px; border-bottom: 1px solid var(--line); color: var(--text-secondary); font-size: 13px; vertical-align: middle; }
-.rfx-table thead th { color: var(--muted); background: var(--surface-soft); font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.rfx-table thead th { color: var(--muted); background: var(--surface-soft); font-size: var(--text-xs, 10.5px); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .rfx-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
 .rfx-table tbody th { font-weight: 600; }
 .rfx-table-team { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; white-space: nowrap; }
 .rfx-table-team + .rfx-table-team { margin-top: 6px; }
-.rfx-table tbody th small { display: block; margin-top: 8px; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.rfx-table tbody th small { display: block; margin-top: 8px; color: var(--muted); font-size: var(--text-xs, 11.5px); font-weight: 500; }
 .rfx-table-score { color: var(--ink) !important; font-family: var(--font-display, var(--font-heading)); font-size: 17px !important; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .rfx-table-pick { display: block; margin-bottom: 7px; color: var(--ink); font-weight: 600; }
-.rfx-table-pick small { margin-left: 6px; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.rfx-table-pick small { margin-left: 6px; color: var(--muted); font-size: var(--text-xs, 11.5px); font-weight: 500; }
 .rfx-table-none { color: var(--muted); font-size: 12.5px; }
-.rfx-outcome { display: inline-flex; min-width: 58px; justify-content: center; padding: 4px 10px; border-radius: 100px; color: var(--muted); background: var(--surface-soft); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.rfx-outcome { display: inline-flex; min-width: 58px; justify-content: center; padding: 4px 10px; border-radius: 100px; color: var(--muted); background: var(--surface-soft); font-size: var(--text-xs, 11px); font-weight: 800; letter-spacing: .04em; }
 .rfx-outcome-win { color: var(--success); background: color-mix(in srgb, var(--success) 13%, var(--surface)); }
 .rfx-outcome-loss { color: var(--error); background: color-mix(in srgb, var(--error) 11%, var(--surface)); }
 

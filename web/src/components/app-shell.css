@@ -97,7 +97,7 @@
 .app-sidebar-section-label {
   margin: 25px 10px 9px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
   font-weight: 800;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -152,7 +152,7 @@
 
 .app-sidebar-version {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs, 10px);
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -293,13 +293,13 @@
   gap: clamp(18px, 3vw, 34px);
   padding-bottom: 16px;
 }
-.app-site-footer .footer-brand-block p { margin-top: 8px; font-size: 11px; }
+.app-site-footer .footer-brand-block p { margin-top: 8px; font-size: var(--text-xs, 11px); }
 .app-site-footer .footer-col { gap: 7px 16px; }
 .app-site-footer .footer-col h2 { grid-column: 1 / -1; margin: 0 0 2px; }
 .app-site-footer .footer-col-explore,
 .app-site-footer .footer-col-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
 .app-site-footer .footer-col a,
-.app-site-footer .footer-col .footer-logout { min-height: 20px; font-size: 11px; }
+.app-site-footer .footer-col .footer-logout { min-height: 20px; font-size: var(--text-xs, 11px); }
 .app-site-footer .footer-bottom { padding-top: 11px; }
 
 .app-mobile-bottom-nav,
@@ -390,7 +390,7 @@
     font: inherit;
   }
   .app-mobile-bottom-nav svg { width: 19px; height: 19px; }
-  .app-mobile-bottom-nav span { max-width: 100%; overflow: hidden; font-size: 9px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .app-mobile-bottom-nav span { max-width: 100%; overflow: hidden; font-size: var(--text-2xs, 9px); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .app-mobile-bottom-nav :is(a, button).is-active {
     color: var(--green);
     background: var(--app-nav-active, var(--green-soft));
@@ -445,7 +445,7 @@
     border-radius: 9px;
     color: var(--text-secondary);
     background: var(--surface-soft);
-    font-size: 11px;
+    font-size: var(--text-xs, 11px);
     font-weight: 600;
   }
   .app-mobile-more-links a.is-active {

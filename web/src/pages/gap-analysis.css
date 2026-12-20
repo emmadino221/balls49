@@ -27,7 +27,7 @@
 .site .gap-pie { display:grid; justify-items:center; gap:18px; }
 .site .gap-pie svg { width:100%; max-width:280px; }
 .site .gap-pie-number { fill:currentColor; font-size:25px; font-weight:700; }
-.site .gap-pie-caption { fill:currentColor; font-size:10px; }
+.site .gap-pie-caption { fill:currentColor; font-size:var(--text-xs, 10px); }
 .site .gap-pie ul { width:100%; list-style:none; padding:0; margin:0; display:grid; gap:12px; }
 .site .gap-pie li { display:grid; grid-template-columns:12px 1fr auto; align-items:center; gap:8px; font-size:14px; }
 .site .gap-pie li i { width:12px; height:12px; border-radius:3px; }

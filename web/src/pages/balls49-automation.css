@@ -12,7 +12,7 @@
   width: min(1180px, calc(100% - 32px));
   color: var(--ink);
 }
-.site:not(.dark-theme) .ba-page { --ba-gold-text: #8a6417; }
+.site:not(.dark-theme) .ba-page { --ba-gold-text: #7a5510; }
 /* The stage looks the same in both themes, so its light text always sits on a dark background. */
 .ba-studio, .ro-stage {
   --ba-studio: #06130d;

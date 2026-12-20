@@ -7,7 +7,7 @@
 .analysis-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
 .analysis-nav { display: flex; flex-direction: column; gap: 8px; align-self: start; }
 .analysis-nav button { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 16px; border-radius: 12px; font-weight: 700; cursor: pointer; }
-.analysis-nav button small { display: block; font-size: 11px; margin-top: 6px; }
+.analysis-nav button small { display: block; font-size: var(--text-xs, 11px); margin-top: 6px; }
 .analysis-nav button.selected { border-color: var(--green); background: var(--green-soft); }
 .analysis-nav button:disabled { opacity: .6; cursor: not-allowed; }
 .analysis-nav a { padding: 14px; color: var(--green); font-weight: 700; }

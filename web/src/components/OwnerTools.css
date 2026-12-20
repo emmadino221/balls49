@@ -4,23 +4,23 @@
 .owner-console .owner-console-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 28px 30px 22px; background: linear-gradient(120deg, var(--green-soft), transparent); }
 .owner-console .owner-console-header h2 { margin: 7px 0; font-size: clamp(24px, 3vw, 32px); }
 .owner-console .owner-console-header p, .owner-console .owner-section-title p, .owner-console .owner-login-intro p { color: var(--muted); margin: 0; font-size: 13px; line-height: 1.65; }
-.owner-console .overline { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.owner-console .overline { color: var(--green); font-size: var(--text-xs, 10px); font-weight: 800; letter-spacing: .12em; }
 .owner-console .btn { min-height: 44px; font-size: 12px; padding: 10px 16px; white-space: normal; }
 .owner-console button { cursor: pointer; }
 .owner-console button:disabled { opacity: .55; cursor: not-allowed; }
 .owner-console :is(button, summary, input, select, textarea):focus-visible { outline: 3px solid var(--green-bright); outline-offset: 3px; }
 .owner-console .owner-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 30px 26px; }
 .owner-console .owner-metrics > div { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--surface); }
-.owner-console .owner-metrics span { display: block; font-size: 11px; color: var(--muted); }
+.owner-console .owner-metrics span { display: block; font-size: var(--text-xs, 11px); color: var(--muted); }
 .owner-console .owner-metrics strong { display: block; margin-top: 8px; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
 .owner-console .owner-workspace { display: grid; grid-template-columns: 210px minmax(0, 1fr); border-top: 1px solid var(--line); }
 .owner-console .owner-navigation { padding: 20px 12px; border-right: 1px solid var(--line); background: var(--surface-soft); display: flex; flex-direction: column; gap: 6px; }
 .owner-console .owner-navigation button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 10px; border: 1px solid transparent; border-radius: 12px; text-align: left; color: var(--muted); background: transparent; font: inherit; }
 .owner-console .owner-navigation button:hover { background: var(--surface); color: var(--ink); }
 .owner-console .owner-navigation button[aria-current] { background: var(--surface); border-color: var(--line); color: var(--green); box-shadow: 0 3px 9px #00000008; }
-.owner-console .owner-nav-number { font-size: 10px; opacity: .7; font-weight: 800; }
+.owner-console .owner-nav-number { font-size: var(--text-xs, 10px); opacity: .7; font-weight: 800; }
 .owner-console .owner-navigation strong { display: block; font-size: 13px; }
-.owner-console .owner-navigation small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.owner-console .owner-navigation small { display: block; margin-top: 4px; color: var(--muted); font-size: var(--text-xs, 10px); line-height: 1.4; }
 .owner-console .owner-main { padding: 28px; min-width: 0; }
 .owner-console .owner-section-title { margin-bottom: 24px; }
 .owner-console .owner-section-title h3 { font-size: 23px; margin: 7px 0 8px; }
@@ -55,10 +55,10 @@
 .owner-console .owner-account-heading > div { min-width: 0; }
 .owner-console .owner-account-heading h4 { margin: 0 0 7px; font-size: 14px; overflow-wrap: anywhere; }
 .owner-console .owner-avatar { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: var(--green-soft); color: var(--green); font-size: 17px; font-weight: 800; }
-.owner-console .owner-badge { display: inline-flex; padding: 4px 9px; border-radius: 6px; color: var(--green); background: var(--green-soft); font-size: 10px; font-weight: 700; }
+.owner-console .owner-badge { display: inline-flex; padding: 4px 9px; border-radius: 6px; color: var(--green); background: var(--green-soft); font-size: var(--text-xs, 10px); font-weight: 700; }
 .owner-console .owner-badge-muted { background: var(--surface-soft); color: var(--muted); }
 .owner-console .owner-account-card dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
-.owner-console .owner-account-card dt { color: var(--muted); font-size: 10px; margin-bottom: 6px; }
+.owner-console .owner-account-card dt { color: var(--muted); font-size: var(--text-xs, 10px); margin-bottom: 6px; }
 .owner-console .owner-account-card dd { margin: 0; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 .owner-console .owner-account-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .owner-console .owner-danger-button { border: 0; background: transparent; color: #c34e46; font-size: 12px; padding: 10px 8px; min-height: 44px; }
@@ -97,7 +97,7 @@
   .owner-console .owner-console-header .btn { flex-shrink: 0; padding: 9px 12px; }
   .owner-console .owner-metrics { padding: 0 16px 20px; gap: 8px; }
   .owner-console .owner-metrics > div { padding: 12px 10px; border-radius: 10px; }
-  .owner-console .owner-metrics span { font-size: 10px; line-height: 1.5; min-height: 30px; }
+  .owner-console .owner-metrics span { font-size: var(--text-xs, 10px); line-height: 1.5; min-height: 30px; }
   .owner-console .owner-metrics strong { font-size: 23px; }
   .owner-console .owner-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px; gap: 5px; }
   .owner-console .owner-navigation strong { font-size: 12px; }
@@ -106,7 +106,7 @@
   .owner-console .owner-section-title h3 { font-size: 21px; }
   .owner-console .owner-game-grid { padding: 10px; gap: 6px; }
   .owner-console .owner-game-grid label { padding: 8px; }
-  .owner-console .owner-game-grid label span { font-size: 11px; }
+  .owner-console .owner-game-grid label span { font-size: var(--text-xs, 11px); }
   .owner-console .owner-form-footer { flex-direction: column; align-items: stretch; }
   .owner-console .owner-form-footer .btn { width: 100%; }
   .owner-console .owner-account-card { padding: 14px; }
@@ -114,7 +114,7 @@
   .owner-console .owner-account-card dl > div { display: flex; justify-content: space-between; gap: 12px; }
   .owner-console .owner-account-card dt { margin: 0; font-size: 12px; }
   .owner-console .owner-preview-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .owner-console .owner-preview-actions .btn { font-size: 11px; padding: 10px 6px; }
+  .owner-console .owner-preview-actions .btn { font-size: var(--text-xs, 11px); padding: 10px 6px; }
   .owner-console .owner-reset-card { padding: 16px; }
   .owner-console .owner-security .auth-form .btn { width: 100%; }
   .owner-console.owner-login { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 18px; }

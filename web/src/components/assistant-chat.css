@@ -234,7 +234,7 @@
   .assistant-notice { margin: 0 14px 8px; }
   .assistant-form { padding: 8px 10px 4px 14px; }
   .assistant-form textarea { min-height: 44px; max-height: 110px; padding: 10px 12px; font-size: 16px; resize: none; }
-  .assistant-foot { padding: 0 14px 8px; font-size: 11.5px; }
+  .assistant-foot { padding: 0 14px 8px; font-size: var(--text-xs, 11.5px); }
   .assistant-foot-keys { display: none; }
 }
 @keyframes assistant-rise { from { transform: translateY(100%); } to { transform: none; } }
@@ -347,7 +347,7 @@
   border-radius: 999px;
   color: #fff;
   background: var(--loss, #dc2626);
-  font-size: 11px;
+  font-size: var(--text-xs, 11px);
   font-weight: 800;
 }
 .assistant-tip p.assistant-tip-warn { margin-top: 6px; }
