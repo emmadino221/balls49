@@ -109,7 +109,7 @@ test('worker gate: bets only what the saved tip allows; no saved tip means no be
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
     const fn = name => { const start = source.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return source.slice(start, source.indexOf('\n}\n', start) + 3); };
     const context = vm.createContext({ tipFollow, logicFilter: require('./logic-filter'), bet49Numbers: require('./bet49').bet49Numbers, predictionLog: [], lastPrediction: null, String });
-    vm.runInContext(['tipActiveKeys', 'passesTipGate'].map(fn).join('\n'), context);
+    vm.runInContext(source.slice(source.indexOf('const LOGIC_TESTS = '), source.indexOf('function sessionPred(')) + ['tipActiveKeys', 'passesTipGate'].map(fn).join('\n'), context);
     const pred = { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4], rainbowStatus: 'ACTIVE', hiloStatus: 'ACTIVE', totalColorPred: { status: 'SKIP' }, bet49Pick: null };
     const prediction = { drawId: 700, pred };
     context.predictionLog.push({ drawId: 700, tip: { betzero: { call: 'PLAY', score: 1 }, rainbow: { call: 'PLAY', score: 3 }, hilo: { call: 'WAIT', score: 0 } } });

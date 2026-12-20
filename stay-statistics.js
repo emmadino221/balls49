@@ -115,4 +115,9 @@ function trackSummary(tracker, latest = 20) {
         recent: t.picks.slice(-latest).reverse().map(([drawId, fast, slow, result]) => ({ drawId, fast, slow, result })) };
 }
 
-module.exports = { track, trackSummary, cleanTracker, WINDOW, MIN_DRAWS, MIN_STAYS, merge, stays, fastest: s => order(s, true), slowest: s => order(s, false) };
+// The 4 numbers a rule picked for a draw, from the tracker; null when it had none.
+function trackedPick(tracker, drawId, rule) {
+    const row = cleanTracker(tracker).picks.find(r => r[0] === Number(drawId));
+    return row ? (rule === 'FAST_STAY' ? row[1] : rule === 'SLOW_STAY' ? row[2] : null) : null;
+}
+module.exports = { trackedPick, track, trackSummary, cleanTracker, WINDOW, MIN_DRAWS, MIN_STAYS, merge, stays, fastest: s => order(s, true), slowest: s => order(s, false) };

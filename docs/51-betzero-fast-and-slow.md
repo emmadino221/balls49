@@ -43,3 +43,13 @@ the last draw is missing, Fast and Slow pick nothing.
 On 1,486 saved draws (October to November): Fast lost 42.8% and Slow 40.5% of BetZero bets. Luck
 loses 41.7%, and BetZero at 1.65 needs under 39.4% to break even, so neither wins over time.
 Balls49 draws are random; these are a way to pick, not an edge.
+
+## Test a logic (extension 2.9)
+
+In the popup under Logics to Play, "Test a logic (BetZero)" can be Off, Fast or Slow. With Fast,
+that member's BetZero bets Fast's 4 numbers (from `stay_tracker.json`) on every draw, with their
+BetZero stake, steps and limits; the Logics to Play ticks don't apply to BetZero while it is on.
+Only that session changes (`sessionPred` in `bot.js`): the shared prediction, the website and
+other members keep the normal BetZero. The bet is settled on the numbers placed
+(`lastBetDetails.betzeroNumbers`), in the step progression and in the automation history. When
+Fast or Slow has no pick for the draw (fewer than 500 draws in a row), BetZero waits.

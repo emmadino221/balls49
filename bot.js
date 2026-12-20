@@ -724,6 +724,7 @@ function getSession(clientId) {
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 tipFollow: 'off',
                 logicFilter: {},
+                logicTest: null,
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1728,10 +1729,24 @@ function tipActiveKeys(session, p) {
     // A game with no stake cannot bet, so All games never picks it.
     const staked = key => Number(session.config.initialStakes?.[key]) > 0 || (session.config.dynamicStakePercent > 0 && session.wallets?.[key]?.bankroll > 0);
     // Nor can a game whose logic this draw is not ticked.
-    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && logicFilter.allows(session.config.logicFilter, key, p));
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && (key === 'u4' && logicTestOf(session) ? true : logicFilter.allows(session.config.logicFilter, key, p)));
+}
+// Test a logic (extension 2.9): this session's BetZero bets Fast's or Slow's 4 numbers every draw,
+// whatever rule BetZero uses. Only this session changes: the predictions others see stay as they are.
+const LOGIC_TESTS = { FAST_STAY: 'Fast', SLOW_STAY: 'Slow' };
+const logicTestOf = session => LOGIC_TESTS[session?.config?.logicTest] ? session.config.logicTest : null;
+function sessionPred(session, pred, drawId) {
+    const test = logicTestOf(session);
+    if (!test || !pred) return pred;
+    const pick = stayTracker ? stayStatistics.trackedPick(stayTracker, drawId, test) : null;
+    return pick?.length === 4
+        ? { ...pred, betzeroStatus: 'ACTIVE', unlikely4: pick.map(number => ({ number })), bzSkipReason: null }
+        : { ...pred, betzeroStatus: 'SKIP', unlikely4: [], bzSkipReason: `Testing ${LOGIC_TESTS[test]}: it has no pick for this draw yet (it needs 500 draws in a row).` };
 }
 // Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
+// A logic test plays its logic on every draw, so BetZero's ticks do not apply.
 function passesLogicGate(session, key, prediction = lastPrediction) {
+    if (key === 'u4' && logicTestOf(session)) return true;
     return logicFilter.allows(session.config.logicFilter, key, prediction?.pred);
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
@@ -3191,7 +3206,9 @@ function evaluateSessionBets(clientId, session, pLogItem) {
     session.lastBetDetails = null;
 
     let userHadWin = false;
-    const u4Win = r.betzero === 'WIN';
+    // A logic test's bet is settled on the numbers it placed, not on the shared BetZero result.
+    const testNumbers = Array.isArray(details.betzeroNumbers) && details.betzeroNumbers.length === 4 ? details.betzeroNumbers.map(Number) : null;
+    const u4Win = testNumbers ? !testNumbers.some(n => (r.balls || []).map(Number).includes(n)) : r.betzero === 'WIN';
     const colorWin = r.rainbow === 'WIN';
     const sumWin = r.hilo === 'WIN';
     const tcWin = details.colorSelections ? details.colorSelections.totalColor.includes(getTotalColorOutcome(r.balls)) : r.totalColor === 'WIN';
@@ -3398,7 +3415,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
                 if (!details.games?.includes(key)) return;
                 const activeWin = key === 'totalColor1' ? r.totalColor1 === 'WIN' : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : key === 'totalColor' ? tcWin : tc2Win;
                 
-                if (key === 'u4' && pLogItem.predicted.betzero === 'SKIP') return;
+                if (key === 'u4' && !testNumbers && pLogItem.predicted.betzero === 'SKIP') return;
                 if (key === 'bet49' && !bet49Numbers(pLogItem.predicted.bet49).length) return;
                 if (key === 'color' && pLogItem.predicted.rainbow === 'SKIP') return;
                 if (key === 'sum' && pLogItem.predicted.hilo === 'SKIP') return;
@@ -3793,8 +3810,10 @@ async function tick() {
             bestLuckFeed?.poll();
             const bestLuckRanking = bestLuckFeed?.current() || null;
 
+            const sharedPred = pred;
             for (const clientId in userSessions) {
                 const session = userSessions[clientId];
+                const pred = sessionPred(session, sharedPred, nextId);
                 
                 if (enforceSessionLimits(session) || session.pendingBetPayload || session.balanceVerification.pendingWinSync) continue;
                 if (session.config.suggestionStrategy && (session.lastBetDetails || session.betExecutionClaim)) continue;
@@ -5802,6 +5821,8 @@ async function handleHttpRequest(req, res) {
                                 details.stakes.u4 = payload.stake;
                                 details.odds.u4 = session.wallets.u4.odds;
                                 details.games.push('u4');
+                                // A logic test's numbers differ from the shared BetZero pick: keep them to settle the bet.
+                                if (logicTestOf(session) && Array.isArray(payload.numbers)) details.betzeroNumbers = payload.numbers.map(Number);
                                 totalStake += payload.stake;
                             }
                             if (bet49Numbers(payload.bet49).length > 0 && payload.bet49Stake > 0) {
@@ -6115,6 +6136,7 @@ async function handleHttpRequest(req, res) {
                 }
                 if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
+                if (cfg.logicTest !== undefined) session.config.logicTest = LOGIC_TESTS[cfg.logicTest] ? cfg.logicTest : null;
                 if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
                     session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
                 }
@@ -6156,7 +6178,7 @@ async function handleHttpRequest(req, res) {
                 persistSessions();
 
                 // logicFilter is sent back so the extension can tell the filter was really applied.
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter) }));
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicTest: logicTestOf(session) }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });
             }

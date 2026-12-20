@@ -50,7 +50,7 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
     const start = source.indexOf("                    ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].forEach(key => {\n                        if (session.config.enabledGames[key]) {");
     const end = source.indexOf('\n                    });\n', start);
     assert.ok(start > 0 && end > start);
-    const gate = source.slice(source.indexOf('function passesLogicGate('), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
+    const gate = source.slice(source.indexOf('const LOGIC_TESTS = '), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
     const yes = () => true;
     const state = () => ({ localStep: 1, active: false });
     const session = { stats: {}, cooldowns: {}, martingaleState: { u4: state() },
@@ -75,4 +75,46 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
     session.martingaleState.u4.localStep = 4;
     assert.equal(draw('HOTTEST'), 0);
     assert.equal(session.stats.isHalted, true, 'past Max Step it stops at once, whatever the logic');
+});
+
+// Test a logic (extension 2.9): one session bets Fast's or Slow's numbers every draw.
+test('worker: a logic test bets Fast\'s numbers on every draw, only for that session, and settles on them', () => {
+    const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
+    const from = source.indexOf('const LOGIC_TESTS = ');
+    const helpers = source.slice(from, source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
+    const start = source.indexOf("                    ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].forEach(key => {\n                        if (session.config.enabledGames[key]) {");
+    const end = source.indexOf('\n                    });\n', start);
+    const stay = require('./stay-statistics');
+    const yes = () => true;
+    const make = logicTest => ({ stats: {}, cooldowns: {}, martingaleState: { u4: { localStep: 1, active: false } },
+        config: { enabledGames: { u4: true }, maxSteps: { u4: 3 }, initialStakes: { u4: 100 }, logicFilter: { betzero: ['COLDEST'] }, logicTest } });
+    const ctx = vm.createContext({ logicFilter: logic, stayStatistics: stay, stayTracker: { picks: [[1, [10, 11, 12, 13], [20, 21, 22, 23], null]] },
+        nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
+        passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: { warningOnly: () => false }, clearStrandedStates() {},
+        sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes,
+        getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
+    vm.runInContext(helpers, ctx);
+    const shared = pred('HOTTEST', { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4].map(number => ({ number })) });
+    const draw = (session, drawId = '1') => {
+        ctx.session = session;
+        ctx.lastPrediction = { drawId, pred: shared };
+        ctx.pred = ctx.sessionPred(session, shared, drawId); ctx.payloadStakes = { u4: 0 }; ctx.payloadGenerated = false;
+        vm.runInContext(source.slice(start, end) + '\n});', ctx);
+        return { stake: ctx.payloadStakes.u4, numbers: ctx.pred.unlikely4.map(x => x.number), status: ctx.pred.betzeroStatus };
+    };
+    assert.deepEqual(draw(make('FAST_STAY')), { stake: 100, numbers: [10, 11, 12, 13], status: 'ACTIVE' }, 'Hot is not ticked, but the test plays Fast');
+    assert.deepEqual(draw(make('SLOW_STAY')).numbers, [20, 21, 22, 23]);
+    assert.deepEqual(draw(make(null)), { stake: 0, numbers: [1, 2, 3, 4], status: 'ACTIVE' }, 'without a test: the shared pick and the ticks, as before');
+    assert.deepEqual(draw(make('NOPE')).numbers, [1, 2, 3, 4]);
+    assert.deepEqual(shared.unlikely4.map(x => x.number), [1, 2, 3, 4], 'the shared prediction is not changed');
+    const none = draw(make('FAST_STAY'), '2');
+    assert.equal(none.status, 'SKIP', 'no Fast pick for the draw: BetZero waits');
+    assert.equal(none.stake, 0);
+    // The automation history settles a test bet on its own numbers.
+    const s = {};
+    control.record(s, 1, { games: ['u4'], stakes: { u4: 100 }, betzeroNumbers: [10, 11, 12, 13] }, { betzero: [10, 11, 12, 13] });
+    control.settle(s, { drawId: 1, result: { betzero: 'LOSS', balls: [1, 2, 3, 4, 5, 6] } });
+    assert.equal(s.automationHistory[0].games[0].result, 'WIN');
+    // And the bot settles it on the balls too.
+    assert.match(source, /const u4Win = testNumbers \? !testNumbers\.some\(n => \(r\.balls \|\| \[\]\)\.map\(Number\)\.includes\(n\)\) : r\.betzero === 'WIN';/);
 });

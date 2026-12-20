@@ -265,6 +265,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         alert(`Tick at least one logic for ${noLogic.name} under Logics to Play, or turn ${noLogic.name} off.`);
         return;
     }
+    const logicTest = ['FAST_STAY', 'SLOW_STAY'].includes(document.getElementById('logic-test')?.value) ? document.getElementById('logic-test').value : '';
     const gapEntry = readGapEntry();
     if (typeof gapEntry === 'string') {
         btn.textContent = originalText;
@@ -342,7 +343,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicTest, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -374,6 +375,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             // An older bot ignores Logics to Play and would bet every logic, so say so.
             if (Balls49Logics.limits(logicFilter) && result.logicFilter === undefined) {
                 setFeedback('Saved, but the bot is not updated yet and ignores Logics to Play: it will bet on every logic. Stop automation until the server is updated.', false);
+                btn.textContent = originalText;
+                return;
+            }
+            // An older bot ignores Test a logic and would bet the normal BetZero pick.
+            if (logicTest && result.logicTest !== logicTest) {
+                setFeedback('Saved, but the bot is not updated yet and ignores Test a logic: BetZero will bet the normal pick. Stop automation until the server is updated.', false);
                 btn.textContent = originalText;
                 return;
             }
@@ -441,9 +448,10 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicTest', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         renderLogics(data.logicFilter);
+        if (document.getElementById('logic-test')) document.getElementById('logic-test').value = ['FAST_STAY', 'SLOW_STAY'].includes(data.logicTest) ? data.logicTest : '';
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);

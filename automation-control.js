@@ -143,7 +143,7 @@ function record(s, drawId, details, prediction) {
  const rows = details.games.map(key => {
   const selections = key === 'bet49' ? details.bet49Numbers : details.colorSelections?.[key] || prediction?.[aliases[key]];
   const count = key === 'bet49' ? selections.length : key === 'totalColor' ? details.colorSelections?.totalColor.length ?? 3 : key === 'totalColor2' ? details.colorSelections?.totalColor2.length ?? 2 : 1;
-  return { game: aliases[key] || key, unitStake: details.stakes[key], stake: details.stakes[key] * count, selections, result: 'PENDING' };
+  return { game: aliases[key] || key, unitStake: details.stakes[key], stake: details.stakes[key] * count, selections, result: 'PENDING', ...(key === 'u4' && details.betzeroNumbers ? { tested: true } : {}) };
  });
  if (details.rollover) rows.push({ game: 'betzeroSingle', unitStake: details.rollover.stake, stake: details.rollover.stake, selections: [details.rollover.number], result: 'PENDING' });
  s.automationHistory ||= []; s.automationHistory = [{ drawId: String(drawId), at: Date.now(), games: rows }, ...s.automationHistory.filter(r => r.drawId !== String(drawId))].slice(0,100);
@@ -151,7 +151,8 @@ function record(s, drawId, details, prediction) {
 function settle(s, record) {
  const row = s.automationHistory?.find(r => r.drawId === String(record.drawId)); if (!row) return;
  for (const game of row.games) {
-  if (game.game === 'betzeroSingle') game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'LOSS' : 'WIN';
+  // A logic test's BetZero numbers are its own: settled on the balls, not the shared result.
+  if (game.game === 'betzeroSingle' || (game.game === 'betzero' && game.tested)) game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'LOSS' : 'WIN';
   else if (game.game === 'bet49') game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'WIN' : 'LOSS';
   else if (['totalColor','totalColor2'].includes(game.game) && Array.isArray(game.selections)) game.result = game.selections.includes(getTotalColorOutcome(record.result.balls)) ? 'WIN' : 'LOSS';
   else game.result = record.result[game.game] || 'UNKNOWN';
