@@ -45,8 +45,8 @@ function archiveWithStays() {
     for (let id = 1; id <= 600; id++) {
         const nums = [];
         if (id % 10 === 1 || id % 10 === 2) nums.push(1);              // stay 1 every 10 draws
-        if (id % 100 === 3 || id % 100 === 53 || id % 100 === 54) nums.push(2);   // stay 51
-        for (const n of [3, 4, 5, 6, 7, 8]) if ((id + n) % 7 === 0 || (id + n) % 7 === 1) nums.push(n);   // in a row each week: stay 1
+        if (id % 100 === 3 || id % 100 === 53 || id % 100 === 54 || id === 590) nums.push(2);   // stay 51; on 1 again from 590
+        for (const n of [3, 4, 5, 6, 7, 8]) if ([0, 1, 4].includes((id + n) % 7)) nums.push(n);   // alone mid-week, then in a row: stay 4
         rows.push([id, fill(id, nums.slice(0, 6))]);
     }
     return rows;
@@ -122,4 +122,21 @@ test('Fast and Slow are followed every draw: picks saved, settled when the draw 
     assert.deepEqual(runs.fast, { bets: 6, losses: 2, run: 0, longest: 2, winRun: 1, longestWin: 3 });
     assert.deepEqual(runs.slow, { bets: 6, losses: 3, run: 0, longest: 1, winRun: 1, longestWin: 1 });
     assert.deepEqual(stay.cleanTracker({ picks: [[1, [1, 2], null, null], 'x', [2, null, null, 'XX']] }), { picks: [] });
+});
+
+test('Slow drops a number once it comes out two draws in a row, until it comes out on its own again', () => {
+    const others = id => [40, 41, 42, 43, 44].map(n => ((n + id) % 30) + 10);
+    const draw = (id, withSeven) => [id, withSeven ? [7, ...others(id)] : [1, ...others(id)]];
+    // 7 alone at 2 (stay starts), then at 5 and 6 (two in a row: the stay ends).
+    const archive = [1, 2, 3, 4, 5, 6, 7].map(id => draw(id, [2, 5, 6].includes(id)));
+    assert.equal(stay.stays(archive, 8).ended[6], true, 'the stay has just ended');
+    assert.equal(stay.stays([...archive, draw(8, false), draw(9, true)], 10).ended[6], false, 'out on its own again: a new stay');
+    assert.equal(stay.stays([...archive, draw(9, true)], 10).ended[6], false, 'a gap forgets it');
+    const s = { available: true, avg: Array(49).fill(null), stays: Array(49).fill(5), ended: Array(49).fill(false) };
+    [[7, 150], [11, 130], [3, 100], [39, 99], [22, 95]].forEach(([n, a]) => { s.avg[n - 1] = a; });
+    assert.deepEqual(stay.slowest(s).slice(0, 4), [7, 11, 3, 39]);
+    s.ended[6] = true;
+    assert.deepEqual(stay.slowest(s).slice(0, 4), [11, 3, 39, 22], 'the next slowest takes its place');
+    assert.deepEqual(stay.fastest(s).slice(0, 1), [22], 'Fast is unchanged');
+    assert.ok(stay.fastest(s).includes(7));
 });

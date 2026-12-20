@@ -8,6 +8,9 @@ Two more BetZero rules, beside Cold, Hot and Repeat, as the owner asked (20 Dece
 - Each number's **average stay** is taken over the last 2,000 draws; a number needs 3 finished stays.
 - **Fast** picks the 4 numbers with the shortest average stay; **Slow** the 4 with the longest.
   Ties: more finished stays, then the lower number.
+- Slow leaves out a number whose stay has just ended (it came out two draws in a row) until it
+  comes out on its own again; the next slowest takes its place (owner's request, 20 December 2026).
+  On 1,495 saved draws this changed Slow's pick on 26% of draws; it lost 41.1% against 40.9% before.
 
 Code: `stay-statistics.js`, rules `FAST_STAY` and `SLOW_STAY` in `adaptive-rules.js`.
 

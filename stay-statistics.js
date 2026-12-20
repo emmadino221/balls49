@@ -40,15 +40,18 @@ function stays(archive, targetDrawId) {
     const target = Number(targetDrawId);
     const rows = (Array.isArray(archive) ? archive : []).filter(([id]) => id < target && id >= target - WINDOW);
     const total = Array(49).fill(0), count = Array(49).fill(0), start = Array(49).fill(null);
+    // ended: the number's stay has just ended (it came out two draws in a row) and it has not come out
+    // on its own since. Slow leaves these out until a new stay starts.
+    const ended = Array(49).fill(false);
     let prev = null;
     for (const [id, balls] of rows) {
         const inRow = prev && prev[0] === id - 1;
-        if (!inRow) start.fill(null);                     // a gap: "in a row" is unknown
+        if (!inRow) { start.fill(null); ended.fill(false); }   // a gap: "in a row" is unknown
         for (const n of balls) {
             const i = n - 1;
             if (inRow && prev[1].includes(n)) {
-                if (start[i] !== null) { total[i] += id - start[i]; count[i]++; start[i] = null; }
-            } else if (start[i] === null) start[i] = id;
+                if (start[i] !== null) { total[i] += id - start[i]; count[i]++; start[i] = null; ended[i] = true; }
+            } else if (start[i] === null) { start[i] = id; ended[i] = false; }
         }
         prev = [id, balls];
     }
@@ -57,15 +60,16 @@ function stays(archive, targetDrawId) {
     const ranked = avg.filter(a => a !== null).length;
     const reason = last !== target - 1 ? 'LAST_DRAW_MISSING' : rows.length < MIN_DRAWS ? 'TOO_FEW_DRAWS'
         : ranked < 4 ? 'TOO_FEW_STAYS' : null;
-    return { available: !reason, reason, draws: rows.length, avg, stays: count,
+    return { available: !reason, reason, draws: rows.length, avg, stays: count, ended,
         open: start.map(s => s === null || last === null ? null : last - s + 1) };
 }
 
 // Numbers by average stay: Fast shortest first, Slow longest first. More finished stays, then the
-// lower number, break ties. Unranked numbers are left out.
+// lower number, break ties. Unranked numbers are left out. Slow also leaves out a number whose stay
+// has just ended (it came out two draws in a row), until it comes out on its own again.
 function order(s, fastest) {
     if (!s?.available) return [];
-    return NUMBERS.filter(n => s.avg[n - 1] !== null).sort((a, b) =>
+    return NUMBERS.filter(n => s.avg[n - 1] !== null && (fastest || !s.ended?.[n - 1])).sort((a, b) =>
         (fastest ? s.avg[a - 1] - s.avg[b - 1] : s.avg[b - 1] - s.avg[a - 1]) || s.stays[b - 1] - s.stays[a - 1] || a - b);
 }
 
