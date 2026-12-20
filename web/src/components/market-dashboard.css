@@ -175,3 +175,15 @@
 .stay-list .ball-number { width: 28px; height: 28px; font-size: 12px; }
 .stay-list small { color: var(--muted); }
 .stay-list .stay-open { margin-left: auto; padding: 2px 8px; border-radius: 999px; color: var(--ink); background: var(--surface-soft); font-size: 12px; font-weight: 600; }
+.stay-records { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.stay-record { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.stay-record > span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.stay-record strong { font-size: 24px; }
+.stay-record small { color: var(--muted); }
+.stay-now { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 14px 0 6px; font-weight: 600; }
+.stay-now > span { display: inline-flex; align-items: center; gap: 8px; }
+.stay-balls { display: inline-flex; gap: 4px; }
+.stay-balls .ball-number { width: 26px; height: 26px; font-size: 12px; }
+.stay-table td { white-space: nowrap; }
+.stay-w { color: var(--win, #15803d); }
+.stay-l { color: var(--loss, #dc2626); }

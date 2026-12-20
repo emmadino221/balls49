@@ -30,6 +30,11 @@ the last draw is missing, Fast and Slow pick nothing.
   older extension has Fast and Slow unticked: the bot waits on those draws until they tick them.
 - Owner page (Statistics Analysis): "Stay on 1" lists the 5 fastest and 5 slowest numbers, from
   `/admin/stay-statistics`. Owner only, because the first 4 are the BetZero pick when the rule is in use.
+- Followed every draw: the worker saves Fast and Slow's picks for every draw in `stay_tracker.json`
+  (the last 2,000 draws, kept through midnight), whether or not BetZero uses them, and settles them
+  when the draw is in the archive. The owner page shows each one's win rate, losing run now and
+  longest, the next draw's two picks and the latest 20 draws with their results. A draw with no
+  pick (statistics not ready) is not counted.
 
 ## Backtest
 

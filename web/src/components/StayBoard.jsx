@@ -10,6 +10,37 @@ const REASONS = {
   NOT_READY: 'Waiting for the next prediction from the bot.',
 };
 
+const Balls = ({ list }) => list ? <span className="stay-balls">{list.map(n => <span key={n} className={`ball-number ball-${colour(n)}`}>{n}</span>)}</span> : <span className="md-muted">No pick</span>;
+const Result = ({ x }) => x === 'W' ? <b className="stay-w">Won</b> : x === 'L' ? <b className="stay-l">Lost</b> : x === '-' ? <span className="md-muted">No pick</span> : <span className="md-muted">Waiting</span>;
+
+// How each rule has done since it started being followed: every draw, whether or not BetZero used it.
+function Record({ name, r }) {
+  const rate = r.bets ? Math.round(100 * (r.bets - r.losses) / r.bets) : null;
+  return <div className="stay-record">
+    <span>{name}</span>
+    <strong>{rate === null ? '–' : `${rate}% won`}</strong>
+    <small>{r.bets - r.losses} won · {r.losses} lost · {r.bets} draws</small>
+    <small>Losing run now <b>{r.run}</b> · longest <b>{r.longest}</b></small>
+  </div>;
+}
+
+function Tracking({ t }) {
+  if (!t) return null;
+  const now = t.recent[0];
+  return <div className="md-card">
+    <div className="md-card-title"><strong>Following Fast and Slow</strong>
+      <span>Both picks are saved for every draw, even when BetZero uses another rule, and settled against the draw. {t.since ? `Since draw #${t.since}.` : 'Results appear after the next draw.'} BetZero wins when none of the 4 numbers come out; at 1.65 it needs about 61% won to break even.</span></div>
+    <div className="stay-records"><Record name="Fast" r={t.fast} /><Record name="Slow" r={t.slow} /></div>
+    {now && <p className="stay-now">Next draw #{now.drawId}: <span>Fast <Balls list={now.fast} /></span> <span>Slow <Balls list={now.slow} /></span></p>}
+    {t.recent.length > 0 && <div className="md-table-wrap"><table className="md-table stay-table">
+      <thead><tr><th>Draw</th><th>Fast</th><th></th><th>Slow</th><th></th></tr></thead>
+      <tbody>{t.recent.map(r => <tr key={r.drawId}><td>#{r.drawId}</td>
+        <td><Balls list={r.fast} /></td><td><Result x={r.result?.[0]} /></td>
+        <td><Balls list={r.slow} /></td><td><Result x={r.result?.[1]} /></td></tr>)}</tbody>
+    </table></div>}
+  </div>;
+}
+
 function List({ title, note, rows, slow }) {
   return <div className="md-card">
     <div className="md-card-title"><strong>{title}</strong><span>{note}</span></div>
@@ -48,6 +79,7 @@ export default function StayBoard({ refresh = 0 }) {
     </div></div>
     {error && <p className="md-error" role="alert">{error}</p>}
     {data && !data.available && <p className="md-empty">{REASONS[data.reason] || 'Fast and Slow are not ready yet.'}</p>}
+    {data?.tracking && <Tracking t={data.tracking} />}
     {data && <div className="stay-grid">
       <List title="Fast: fastest back in a row" note="Lowest average stay before the 2nd hit in a row" rows={data.fastest || []} />
       <List title="Slow: longest stay on 1" note="Highest average stay; 'on 1 for' is the stay still running" rows={data.slowest || []} slow />

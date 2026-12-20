@@ -69,4 +69,49 @@ function order(s, fastest) {
         (fastest ? s.avg[a - 1] - s.avg[b - 1] : s.avg[b - 1] - s.avg[a - 1]) || s.stays[b - 1] - s.stays[a - 1] || a - b);
 }
 
-module.exports = { WINDOW, MIN_DRAWS, MIN_STAYS, merge, stays, fastest: s => order(s, true), slowest: s => order(s, false) };
+
+// Follow-up for the owner: Fast and Slow's picks for every draw, whether or not BetZero uses them,
+// settled against the drawn balls. The tracker is { picks: [[drawId, fast|null, slow|null, result|null]] },
+// result 'WW', 'WL', ... (Fast then Slow; '-' when that rule had no pick). The last 2,000 draws are kept.
+const RULE_KEYS = ['fast', 'slow'];
+function cleanTracker(value) {
+    const ok = p => p === null || (Array.isArray(p) && p.length === 4 && p.every(n => Number.isInteger(n) && n >= 1 && n <= 49));
+    const rows = Array.isArray(value?.picks) ? value.picks.filter(r => Array.isArray(r) && Number.isSafeInteger(r[0]) && r[0] > 0
+        && ok(r[1]) && ok(r[2]) && (r[3] === null || (typeof r[3] === 'string' && /^[WL-]{2}$/.test(r[3])))) : [];
+    return { picks: rows.map(r => [r[0], r[1], r[2], r[3]]).sort((a, b) => a[0] - b[0]).slice(-WINDOW) };
+}
+// Adds this draw's picks (a draw already tracked is kept) and settles every tracked draw the archive has.
+function track(tracker, drawId, s, archive) {
+    const t = cleanTracker(tracker), id = Number(drawId);
+    const pick = list => list.length >= 4 ? list.slice(0, 4) : null;
+    if (Number.isSafeInteger(id) && id > 0 && !t.picks.some(r => r[0] === id))
+        t.picks.push([id, pick(order(s, true)), pick(order(s, false)), null]);
+    const balls = new Map(Array.isArray(archive) ? archive : []);
+    for (const r of t.picks) if (r[3] === null && balls.has(r[0])) {
+        const b = balls.get(r[0]);
+        r[3] = [r[1], r[2]].map(p => !p ? '-' : p.some(n => b.includes(n)) ? 'L' : 'W').join('');
+    }
+    t.picks.sort((a, b) => a[0] - b[0]);
+    t.picks = t.picks.slice(-WINDOW);
+    return t;
+}
+// Each rule's record over the tracked draws: bets, losses, losing run now, longest losing run, and
+// the latest draws with their picks.
+function trackSummary(tracker, latest = 20) {
+    const t = cleanTracker(tracker), out = {};
+    RULE_KEYS.forEach((key, k) => {
+        let bets = 0, losses = 0, run = 0, longest = 0;
+        for (const r of t.picks) {
+            const x = r[3]?.[k];
+            if (x !== 'W' && x !== 'L') continue;
+            bets++;
+            if (x === 'L') { losses++; run++; longest = Math.max(longest, run); } else run = 0;
+        }
+        out[key] = { bets, losses, run, longest };
+    });
+    const settled = t.picks.filter(r => r[3] !== null);
+    return { ...out, since: settled[0]?.[0] ?? null,
+        recent: t.picks.slice(-latest).reverse().map(([drawId, fast, slow, result]) => ({ drawId, fast, slow, result })) };
+}
+
+module.exports = { track, trackSummary, cleanTracker, WINDOW, MIN_DRAWS, MIN_STAYS, merge, stays, fastest: s => order(s, true), slowest: s => order(s, false) };

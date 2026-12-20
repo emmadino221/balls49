@@ -95,3 +95,28 @@ test('switching: Fast and Slow are replayed from the archive, and never chosen w
     assert.ok(withArchive.FAST_STAY[1] >= 30 && withArchive.SLOW_STAY[1] >= 30, JSON.stringify(withArchive));
     assert.deepEqual(withArchive.COLDEST, without.COLDEST, 'the other rules are unchanged');
 });
+
+test('Fast and Slow are followed every draw: picks saved, settled when the draw is in the archive', () => {
+    const archive = archiveWithStays();
+    let t = stay.track(null, 601, stay.stays(archive, 601), archive);
+    assert.equal(t.picks.length, 1);
+    assert.equal(t.picks[0][3], null, 'draw 601 has not happened yet');
+    const fast = t.picks[0][1], slow = t.picks[0][2];
+    assert.equal(fast.length, 4); assert.equal(slow.length, 4);
+    const drawn = [fast[0], 40, 41, 42, 43, 44].filter((n, i, a) => a.indexOf(n) === i && !slow.includes(n) || n === fast[0]);
+    while (drawn.length < 6) for (let n = 1; n <= 49 && drawn.length < 6; n++) if (!fast.includes(n) && !slow.includes(n) && !drawn.includes(n)) drawn.push(n);
+    const next = stay.merge(archive, [{ id: 601, balls: drawn }]);
+    t = stay.track(t, 602, stay.stays(next, 602), next);
+    assert.equal(t.picks[0][3], 'LW', 'Fast lost (its number came out), Slow won');
+    assert.deepEqual(stay.track(t, 602, { available: false }, next).picks.length, 2, 'a draw is saved once');
+    const sum = stay.trackSummary(t);
+    assert.deepEqual(sum.fast, { bets: 1, losses: 1, run: 1, longest: 1 });
+    assert.deepEqual(sum.slow, { bets: 1, losses: 0, run: 0, longest: 0 });
+    assert.equal(sum.since, 601);
+    assert.equal(sum.recent[0].drawId, 602);
+    // No pick while the statistics are not ready: saved as no pick, not as a loss.
+    const off = stay.track(null, 5, { available: false }, [[5, [1, 2, 3, 4, 5, 6]]]);
+    assert.deepEqual(off.picks[0], [5, null, null, '--']);
+    assert.deepEqual(stay.trackSummary(off).fast, { bets: 0, losses: 0, run: 0, longest: 0 });
+    assert.deepEqual(stay.cleanTracker({ picks: [[1, [1, 2], null, null], 'x', [2, null, null, 'XX']] }), { picks: [] });
+});

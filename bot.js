@@ -807,6 +807,8 @@ const LAST_PRED_FILE = path.join(__dirname, 'last_prediction.json');
 const ADAPTIVE_RULES_FILE = path.join(__dirname, 'adaptive_rules.json');
 // The last 2,000 draws, kept through Nigeria midnight for BetZero's Fast and Slow rules (stay-statistics.js).
 const DRAW_ARCHIVE_FILE = path.join(__dirname, 'draw_archive.json');
+// Fast and Slow's picks for every draw and their results, for the owner page (stay-statistics.js track()).
+const STAY_TRACKER_FILE = path.join(__dirname, 'stay_tracker.json');
 const TELEGRAM_PREDICTION_OUTBOX_FILE = path.join(__dirname, 'telegram_prediction_outbox.json');
 const STREAKS_FILE = path.join(__dirname, 'streaks.json');
 const WIN_STEPS_FILE = path.join(__dirname, 'win_steps.json');
@@ -2703,6 +2705,7 @@ let adaptiveState = SITE_PUBLIC_MODE ? null : adaptiveRules.clean(loadJSON(ADAPT
 let drawArchive = SITE_PUBLIC_MODE ? [] : stayStatistics.merge(loadJSON(DRAW_ARCHIVE_FILE, []),
     predictionLog.map(p => ({ id: p.drawId, balls: p?.result?.balls })));
 let latestStays = null;   // { drawId, stays } for the owner's Fast / Slow lists
+let stayTracker = SITE_PUBLIC_MODE ? null : stayStatistics.cleanTracker(loadJSON(STAY_TRACKER_FILE, null));
 // The owner page's lists: the 5 fastest and 5 slowest numbers. Owner only: when Fast or Slow is
 // BetZero's rule, its first 4 numbers are the pick.
 function stayBoard(drawId) {
@@ -2710,7 +2713,8 @@ function stayBoard(drawId) {
     if (!s) return null;
     const row = n => ({ number: n, avg: Math.round(s.avg[n - 1] * 10) / 10, stays: s.stays[n - 1], open: s.open[n - 1] });
     return { draws: s.draws, available: s.available, reason: s.reason,
-        fastest: stayStatistics.fastest(s).slice(0, 5).map(row), slowest: stayStatistics.slowest(s).slice(0, 5).map(row) };
+        fastest: stayStatistics.fastest(s).slice(0, 5).map(row), slowest: stayStatistics.slowest(s).slice(0, 5).map(row),
+        tracking: stayTracker ? stayStatistics.trackSummary(stayTracker) : null };
 }
 function rememberDraws(draws) {
     const next = stayStatistics.merge(drawArchive, draws);
@@ -3740,7 +3744,8 @@ async function tick() {
             await publishPredictionSnapshot();
             // Colour and High/Low statistics are our own, from the collector's draws (own-draw-statistics.js).
             const ownStats = ownDrawStatistics.fromDraws(drawsForPred.draws || [], nextId);
-            try { rememberDraws(drawsForPred.draws || []); ownStats.stays = stayStatistics.stays(drawArchive, nextId); latestStays = { drawId: nextId, stays: ownStats.stays }; }
+            try { rememberDraws(drawsForPred.draws || []); ownStats.stays = stayStatistics.stays(drawArchive, nextId); latestStays = { drawId: nextId, stays: ownStats.stays };
+                stayTracker = stayStatistics.track(stayTracker, nextId, ownStats.stays, drawArchive); saveJSON(STAY_TRACKER_FILE, stayTracker); }
             catch (error) { console.error('[Statistics] Could not update the draw archive:', error.message); }
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
             const ruleChoice = currentAdaptiveRules(drawsForPred.draws || [], nextId);
