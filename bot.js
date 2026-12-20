@@ -25,6 +25,7 @@ const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
 const ownPicks = require('./own-picks');
 const adaptiveRules = require('./adaptive-rules');
+const stayStatistics = require('./stay-statistics');
 const { createTimeHistory } = require('./time-history');
 const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
@@ -319,7 +320,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
@@ -804,6 +805,8 @@ const PREDICTIONS_FILE = path.join(__dirname, 'predictions.json');
 const LAST_PRED_FILE = path.join(__dirname, 'last_prediction.json');
 // Each market's rule and its losing runs of the last 100 draws (adaptive-rules.js); survives restarts and midnight.
 const ADAPTIVE_RULES_FILE = path.join(__dirname, 'adaptive_rules.json');
+// The last 2,000 draws, kept through Nigeria midnight for BetZero's Fast and Slow rules (stay-statistics.js).
+const DRAW_ARCHIVE_FILE = path.join(__dirname, 'draw_archive.json');
 const TELEGRAM_PREDICTION_OUTBOX_FILE = path.join(__dirname, 'telegram_prediction_outbox.json');
 const STREAKS_FILE = path.join(__dirname, 'streaks.json');
 const WIN_STEPS_FILE = path.join(__dirname, 'win_steps.json');
@@ -1328,6 +1331,7 @@ function buildPublicFeedCurrent() {
         marketStats: buildPublicMarketStats(currentRecord),
         strategies: getStrategyResults(currentRecord || { adaptiveStrategies: pred.adaptiveStrategies }),
         summaryModel: currentRecord ? getRecordSummaryModel(currentRecord) : buildPublicSummaryModel(lastPrediction.summaryModel),
+        stayStats: stayBoard(lastPrediction.drawId),   // owner only on the website (/admin/stay-statistics)
         pred: {
             betzeroStatus: pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4 ? 'ACTIVE' : 'SKIP',
             unlikely4: Array.isArray(pred.unlikely4) ? pred.unlikely4.map(item => ({ number: Number(item.number) })) : [],
@@ -2695,6 +2699,25 @@ function apiGet(path) {
 // ADAPTIVE_RULES=off in the worker's environment keeps every market on its default rule (no switches).
 const ADAPTIVE_RULES_ON = process.env.ADAPTIVE_RULES !== 'off';
 let adaptiveState = SITE_PUBLIC_MODE ? null : adaptiveRules.clean(loadJSON(ADAPTIVE_RULES_FILE, null));
+// Filled at start from today's prediction history, then from the collector's draws before each prediction.
+let drawArchive = SITE_PUBLIC_MODE ? [] : stayStatistics.merge(loadJSON(DRAW_ARCHIVE_FILE, []),
+    predictionLog.map(p => ({ id: p.drawId, balls: p?.result?.balls })));
+let latestStays = null;   // { drawId, stays } for the owner's Fast / Slow lists
+// The owner page's lists: the 5 fastest and 5 slowest numbers. Owner only: when Fast or Slow is
+// BetZero's rule, its first 4 numbers are the pick.
+function stayBoard(drawId) {
+    const s = latestStays && String(latestStays.drawId) === String(drawId) ? latestStays.stays : null;
+    if (!s) return null;
+    const row = n => ({ number: n, avg: Math.round(s.avg[n - 1] * 10) / 10, stays: s.stays[n - 1], open: s.open[n - 1] });
+    return { draws: s.draws, available: s.available, reason: s.reason,
+        fastest: stayStatistics.fastest(s).slice(0, 5).map(row), slowest: stayStatistics.slowest(s).slice(0, 5).map(row) };
+}
+function rememberDraws(draws) {
+    const next = stayStatistics.merge(drawArchive, draws);
+    const changed = next.length !== drawArchive.length || next[next.length - 1]?.[0] !== drawArchive[drawArchive.length - 1]?.[0];
+    drawArchive = next;
+    if (changed) saveJSON(DRAW_ARCHIVE_FILE, drawArchive);
+}
 if (!SITE_PUBLIC_MODE && !ADAPTIVE_RULES_ON) console.log('[Rules] ADAPTIVE_RULES=off: every market uses its default rule.');
 function currentAdaptiveRules(draws, targetDrawId) {
     if (!ADAPTIVE_RULES_ON) return { rules: adaptiveRules.DEFAULT, record: null };
@@ -2706,7 +2729,7 @@ function currentAdaptiveRules(draws, targetDrawId) {
                 totalColor: p.result.totalColor, totalColor1: p.result.totalColor1,
                 betzeroSingle: betzeroSingle.outcome(betzeroSingle.recordPick(p), p.result) } : null }))
             .filter(r => Number.isSafeInteger(r.drawId) && r.drawId < Number(targetDrawId));
-        const { state, switched } = adaptiveRules.update(adaptiveState, results, draws, targetDrawId, { seed });
+        const { state, switched } = adaptiveRules.update(adaptiveState, results, draws, targetDrawId, { seed, history: drawArchive });
         for (const x of switched) console.log(`[Rules] ${x.market}: ${x.from} -> ${x.to} for draw ${x.drawId} (lost ${x.run} in a row; longest in the last 100 draws was ${x.longest}).`);
         adaptiveState = state;
         saveJSON(ADAPTIVE_RULES_FILE, state);
@@ -3717,6 +3740,8 @@ async function tick() {
             await publishPredictionSnapshot();
             // Colour and High/Low statistics are our own, from the collector's draws (own-draw-statistics.js).
             const ownStats = ownDrawStatistics.fromDraws(drawsForPred.draws || [], nextId);
+            try { rememberDraws(drawsForPred.draws || []); ownStats.stays = stayStatistics.stays(drawArchive, nextId); latestStays = { drawId: nextId, stays: ownStats.stays }; }
+            catch (error) { console.error('[Statistics] Could not update the draw archive:', error.message); }
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
             const ruleChoice = currentAdaptiveRules(drawsForPred.draws || [], nextId);
             var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId, ruleChoice.rules);
@@ -4987,6 +5012,13 @@ async function handleHttpRequest(req, res) {
 
     if (parsedUrl.pathname === '/public-virtual-football-history' && req.method === 'GET') {
         return sendJson(res, 200, virtualFootball.history(Object.fromEntries(parsedUrl.searchParams)));
+    }
+
+    // Owner only: BetZero's Fast and Slow lists (stay-statistics.js), from the worker's latest snapshot.
+    if (parsedUrl.pathname === '/admin/stay-statistics' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view the stay statistics.' });
+        const board = lastPrediction?.stayStats || (SITE_PUBLIC_MODE ? null : stayBoard(lastPrediction?.drawId));
+        return sendJson(res, 200, { drawId: lastPrediction?.drawId ?? null, ...(board || { available: false, reason: 'NOT_READY', fastest: [], slowest: [] }) });
     }
 
     // Owner only: every market's rule periods and their losing streaks (loss-review.js).

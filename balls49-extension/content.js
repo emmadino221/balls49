@@ -865,6 +865,8 @@ function injectLiveOverlay() {
         .b49-rule-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--tag); }
         .b49-rule-tag.is-most { --tag: #fb923c; }
         .b49-rule-tag.is-last { --tag: #cbd5e1; }
+        .b49-rule-tag.is-fast { --tag: #f472b6; }
+        .b49-rule-tag.is-slow { --tag: #d6a77a; }
         .b49-rule-tag::after {
             content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 5;
             width: max-content; max-width: 180px; padding: 5px 8px; border-radius: 6px;
@@ -1267,7 +1269,7 @@ function updateLiveOverlay(data) {
                 const worst = Number.isInteger(tag.worst) ? tag.worst : null;
                 ruleTag.dataset.tip = `${tag.long || ''}${worst !== null ? `\nWorst losing streak: ${worst}` : ''}`;
                 ruleTag.setAttribute('aria-label', `Prediction rule: ${tag.short}, ${tag.long}${worst !== null ? `, worst losing streak ${worst}` : ''}`);
-                ruleTag.className = `b49-rule-tag is-${['least', 'most', 'last'].includes(tag.tone) ? tag.tone : 'last'}`;
+                ruleTag.className = `b49-rule-tag is-${['least', 'most', 'last', 'fast', 'slow'].includes(tag.tone) ? tag.tone : 'last'}`;
             }
         }
     }

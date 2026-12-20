@@ -130,12 +130,12 @@ test('live picks follow the chosen rules, and saved choices are cleaned', () => 
             switched: [{ market: 'bet49', drawId: 9, afterDrawId: 8, from: 'HOTTEST', to: 'COLDEST', run: 6, longest: 5, tally: { COLDEST: [2, 5] } }] });
 });
 
-test('every rule has a short public tag in one of three tones', () => {
+test('every rule has a short public tag in one of the tones', () => {
     const adaptiveRules = require('./adaptive-rules');
     for (const market of adaptiveRules.MARKETS) for (const rule of adaptiveRules.RULES[market]) {
         const t = adaptiveRules.tag(rule);
         assert.ok(t && t.short.length <= 9 && t.long, rule);
-        assert.ok(['least', 'most', 'last'].includes(t.tone), rule);
+        assert.ok(['least', 'most', 'last', 'fast', 'slow'].includes(t.tone), rule);
     }
     assert.deepEqual(adaptiveRules.tag('HOTTEST'), { rule: 'HOTTEST', short: 'Hot', long: 'Most drawn', tone: 'most' });
     const tags = adaptiveRules.tags({ rainbow: 'LAST_WINNER', hilo: 'NOT_A_RULE' });

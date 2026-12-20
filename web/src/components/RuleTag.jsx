@@ -18,7 +18,7 @@ export default function RuleTag({ tag }) {
   }, [open]);
   useEffect(() => setOpen(false), [tag?.short]);
   if (!tag?.short) return null;
-  const tone = ['least', 'most', 'last'].includes(tag.tone) ? tag.tone : 'last';
+  const tone = ['least', 'most', 'last', 'fast', 'slow'].includes(tag.tone) ? tag.tone : 'last';
   const worst = Number.isInteger(tag.worst) ? tag.worst : null;
   return <span ref={ref} className={`rule-tag is-${tone}${open ? ' is-open' : ''}`}>
     <button type="button" aria-expanded={open} aria-label={`Prediction rule: ${tag.short}, ${tag.long}${worst !== null ? `, worst losing streak ${worst}` : ''}`} onClick={() => setOpen(v => !v)}>

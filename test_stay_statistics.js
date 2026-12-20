@@ -1,0 +1,97 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const stay = require('./stay-statistics');
+const adaptive = require('./adaptive-rules');
+
+// Six balls for a draw: the given numbers, filled up with numbers from 40 to 48 that change each draw.
+const fill = (id, nums) => { const out = [...nums]; for (let k = 0; out.length < 6; k++) { const n = 40 + (id + k) % 9; if (!out.includes(n)) out.push(n); } return out; };
+
+test('a stay counts the draws from coming out on its own to coming out two draws in a row', () => {
+    // 7: alone at 1, again alone at 4, then 9 and 10 in a row -> stay 10 - 1 = 9.
+    const archive = stay.merge([], [[1, [7, 1, 2, 3, 4, 5]], [2, [8, 1, 2, 3, 4, 5]], [4, [7, 11, 12, 13, 14, 15]]]);
+    assert.deepEqual(archive.map(([id]) => id), [1, 2, 4]);
+    const rows = [];
+    for (let id = 1; id <= 10; id++) rows.push([id, fill(id, id === 1 || id === 4 || id === 9 || id === 10 ? [7] : [])]);
+    const s = stay.stays(rows, 11);
+    assert.equal(s.stays[6], 1);
+    assert.equal(s.open[6], null, 'the stay has ended');
+    assert.equal(s.available, false);
+    assert.equal(s.reason, 'TOO_FEW_DRAWS');
+});
+
+test('a missing draw drops the open stays; draws outside the window are ignored', () => {
+    const rows = [[1, fill(1, [7])], [3, fill(3, [7])], [4, fill(4, [7])]];   // draw 2 missing
+    const s = stay.stays(rows, 5);
+    assert.equal(s.stays[6], 1);
+    // The stay started at draw 3 (after the gap), so it lasted 4 - 3 = 1 draw, not 3.
+    assert.equal(s.avg[6], null, 'fewer than 3 stays: not ranked');
+    assert.equal(stay.stays(rows, 6).reason, 'LAST_DRAW_MISSING', 'draw 5 is missing');
+    assert.equal(stay.stays([[1, fill(1, [7])]], 1).draws, 0, 'only draws before the target');
+});
+
+test('merge keeps the newest 2,000 valid draws and does not change a kept draw', () => {
+    const many = Array.from({ length: 2100 }, (_, i) => ({ id: i + 1, dr: fill(i + 1, []).join(',') }));
+    const kept = stay.merge([], many);
+    assert.equal(kept.length, 2000);
+    assert.equal(kept[0][0], 101);
+    const again = stay.merge(kept, [{ id: 2100, balls: [1, 2, 3, 4, 5, 6] }, { id: 2101, balls: [1, 1, 2, 3, 4, 5] }, { id: 'x', balls: [1, 2, 3, 4, 5, 6] }]);
+    assert.deepEqual(again[again.length - 1], kept[kept.length - 1], 'invalid draws are dropped and kept draws stay');
+});
+
+// 600 draws in a row. Number 1 comes out in pairs often (short stays), number 2 rarely.
+function archiveWithStays() {
+    const rows = [];
+    for (let id = 1; id <= 600; id++) {
+        const nums = [];
+        if (id % 10 === 1 || id % 10 === 2) nums.push(1);              // stay 1 every 10 draws
+        if (id % 100 === 3 || id % 100 === 53 || id % 100 === 54) nums.push(2);   // stay 51
+        for (const n of [3, 4, 5, 6, 7, 8]) if ((id + n) % 7 === 0 || (id + n) % 7 === 1) nums.push(n);   // in a row each week: stay 1
+        rows.push([id, fill(id, nums.slice(0, 6))]);
+    }
+    return rows;
+}
+
+test('Fast picks the shortest average stays and Slow the longest', () => {
+    const archive = archiveWithStays();
+    const s = stay.stays(archive, 601);
+    assert.equal(s.available, true, s.reason);
+    assert.equal(s.avg[0], 1);
+    assert.equal(s.avg[1], 51);
+    const fast = stay.fastest(s);
+    assert.equal(s.avg[fast[0] - 1], 1, 'lowest average first');
+    assert.ok(fast.slice(0, 7).includes(1));
+    const key = n => [s.avg[n - 1], -s.stays[n - 1], n];
+    for (let i = 1; i < fast.length; i++) {
+        const [a, b] = [key(fast[i - 1]), key(fast[i])];
+        assert.ok(a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]))), 'ties: more stays, then the lower number');
+    }
+    assert.equal(stay.slowest(s)[0], 2);
+    assert.deepEqual(stay.fastest({ available: false }), []);
+});
+
+test('BetZero uses Fast and Slow through the stay statistics; without them it picks nothing', () => {
+    const archive = archiveWithStays();
+    const s = { available: true, sourceDrawId: 600, numberCounts: Array(49).fill(1), numberGaps: Array(49).fill(3), stays: stay.stays(archive, 601) };
+    assert.deepEqual(adaptive.pick('betzero', 'FAST_STAY', s, 601), stay.fastest(s.stays).slice(0, 4));
+    assert.equal(adaptive.pick('betzero', 'SLOW_STAY', s, 601)[0], 2);
+    assert.equal(adaptive.pick('betzero', 'FAST_STAY', { ...s, stays: undefined }, 601), null);
+    assert.equal(adaptive.picks(s, 601, { betzero: 'SLOW_STAY' }).betzero[0], 2);
+    assert.deepEqual(adaptive.tag('FAST_STAY'), { rule: 'FAST_STAY', short: 'Fast', long: 'Shortest stay on 1', tone: 'fast' });
+    assert.ok(!adaptive.RULES.betzeroSingle.includes('FAST_STAY'), 'only BetZero has them');
+});
+
+test('switching: Fast and Slow are replayed from the archive, and never chosen when they cannot pick', () => {
+    assert.equal(adaptive.nextRule('betzero', 'LAST_DRAW', {}), 'COLDEST', 'no replay: the next rule that can pick');
+    assert.equal(adaptive.nextRule('betzero', 'LAST_DRAW', { FAST_STAY: [0, 5] }), 'FAST_STAY', 'Fast could pick in the replay');
+    assert.equal(adaptive.nextRule('betzero', 'SLOW_STAY', {}), 'COLDEST');
+    assert.equal(adaptive.nextRule('betzero', 'COLDEST', { FAST_STAY: [5, 40], HOTTEST: [20, 40], LAST_DRAW: [10, 40], SLOW_STAY: [30, 40] }), 'FAST_STAY');
+    // The replay works out Fast and Slow for each replayed draw from the archive.
+    const archive = archiveWithStays();
+    const draws = archive.slice(-150).map(([id, balls], i) => ({ id, dr: balls.join(','), timestamp: new Date(Date.UTC(2026, 11, 19, 23, 0, 30) + i * 50000).toISOString() }));
+    const without = adaptive.replay(draws, 601, 'betzero');
+    const withArchive = adaptive.replay(draws, 601, 'betzero', new Map(), archive);
+    assert.equal(without.FAST_STAY[1], 0);
+    assert.ok(withArchive.FAST_STAY[1] >= 30 && withArchive.SLOW_STAY[1] >= 30, JSON.stringify(withArchive));
+    assert.deepEqual(withArchive.COLDEST, without.COLDEST, 'the other rules are unchanged');
+});

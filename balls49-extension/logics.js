@@ -3,7 +3,8 @@
     // The prediction logics each game can use, with the names on the overlay's rule tag.
     // Kept the same as adaptive-rules.js on the server (test_logic_filter.js checks it).
     const GAMES = [
-        ['betzero', 'BetZero', [['COLDEST', 'Cold', 'Least drawn', 'least'], ['HOTTEST', 'Hot', 'Most drawn', 'most'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last']]],
+        ['betzero', 'BetZero', [['COLDEST', 'Cold', 'Least drawn', 'least'], ['HOTTEST', 'Hot', 'Most drawn', 'most'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last'],
+            ['FAST_STAY', 'Fast', 'Shortest stay on 1', 'fast'], ['SLOW_STAY', 'Slow', 'Longest stay on 1', 'slow']]],
         ['bet49', 'Bet49', [['HOTTEST', 'Hot', 'Most drawn', 'most'], ['COLDEST', 'Cold', 'Least drawn', 'least'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last']]],
         ['rainbow', 'Rainbow', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last']]],
         ['hilo', 'High/Low', [['MAJORITY', 'Majority', 'More frequent side', 'most'], ['MINORITY', 'Minority', 'Less frequent side', 'least'], ['LAST_SIDE', 'Last side', "Last draw's side", 'last']]],

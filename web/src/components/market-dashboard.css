@@ -166,3 +166,12 @@
 .rs-worst-card small b { color: var(--ink); font-weight: 600; }
 .rs-table tr.is-worst { background: color-mix(in srgb, #c62828 8%, transparent); }
 .rs-worst-tag { color: #c62828 !important; font-weight: 600 !important; }
+
+/* Fast and Slow (StayBoard.jsx): the first 4 numbers are the pick. */
+.stay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.stay-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.stay-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; font-variant-numeric: tabular-nums; }
+.stay-list li.is-pick { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); background: color-mix(in srgb, var(--green) 7%, transparent); }
+.stay-list .ball-number { width: 28px; height: 28px; font-size: 12px; }
+.stay-list small { color: var(--muted); }
+.stay-list .stay-open { margin-left: auto; padding: 2px 8px; border-radius: 999px; color: var(--ink); background: var(--surface-soft); font-size: 12px; font-weight: 600; }

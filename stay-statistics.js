@@ -1,0 +1,72 @@
+'use strict';
+// "Stay on 1": how long a number waits, after coming out on its own, before it comes out in two
+// draws in a row. Used by BetZero's Fast and Slow rules (adaptive-rules.js), as the owner asked:
+// - A number is "on 1" when it comes out in a draw it was not in the draw before.
+// - Its stay is the number of draws from there to the draw where it comes out a second draw in a
+//   row (coming out again on its own in between does not end the stay).
+// - Each number's average stay over the last 2,000 draws; Fast picks the 4 shortest averages,
+//   Slow the 4 longest.
+// The collector and the prediction history both restart at Nigeria midnight, so the worker keeps
+// its own archive of the last 2,000 draws (draw_archive.json). A missing draw breaks "in a row",
+// so open stays are dropped at a gap. Balls49 draws are random; this is a way to pick, not an edge.
+
+const WINDOW = 2000;        // draws kept and looked back on
+const MIN_DRAWS = 500;      // draws needed in the window before the rules pick
+const MIN_STAYS = 3;        // finished stays a number needs to be ranked
+const NUMBERS = Array.from({ length: 49 }, (_, i) => i + 1);
+
+function ballsOf(draw) {
+    const balls = typeof draw?.dr === 'string' ? draw.dr.split(',').map(Number) : draw?.balls;
+    return Array.isArray(balls) && balls.length === 6 && new Set(balls).size === 6
+        && balls.every(n => Number.isInteger(n) && n >= 1 && n <= 49) ? balls.map(Number) : null;
+}
+
+// The archive is [[drawId, [6 balls]], ...] in draw order. Adds draws ({ id, dr } or { id, balls },
+// or [id, balls]) and keeps the newest WINDOW. A draw already kept is not changed.
+function merge(archive, draws) {
+    const byId = new Map();
+    for (const item of [...(Array.isArray(archive) ? archive : []), ...(Array.isArray(draws) ? draws : [])]) {
+        const id = Number(Array.isArray(item) ? item[0] : item?.id);
+        const balls = Array.isArray(item) ? ballsOf({ balls: item[1] }) : ballsOf(item);
+        if (Number.isSafeInteger(id) && id > 0 && balls && !byId.has(id)) byId.set(id, balls);
+    }
+    return [...byId].sort((a, b) => a[0] - b[0]).slice(-WINDOW);
+}
+
+// Statistics for the draw targetDrawId, from the archive draws before it (at most WINDOW draws back).
+// { available, reason, draws, avg: [49], stays: [49], open: [49] } — avg is null for a number with
+// fewer than MIN_STAYS finished stays; open is the current stay of a number on 1, else null.
+function stays(archive, targetDrawId) {
+    const target = Number(targetDrawId);
+    const rows = (Array.isArray(archive) ? archive : []).filter(([id]) => id < target && id >= target - WINDOW);
+    const total = Array(49).fill(0), count = Array(49).fill(0), start = Array(49).fill(null);
+    let prev = null;
+    for (const [id, balls] of rows) {
+        const inRow = prev && prev[0] === id - 1;
+        if (!inRow) start.fill(null);                     // a gap: "in a row" is unknown
+        for (const n of balls) {
+            const i = n - 1;
+            if (inRow && prev[1].includes(n)) {
+                if (start[i] !== null) { total[i] += id - start[i]; count[i]++; start[i] = null; }
+            } else if (start[i] === null) start[i] = id;
+        }
+        prev = [id, balls];
+    }
+    const last = rows.length ? rows[rows.length - 1][0] : null;
+    const avg = total.map((t, i) => count[i] >= MIN_STAYS ? t / count[i] : null);
+    const ranked = avg.filter(a => a !== null).length;
+    const reason = last !== target - 1 ? 'LAST_DRAW_MISSING' : rows.length < MIN_DRAWS ? 'TOO_FEW_DRAWS'
+        : ranked < 4 ? 'TOO_FEW_STAYS' : null;
+    return { available: !reason, reason, draws: rows.length, avg, stays: count,
+        open: start.map(s => s === null || last === null ? null : last - s + 1) };
+}
+
+// Numbers by average stay: Fast shortest first, Slow longest first. More finished stays, then the
+// lower number, break ties. Unranked numbers are left out.
+function order(s, fastest) {
+    if (!s?.available) return [];
+    return NUMBERS.filter(n => s.avg[n - 1] !== null).sort((a, b) =>
+        (fastest ? s.avg[a - 1] - s.avg[b - 1] : s.avg[b - 1] - s.avg[a - 1]) || s.stays[b - 1] - s.stays[a - 1] || a - b);
+}
+
+module.exports = { WINDOW, MIN_DRAWS, MIN_STAYS, merge, stays, fastest: s => order(s, true), slowest: s => order(s, false) };

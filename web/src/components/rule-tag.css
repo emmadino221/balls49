@@ -1,8 +1,11 @@
-/* Rule tag: purple = least/fewest, orange = most/majority, grey = follows the last draw.
+/* Rule tag: purple = least/fewest, orange = most/majority, grey = follows the last draw,
+   pink = Fast and brown = Slow (BetZero's stay on 1).
    Kept off red, blue, green and yellow, the ball colours. */
 .rule-tag { --tag: #7c3aed; position: relative; display: inline-flex; vertical-align: middle; }
 .rule-tag.is-most { --tag: #ea580c; }
 .rule-tag.is-last { --tag: #64748b; }
+.rule-tag.is-fast { --tag: #be185d; }
+.rule-tag.is-slow { --tag: #8a5a2b; }
 .rule-tag > button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px;
   border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent); border-radius: 999px;

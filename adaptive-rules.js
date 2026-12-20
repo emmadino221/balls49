@@ -13,15 +13,18 @@
 // beat luck. It is a consistent way to react to what just happened, as the owner asked.
 const ownPicks = require('./own-picks');
 const { fromDraws, winningColour, highLowSide } = require('./own-draw-statistics');
+const stayStatistics = require('./stay-statistics');
 
 const WINDOW = 100;         // draws looked back on: for the longest losing run and for the replay
 const REPLAY = WINDOW;
 const MIN_JUDGED = 30;      // replayed results a rule needs before it can be chosen
 const MIN_RECORD = 2;       // a switch needs a losing run of at least 2
+const STAY_RULES = ['FAST_STAY', 'SLOW_STAY'];
 const COLOURS = ['red', 'blue', 'green'];
 // The first rule of each market is its default: the rule used before rules started changing.
 const RULES = {
-    betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
+    // Fast and Slow use the average stay on 1 over the last 2,000 draws (stay-statistics.js).
+    betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW', 'FAST_STAY', 'SLOW_STAY'],
     betzeroSingle: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
     bet49: ['HOTTEST', 'COLDEST', 'LAST_DRAW'],
     rainbow: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER'],
@@ -33,6 +36,7 @@ const MARKETS = Object.keys(RULES);
 const DEFAULT = Object.fromEntries(MARKETS.map(m => [m, RULES[m][0]]));
 const LABELS = {
     COLDEST: 'Numbers that came out least', HOTTEST: 'Numbers that came out most', LAST_DRAW: "The last draw's numbers",
+    FAST_STAY: 'Numbers that come out twice in a row soonest', SLOW_STAY: 'Numbers that stay on 1 longest',
     FEWEST_WINS: 'Colour with the fewest wins', MOST_WINS: 'Colour with the most wins', LAST_WINNER: 'Colour that won the last draw',
     FEWEST_PAIR: 'Two colours with the fewest wins', MOST_PAIR: 'Two colours with the most wins',
     MAJORITY: 'Side that came up more often', MINORITY: 'Side that came up less often', LAST_SIDE: 'Side of the last draw',
@@ -40,9 +44,10 @@ const LABELS = {
 
 // Short public tags for each rule: [tag, longer name shown on hover or tap, tone]. Tone groups the
 // rules by idea: 'least' (cold, fewest, minority), 'most' (hot, most, majority), 'last' (follows the
-// last draw). Shown with every prediction on the predictions page and the extension overlay.
+// last draw), plus 'fast' and 'slow' for BetZero's stay rules. Shown with every prediction on the predictions page and the extension overlay.
 const TAGS = {
     COLDEST: ['Cold', 'Least drawn', 'least'], HOTTEST: ['Hot', 'Most drawn', 'most'], LAST_DRAW: ['Repeat', "Last draw's numbers", 'last'],
+    FAST_STAY: ['Fast', 'Shortest stay on 1', 'fast'], SLOW_STAY: ['Slow', 'Longest stay on 1', 'slow'],
     FEWEST_WINS: ['Fewest', 'Fewest wins', 'least'], MOST_WINS: ['Most', 'Most wins', 'most'], LAST_WINNER: ['Last win', 'Last winning colour', 'last'],
     FEWEST_PAIR: ['Fewest 2', 'Fewest wins, 2 colours', 'least'], MOST_PAIR: ['Most 2', 'Most wins, 2 colours', 'most'],
     MAJORITY: ['Majority', 'More frequent side', 'most'], MINORITY: ['Minority', 'Less frequent side', 'least'], LAST_SIDE: ['Last side', "Last draw's side", 'last'],
@@ -77,7 +82,8 @@ function pick(market, rule, s, targetDrawId) {
     if (market === 'betzero' || market === 'betzeroSingle' || market === 'bet49') {
         const size = market === 'betzero' ? 4 : 1;
         const order = rule === 'COLDEST' ? ownPicks.coldest(s) : rule === 'HOTTEST' ? ownPicks.hottest(s)
-            : rule === 'LAST_DRAW' ? lastDraw(market === 'bet49' ? ownPicks.hottest(s) : ownPicks.coldest(s), s) : [];
+            : rule === 'LAST_DRAW' ? lastDraw(market === 'bet49' ? ownPicks.hottest(s) : ownPicks.coldest(s), s)
+            : rule === 'FAST_STAY' ? stayStatistics.fastest(s.stays) : rule === 'SLOW_STAY' ? stayStatistics.slowest(s.stays) : [];
         return order.length >= size ? order.slice(0, size) : null;
     }
     if (market === 'rainbow' || market === 'totalColor1' || market === 'totalColor') {
@@ -119,7 +125,8 @@ function ballsOf(draw) {
 
 // How every rule of a market did on the REPLAY draws before targetDrawId: { rule: [losses, judged] }.
 // cache: a Map of drawId -> statistics, shared by the markets replayed for the same draw.
-function replay(draws, targetDrawId, market, cache = new Map()) {
+// history: the draw archive (stay-statistics.js) for Fast and Slow; without it they pick nothing.
+function replay(draws, targetDrawId, market, cache = new Map(), history = null) {
     const target = Number(targetDrawId), tally = Object.fromEntries(RULES[market].map(r => [r, [0, 0]]));
     const byId = new Map((Array.isArray(draws) ? draws : []).map(d => [Number(d?.id), d]));
     for (let id = target - REPLAY; id < target; id++) {
@@ -128,6 +135,7 @@ function replay(draws, targetDrawId, market, cache = new Map()) {
         if (!cache.has(id)) cache.set(id, fromDraws(draws, id));
         const stats = cache.get(id);
         if (!stats.available) continue;
+        if (history && !stats.stays && RULES[market].some(r => STAY_RULES.includes(r))) stats.stays = stayStatistics.stays(history, id);
         for (const rule of RULES[market]) {
             const chosen = pick(market, rule, stats, id);
             if (chosen === null) continue;
@@ -138,7 +146,8 @@ function replay(draws, targetDrawId, market, cache = new Map()) {
 }
 
 // The rule to switch to: the other rule with the lowest loss rate (30+ results; list order breaks
-// ties), else the next rule in the list.
+// ties), else the next rule in the list that could pick in the replay (Fast and Slow cannot pick
+// until the archive has 500 draws), else the next of the first rules.
 function nextRule(market, current, tally) {
     const others = RULES[market].filter(r => r !== current);
     let best = null, bestRate = Infinity;
@@ -147,8 +156,9 @@ function nextRule(market, current, tally) {
         if (judged >= MIN_JUDGED && losses / judged < bestRate - 1e-12) { best = rule; bestRate = losses / judged; }
     }
     if (best) return best;
-    const i = RULES[market].indexOf(current);
-    return RULES[market][(i + 1) % RULES[market].length];
+    const list = RULES[market], i = list.indexOf(current);
+    const after = [...list.slice(i + 1), ...list.slice(0, Math.max(i, 0))].filter(r => r !== current);
+    return after.find(r => (tally?.[r]?.[1] || 0) > 0) || after.find(r => !STAY_RULES.includes(r)) || after[0];
 }
 
 function freshState() {
@@ -163,7 +173,8 @@ const record = (m, drawId) => Math.max(MIN_RECORD - 1, ...m.runs.filter(([end]) 
 // results after state.lastDrawId are used, up to the first one that is not settled yet.
 // draws: the collector's draws, for replays; targetDrawId: the draw about to be predicted.
 // seed: true on the first run without a saved state: today's runs are counted, nothing switches.
-function update(saved, results, draws, targetDrawId, { seed = false } = {}) {
+// history: the draw archive, so Fast and Slow can be replayed.
+function update(saved, results, draws, targetDrawId, { seed = false, history = null } = {}) {
     const state = clean(saved) ? JSON.parse(JSON.stringify(clean(saved))) : freshState();
     const switched = [];
     const ordered = (Array.isArray(results) ? results : []).filter(r => Number(r?.drawId) > state.lastDrawId)
@@ -179,7 +190,7 @@ function update(saved, results, draws, targetDrawId, { seed = false } = {}) {
             m.run++;
             const longest = record(m, id);
             if (seed || m.run <= longest) continue;
-            const tally = replays[market] ||= replay(draws, targetDrawId, market, cache);
+            const tally = replays[market] ||= replay(draws, targetDrawId, market, cache, history);
             const to = nextRule(market, m.rule, tally);
             switched.push({ market, drawId: Number(targetDrawId), afterDrawId: id, from: m.rule, to, run: m.run, longest, tally });
             m.runs.push([id, m.run]); m.run = 0; m.rule = to;
@@ -244,4 +255,4 @@ function cleanRecord(value) {
     return { rules, runs, switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
 }
 
-module.exports = { WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };
+module.exports = { STAY_RULES, WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };

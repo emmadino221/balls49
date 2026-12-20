@@ -3,6 +3,7 @@ import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 import LiveDraws from '../components/LiveDraws.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
+import StayBoard from '../components/StayBoard.jsx';
 
 // Fixed rules on our own statistics went live on 15 December 2026, 14:35 Nigeria time. Once rule
 // switching (adaptive-rules.js) is live, the page counts from the first draw that used it, which the
@@ -12,7 +13,8 @@ export const OWN_STATISTICS_SINCE = Date.UTC(2026, 11, 15, 13, 35);
 // The rules each market can use (adaptive-rules.js). A market switches rule when its losing run
 // beats its longest in the last 100 draws; the first rule listed is where each market starts.
 const RULES = [
-  ['BetZero, BetZero Single', 'The numbers that came out least, the numbers that came out most, or the last draw\'s numbers (in the last 100 draws today).'],
+  ['BetZero', 'The numbers that came out least, the numbers that came out most, or the last draw\'s numbers (in the last 100 draws today); or Fast and Slow: the numbers with the shortest or longest average stay on 1 over the last 2,000 draws.'],
+  ['BetZero Single', 'The number that came out least, the number that came out most, or one of the last draw\'s numbers (in the last 100 draws today).'],
   ['Bet49', 'The number that came out most, the number that came out least, or one of the last draw\'s numbers.'],
   ['Rainbow, Winning Color', 'The colour with the fewest wins, the colour with the most wins, or the colour that won the last draw.'],
   ['Total Color 3-way', 'The two colours with the fewest wins or the two with the most, plus No Winning Color.'],
@@ -42,6 +44,7 @@ export default function StatisticsAnalysisPage({ session }) {
     </section>
     <LiveDraws onNewDraw={setLatestDraw} />
     <RuleStreaks refresh={latestDraw} />
+    <StayBoard refresh={latestDraw} />
     <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />
     <LossReview since={since} fromDraw={fromDraw} refresh={latestDraw} onRulesSince={setStart} />
     <section className="content-card" aria-labelledby="rules-title">

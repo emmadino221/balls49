@@ -1,0 +1,38 @@
+# BetZero: Fast and Slow (stay on 1)
+
+Two more BetZero rules, beside Cold, Hot and Repeat, as the owner asked (20 December 2026).
+
+- A number is **on 1** when it comes out in a draw it was not in the draw before.
+- Its **stay** is the number of draws from there to the draw where it comes out a second draw in
+  a row. Coming out again on its own in between does not end the stay.
+- Each number's **average stay** is taken over the last 2,000 draws; a number needs 3 finished stays.
+- **Fast** picks the 4 numbers with the shortest average stay; **Slow** the 4 with the longest.
+  Ties: more finished stays, then the lower number.
+
+Code: `stay-statistics.js`, rules `FAST_STAY` and `SLOW_STAY` in `adaptive-rules.js`.
+
+## Where the draws come from
+
+The collector and the prediction history both restart at Nigeria midnight, so the worker keeps
+`draw_archive.json`: the last 2,000 draws, filled at start from today's prediction history and then
+from the collector before every prediction. A missing draw breaks "in a row", so open stays are
+dropped at a gap. Until the archive holds 500 draws (about 7 hours after the first deploy), or when
+the last draw is missing, Fast and Slow pick nothing.
+
+## How they are used
+
+- Live, like the other rules: BetZero can switch to them after a losing run longer than its longest
+  in the last 100 draws. The replay works Fast and Slow out from the archive for each replayed draw.
+  When no rule has 30 replayed results, the next rule that could pick is used, so the market never
+  switches to a rule that cannot pick yet.
+- Tags: **Fast** (pink) and **Slow** (brown) on the predictions page and the extension overlay.
+- Logics to Play (extension 2.8) has a tick box for each. A member who saved BetZero logics with an
+  older extension has Fast and Slow unticked: the bot waits on those draws until they tick them.
+- Owner page (Statistics Analysis): "Stay on 1" lists the 5 fastest and 5 slowest numbers, from
+  `/admin/stay-statistics`. Owner only, because the first 4 are the BetZero pick when the rule is in use.
+
+## Backtest
+
+On 1,486 saved draws (October to November): Fast lost 42.8% and Slow 40.5% of BetZero bets. Luck
+loses 41.7%, and BetZero at 1.65 needs under 39.4% to break even, so neither wins over time.
+Balls49 draws are random; these are a way to pick, not an edge.
