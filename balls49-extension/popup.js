@@ -266,6 +266,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         return;
     }
     const logicTest = ['FAST_STAY', 'SLOW_STAY'].includes(document.getElementById('logic-test')?.value) ? document.getElementById('logic-test').value : '';
+    const bet49Test = document.getElementById('bet49-test')?.value === 'four';
+    if (bet49Test && (!currentGames.bet49 || getToggleValue('follow-best-luck'))) {
+        btn.textContent = originalText;
+        alert(currentGames.bet49 ? 'Turn off Follow best against luck to test Bet49 four numbers.' : 'Turn on Bet49 under Active Markets to test Bet49 four numbers.');
+        return;
+    }
     const gapEntry = readGapEntry();
     if (typeof gapEntry === 'string') {
         btn.textContent = originalText;
@@ -343,7 +349,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicTest, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicTest, bet49Test, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -375,6 +381,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             // An older bot ignores Logics to Play and would bet every logic, so say so.
             if (Balls49Logics.limits(logicFilter) && result.logicFilter === undefined) {
                 setFeedback('Saved, but the bot is not updated yet and ignores Logics to Play: it will bet on every logic. Stop automation until the server is updated.', false);
+                btn.textContent = originalText;
+                return;
+            }
+            // An older bot ignores the four-number test and would bet the normal single number.
+            if (bet49Test && result.bet49Test !== true) {
+                setFeedback('Saved, but the bot is not updated yet and ignores Test Bet49 four numbers: Bet49 will bet the normal number. Stop automation until the server is updated.', false);
                 btn.textContent = originalText;
                 return;
             }
@@ -448,9 +460,10 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicTest', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         renderLogics(data.logicFilter);
+        if (document.getElementById('bet49-test')) document.getElementById('bet49-test').value = data.bet49Test === true ? 'four' : '';
         if (document.getElementById('logic-test')) document.getElementById('logic-test').value = ['FAST_STAY', 'SLOW_STAY'].includes(data.logicTest) ? data.logicTest : '';
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
         const rollover = data.rollover || {};

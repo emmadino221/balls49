@@ -725,6 +725,7 @@ function getSession(clientId) {
                 tipFollow: 'off',
                 logicFilter: {},
                 logicTest: null,
+                bet49Test: false,
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -1729,13 +1730,23 @@ function tipActiveKeys(session, p) {
     // A game with no stake cannot bet, so All games never picks it.
     const staked = key => Number(session.config.initialStakes?.[key]) > 0 || (session.config.dynamicStakePercent > 0 && session.wallets?.[key]?.bankroll > 0);
     // Nor can a game whose logic this draw is not ticked.
-    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && (key === 'u4' && logicTestOf(session) ? true : logicFilter.allows(session.config.logicFilter, key, p)));
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && ((key === 'u4' && logicTestOf(session)) || (key === 'bet49' && bet49TestOf(session)) || logicFilter.allows(session.config.logicFilter, key, p)));
 }
 // Test a logic (extension 2.9): this session's BetZero bets Fast's or Slow's 4 numbers every draw,
 // whatever rule BetZero uses. Only this session changes: the predictions others see stay as they are.
 const LOGIC_TESTS = { FAST_STAY: 'Fast', SLOW_STAY: 'Slow' };
 const logicTestOf = session => LOGIC_TESTS[session?.config?.logicTest] ? session.config.logicTest : null;
+// Test Bet49 four numbers (extension 3.0): this session's Bet49 plays Fast's 4 numbers as 4 single bets.
+const bet49TestOf = session => session?.config?.bet49Test === true;
 function sessionPred(session, pred, drawId) {
+    if (pred && bet49TestOf(session)) {
+        const four = stayTracker ? stayStatistics.trackedPick(stayTracker, drawId, 'FAST_STAY') : null;
+        // A suggested plan sizes Bet49 for one number, so the test does not play under one.
+        const planned = !!session.config.suggestionStrategy;
+        pred = { ...pred, bet49Pick: four?.length === 4 && !planned ? [...four] : [],
+            bet49SkipReason: planned ? 'the four-number test cannot run with a suggested plan.'
+                : 'testing four numbers: Fast has no pick for this draw yet (it needs 500 draws in a row).' };
+    }
     const test = logicTestOf(session);
     if (!test || !pred) return pred;
     const pick = stayTracker ? stayStatistics.trackedPick(stayTracker, drawId, test) : null;
@@ -1746,7 +1757,7 @@ function sessionPred(session, pred, drawId) {
 // Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
 // A logic test plays its logic on every draw, so BetZero's ticks do not apply.
 function passesLogicGate(session, key, prediction = lastPrediction) {
-    if (key === 'u4' && logicTestOf(session)) return true;
+    if ((key === 'u4' && logicTestOf(session)) || (key === 'bet49' && bet49TestOf(session))) return true;
     return logicFilter.allows(session.config.logicFilter, key, prediction?.pred);
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
@@ -2368,10 +2379,12 @@ function getMartingaleStake(clientId, key, localStep, mlScore = 0) {
     }
     if (key === 'bet49' && !session.config.flatBetting) {
         // Bet49 plays exactly one number; its recovery is Bet49Staking (single number, odds 7.8).
-        if (bet49Numbers(lastPrediction?.pred?.bet49Pick).length !== 1) return { stake: 0, odds: 7.8 };
+        // The four-number test stakes each of its 4 numbers so that one coming out recovers all 4 bets.
+        const four = bet49TestOf(session);
+        if (!four && bet49Numbers(lastPrediction?.pred?.bet49Pick).length !== 1) return { stake: 0, odds: 7.8 };
         const state = session.martingaleState.bet49;
         return { stake: Bet49Staking.nextStake(state.cycleBase || initialBaseUnit, state.cycleLosses || 0,
-            state.cycleBets || 0, state.cycleMode || session.config.bet49ProfitMode), odds: 7.8 };
+            state.cycleBets || 0, state.cycleMode || session.config.bet49ProfitMode, four ? 4 : 1), odds: 7.8 };
 
     }
     if (!session.config.flatBetting) {
@@ -3416,7 +3429,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
                 const activeWin = key === 'totalColor1' ? r.totalColor1 === 'WIN' : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : key === 'totalColor' ? tcWin : tc2Win;
                 
                 if (key === 'u4' && !testNumbers && pLogItem.predicted.betzero === 'SKIP') return;
-                if (key === 'bet49' && !bet49Numbers(pLogItem.predicted.bet49).length) return;
+                if (key === 'bet49' && !placedBet49.length) return;
                 if (key === 'color' && pLogItem.predicted.rainbow === 'SKIP') return;
                 if (key === 'sum' && pLogItem.predicted.hilo === 'SKIP') return;
                 if (key === 'totalColor' && pLogItem.predicted.totalColor.status === 'SKIP') return;
@@ -5590,7 +5603,8 @@ async function handleHttpRequest(req, res) {
 
         let currentStreaks = loadJSON(STREAKS_FILE, {});
         let lastPredData = loadJSON(LAST_PRED_FILE, null);
-        let livePred = lastPredData ? lastPredData.pred : null;
+        // With a test on, the status describes what this session bets.
+        let livePred = lastPredData ? sessionPred(session, lastPredData.pred, lastPredData.drawId) : null;
 
         let mlBz = evaluateMLEntryConfidence('u4', session.userTracker.u4.step, livePred, currentStreaks);
         let mlRb = evaluateMLEntryConfidence('color', session.userTracker.color.step, livePred, currentStreaks);
@@ -5640,7 +5654,7 @@ async function handleHttpRequest(req, res) {
                 totalColor: livePred.totalColorPred?.status,
                 totalColor1: livePred.totalColor1Pred?.status
             };
-            const skipReasons = { u4: livePred.betzeroStatus === 'ACTIVE' && livePred.unlikely4?.length !== 4 ? 'BetZero automation requires exactly four selected numbers' : livePred.bzSkipReason, color: livePred.rbSkipReason, sum: livePred.hlSkipReason };
+            const skipReasons = { bet49: livePred.bet49SkipReason, u4: livePred.betzeroStatus === 'ACTIVE' && livePred.unlikely4?.length !== 4 ? 'BetZero automation requires exactly four selected numbers' : livePred.bzSkipReason, color: livePred.rbSkipReason, sum: livePred.hlSkipReason };
             const missingStakeKey = enabledKeys.find(key => !(session.config.initialStakes[key] > 0) && !(session.config.dynamicStakePercent > 0 && session.wallets[key]?.bankroll > 0));
             const blockedKey = enabledKeys.find(key => predictionByKey[key] === 'SKIP');
             const summaryBlockedKey = enabledKeys.find(key => SUMMARY_MODEL_MARKETS.includes(key)
@@ -5700,7 +5714,11 @@ async function handleHttpRequest(req, res) {
             extensionAccess: req.extensionAccess || null,
             automationControl: automationControl.view(session),
             // The short rule tag of each market's current pick, for the overlay.
-            ruleTags: adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
+            ruleTags: {
+                ...adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
+                ...(logicTestOf(session) ? { betzero: { short: `Testing ${LOGIC_TESTS[logicTestOf(session)]}`, long: 'Your test: BetZero bets these numbers every draw', tone: LOGIC_TESTS[logicTestOf(session)].toLowerCase() } } : {}),
+                ...(bet49TestOf(session) ? { bet49: { short: 'Testing 4 numbers', long: "Your test: Bet49 on Fast's 4 numbers every draw", tone: 'fast' } } : {})
+            },
             cbStatus: activeCb,
             retryStatus,
             currentStep: session.config.unifiedMode 
@@ -6136,6 +6154,7 @@ async function handleHttpRequest(req, res) {
                 }
                 if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
+                if (cfg.bet49Test !== undefined) session.config.bet49Test = cfg.bet49Test === true;
                 if (cfg.logicTest !== undefined) session.config.logicTest = LOGIC_TESTS[cfg.logicTest] ? cfg.logicTest : null;
                 if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
                     session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
@@ -6178,7 +6197,7 @@ async function handleHttpRequest(req, res) {
                 persistSessions();
 
                 // logicFilter is sent back so the extension can tell the filter was really applied.
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicTest: logicTestOf(session) }));
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicTest: logicTestOf(session), bet49Test: bet49TestOf(session) }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });
             }

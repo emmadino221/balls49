@@ -1,6 +1,7 @@
 import '../../../balls49-extension/tc1-staking.js';
 import '../../../balls49-extension/bet49-staking.js';
 import React, { useMemo, useState } from 'react';
+import { AVERAGE_RETURN, HIT_CHANCES, LOSS_CHANCE, netResult, nextStake as nextFourStake } from '../bet49-four.js';
 
 export const strategies = [
   { id: 'betzero', label: 'BetZero', odds: 1.65, type: 'odds' },
@@ -8,6 +9,9 @@ export const strategies = [
   { id: 'betzeroSingle', label: 'BetZero Single', odds: 1.1, type: 'odds' },
   { id: 'bet49', label: 'Bet49 - same profit', odds: 7.8, type: 'bet49', mode: 'fixed' },
   { id: 'bet49Accumulating', label: 'Bet49 - accumulating profit', odds: 7.8, type: 'bet49', mode: 'accumulating' },
+  // Four single bets at 7.80 each draw; the stake is per number.
+  { id: 'bet49Four', label: 'Bet49 four numbers - same profit', odds: 7.8, type: 'bet49Four', mode: 'fixed' },
+  { id: 'bet49FourAccumulating', label: 'Bet49 four numbers - accumulating profit', odds: 7.8, type: 'bet49Four', mode: 'accumulating' },
   { id: 'rainbow', label: 'Rainbow Color', odds: 1.5, type: 'odds' },
   { id: 'hilo', label: 'High / Low · 2×', odds: 2, multiplier: 2, type: 'multiplier' },
   { id: 'hilo140', label: 'High / Low · 1.4× progression', odds: 2, multiplier: 1.4, type: 'multiplier' },
@@ -47,6 +51,7 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
     let bet;
     let profit;
     let exposure;
+    let hits;
 
     if (accumulating) {
       // Match accumulating-profit.js: actual rounded losses + normal first profit + base per loss.
@@ -61,6 +66,12 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
       if (!bet) { overflow = true; overflowAtStep = step; break; }
       exposure = bet;
       profit = roundMoney(bet * odds - totalCost - exposure);
+    } else if (strategy.type === 'bet49Four') {
+      bet = nextFourStake(baseStake, totalCost, step - 1, strategy.mode);
+      if (!bet) { overflow = true; overflowAtStep = step; break; }
+      exposure = bet * 4;
+      hits = [1, 2, 3].map(count => netResult(bet, count, totalCost));
+      profit = hits[0];
     } else if (strategy.type === 'totalColor1') {
       bet = globalThis.TC1Staking.nextStake(baseStake, totalCost, step - 1, strategy.mode);
       if (!bet) { overflow = true; overflowAtStep = step; break; }
@@ -91,7 +102,7 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
     totalCost += exposure;
     calculatedSteps = step;
     largestStake = Math.max(largestStake, bet);
-    const row = { step, bet, target: roundMoney(targetProfit + (step - 1) * baseStake), exposure: roundMoney(exposure), cumulativeRisk: roundMoney(totalCost), profit };
+    const row = { step, bet, target: roundMoney(targetProfit + (step - 1) * baseStake), exposure: roundMoney(exposure), cumulativeRisk: roundMoney(totalCost), profit, hits };
     if (step <= FIRST_DETAIL_ROWS) {
       firstBets.push(row);
     } else {
@@ -132,6 +143,8 @@ export default function CalculatorPage() {
     () => buildSequence(strategy, safeStake, safeSteps, safeOdds, accumulating),
     [strategy, safeStake, safeSteps, safeOdds, accumulating],
   );
+  const four = strategy.type === 'bet49Four';
+  const percent = value => `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
   const riskPercent = safeCapital > 0 ? (result.total / safeCapital) * 100 : null;
 
   return (
@@ -164,7 +177,7 @@ export default function CalculatorPage() {
           {accumulating && <p className="calculator-input-note">Recovers all previous stakes, plus the first stake’s normal profit, plus one base stake for each previous loss. Stakes round up to whole naira; the result after rounding may exceed the target. This replaces the selected High/Low multiplier when enabled. These checkboxes affect this calculator only.</p>}
           <div className="calculator-field-row">
             <label className="calculator-field">
-              <span>Starting stake (₦)</span>
+              <span>{four ? 'Starting stake per number (₦)' : 'Starting stake (₦)'}</span>
               <input type="number" min="0.01" step="0.01" value={baseStake} onChange={event => setBaseStake(event.target.value)} inputMode="decimal" />
             </label>
             <label className="calculator-field">
@@ -182,7 +195,7 @@ export default function CalculatorPage() {
             <span>Available capital (₦)</span>
             <input type="number" min="0" step="0.01" value={capital} onChange={event => setCapital(event.target.value)} inputMode="decimal" />
           </label>
-          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
+          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{four && 'Four separate single bets at 7.80, the same stake on each, so every draw costs 4 × the stake. The draw wins if any of the four comes out. Stakes are sized so one number recovers every earlier loss plus the profit; two or more pay extra. '}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
         </form>
 
         <aside className="calculator-summary" aria-live="polite">
@@ -194,9 +207,16 @@ export default function CalculatorPage() {
           <strong className="calculator-total">{naira(result.total)}</strong>
           {result.invalidStake && <p className="calculator-risk-alert" role="status">Enter a base stake of at least ₦0.01 to calculate this sequence.</p>}
           <div className="calculator-summary-stats">
-            <div><span>Starting stake</span><strong>{naira(safeStake)}</strong></div>
-            <div><span>Largest calculated step stake</span><strong>{naira(result.largestStake)}</strong></div>
+            <div><span>{four ? 'Starting stake per number' : 'Starting stake'}</span><strong>{naira(safeStake)}</strong></div>
+            {four && <div><span>First draw costs (4 bets)</span><strong>{naira(safeStake * 4)}</strong></div>}
+            <div><span>{four ? 'Largest stake per number' : 'Largest calculated step stake'}</span><strong>{naira(result.largestStake)}</strong></div>
             <div><span>Capital used</span><strong>{riskPercent === null ? 'Add capital' : `${riskPercent.toFixed(1)}%`}</strong></div>
+            {four && <>
+              <div><span>Chance a draw wins (1 or more out)</span><strong>{percent(1 - LOSS_CHANCE)}</strong></div>
+              <div><span>Exactly 1 out · 2 or more out</span><strong>{percent(HIT_CHANCES[1])} · {percent(1 - HIT_CHANCES[0] - HIT_CHANCES[1])}</strong></div>
+              <div><span>Chance of losing all {result.calculatedSteps} steps</span><strong>{percent(LOSS_CHANCE ** result.calculatedSteps)}</strong></div>
+              <div><span>Average result per ₦100 staked</span><strong>−{naira(Math.abs(AVERAGE_RETURN) * 100)}</strong></div>
+            </>}
           </div>
           {result.overflow && <p className="calculator-risk-alert" role="status">The sequence exceeded the calculator’s numeric range at Step {result.overflowAtStep}. Showing the calculable portion.</p>}
           {riskPercent !== null && riskPercent > 80 && (
@@ -213,16 +233,16 @@ export default function CalculatorPage() {
         </div>
         <div className="calculator-table-scroll">
           <table className="calculator-table">
-            <thead><tr><th scope="col">Step</th><th scope="col">Stake</th><th scope="col">Exposure this step</th><th scope="col">Cumulative risk</th>{accumulating && <th scope="col">Target net profit</th>}<th scope="col">Calculated result if won</th></tr></thead>
+            <thead><tr><th scope="col">Step</th><th scope="col">{four ? 'Stake per number' : 'Stake'}</th><th scope="col">{four ? 'Total stake (4 bets)' : 'Exposure this step'}</th><th scope="col">Cumulative risk</th>{accumulating && <th scope="col">Target net profit</th>}{four ? <><th scope="col">If 1 comes out</th><th scope="col">If 2 come out</th><th scope="col">If 3 come out</th></> : <th scope="col">Calculated result if won</th>}</tr></thead>
             <tbody>{result.bets.map(item => item.gap
-              ? <tr key="omitted-steps"><td colSpan={accumulating ? 6 : 5} className="calculator-omitted-steps">… {item.gap.toLocaleString()} intermediate steps omitted from the table …</td></tr>
+              ? <tr key="omitted-steps"><td colSpan={four ? 7 : accumulating ? 6 : 5} className="calculator-omitted-steps">… {item.gap.toLocaleString()} intermediate steps omitted from the table …</td></tr>
               : <tr key={item.step}>
                 <th scope="row">{String(item.step).padStart(2, '0')}</th>
                 <td>{naira(item.bet)}</td>
                 <td>{naira(item.exposure)}</td>
                 <td>{naira(item.cumulativeRisk)}</td>
                 {accumulating && <td>{naira(item.target)}</td>}
-                <td className={item.profit >= 0 ? 'calculator-profit' : 'calculator-loss'}>{item.profit < 0 ? '−' : '+'}{naira(Math.abs(item.profit))}</td>
+                {(item.hits || [item.profit]).map((value, i) => <td key={i} className={value >= 0 ? 'calculator-profit' : 'calculator-loss'}>{value < 0 ? '−' : '+'}{naira(Math.abs(value))}</td>)}
               </tr>
             )}</tbody>
           </table>
