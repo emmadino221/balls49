@@ -10,7 +10,7 @@ export const strategies = [
   { id: 'bet49', label: 'Bet49 - same profit', odds: 7.8, type: 'bet49', mode: 'fixed' },
   { id: 'bet49Accumulating', label: 'Bet49 - accumulating profit', odds: 7.8, type: 'bet49', mode: 'accumulating' },
   // Four single bets at 7.80 each draw; the stake is per number.
-  { id: 'bet49Four', label: 'Bet49 four numbers - same profit', odds: 7.8, type: 'bet49Four', mode: 'fixed' },
+  { id: 'bet49Four', label: 'Bet49 four numbers - recover losses + base stake', odds: 7.8, type: 'bet49Four', mode: 'fixed' },
   { id: 'bet49FourAccumulating', label: 'Bet49 four numbers - accumulating profit', odds: 7.8, type: 'bet49Four', mode: 'accumulating' },
   { id: 'rainbow', label: 'Rainbow Color', odds: 1.5, type: 'odds' },
   { id: 'hilo', label: 'High / Low · 2×', odds: 2, multiplier: 2, type: 'multiplier' },
@@ -193,7 +193,7 @@ export default function CalculatorPage() {
             <span>Available capital (₦)</span>
             <input type="number" min="0" step="0.01" value={capital} onChange={event => setCapital(event.target.value)} inputMode="decimal" />
           </label>
-          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{four && 'Four separate single bets at 7.80, the same stake on each, so every draw costs 4 × the stake. The draw wins if any of the four comes out. Stakes are sized so one number recovers every earlier loss plus the profit; two or more pay extra. '}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
+          <p className="calculator-input-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{four && 'Four separate single bets at 7.80, the same stake on each, so every draw costs 4 × the stake. The draw wins if any of the four comes out. The first draw pays its normal profit when one number comes out. '}{four && (strategy.mode === 'fixed' ? 'After a loss, stakes are sized so one number recovers every earlier loss plus one base stake; two or more pay extra. ' : 'After a loss, stakes are sized so one number recovers every earlier loss plus that first profit once for each draw played; two or more pay extra. ')}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
         </form>
 
         <aside className="calculator-summary" aria-live="polite">

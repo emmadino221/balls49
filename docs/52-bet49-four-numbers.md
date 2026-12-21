@@ -11,13 +11,13 @@ Chances (6 of 49): none 58.25%, one 34.95%, two or more 6.80%, so a draw wins 41
 The average result is -4.49% of the money staked, whichever numbers are picked.
 
 Next stake per number = ceil((losses so far + target) / 3.8), where losses count all 4 stakes and the
-target is 3.8 x the base stake (same profit), or that times losses + 1 (accumulating profit). One
-number out recovers everything. From 100 per number, same profit: 100, 206, 423, 868, 1,782 (13,516
-at risk over 5 steps; all 5 lose 6.7% of the time). `Bet49Staking.nextStake(..., numbers = 4)`.
+target after a loss is one base stake (the default, `fixed`), or 3.8 x the base stake times losses + 1
+(accumulating profit). The first draw pays its normal profit. From 50 per number, `fixed`: 50 (win 190),
+66, 136, 279, 573 (each win about 50 up; 4,416 at risk over 5 steps; all 5 lose 6.7% of the time). `Bet49Staking.nextStake(..., numbers = 4)`.
 
 ## Where it is
 
-- Martingale page: "Bet49 four numbers", same or accumulating profit (`web/src/bet49-four.js`).
+- Martingale page: "Bet49 four numbers", recover losses + base stake, or accumulating profit (`web/src/bet49-four.js`).
 - Owner page: a "Bet49 four numbers" card and W/L column. It wins exactly when BetZero Fast loses, so
   it is read from the same saved tracker, including the draws saved before this was added.
 - Extension 3.0: "Test Bet49 four numbers" under Logics to Play (`bet49Test`). That session's Bet49

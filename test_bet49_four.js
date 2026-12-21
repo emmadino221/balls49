@@ -20,13 +20,18 @@ test('one number out recovers every earlier loss plus the target profit, at ever
     for (const mode of ['fixed', 'accumulating']) for (const base of [50, 100, 137]) {
         let lost = 0;
         for (let losses = 0; losses < 10; losses++) {
-            const stake = f.nextStake(base, lost, losses, mode), target = base * 3.8 * (mode === 'accumulating' ? losses + 1 : 1);
+            const stake = f.nextStake(base, lost, losses, mode), target = mode === 'accumulating' ? base * 3.8 * (losses + 1) : losses ? base : base * 3.8;
             const net = f.netResult(stake, 1, lost);
             assert.ok(net >= target - 0.01 && net < target + 3.81, `${mode} ${base} step ${losses + 1}: ${net} for ${target}`);
             lost += stake * 4;
         }
     }
-    assert.equal(f.nextStake(100, 400, 1, 'fixed'), 206);
+    // 50 per number: the first win pays 190; after one loss (200 down) the next win leaves 50 up.
+    assert.equal(f.netResult(50, 1), 190);
+    assert.equal(f.nextStake(50, 200, 1, 'fixed'), 66);
+    assert.ok(f.netResult(66, 1, 200) >= 50);
+    // One number is unchanged: it still aims for the first step's profit.
+    assert.equal(globalThis.Bet49Staking.nextStake(100, 100, 1, 'fixed'), 115);
 });
 
 // The worker's own functions, run on one session.

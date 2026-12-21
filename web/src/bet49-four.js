@@ -12,7 +12,7 @@ export const LOSS_CHANCE = HIT_CHANCES[0];
 export const AVERAGE_RETURN = 6 / 49 * ODDS - 1;
 
 // Stake per number after `losses` lost draws costing `lost` in all. Sized so ONE number out recovers it all:
-// 'fixed' adds the first step's profit, 'accumulating' adds it once more for every lost draw.
+// 'fixed' adds one base stake, 'accumulating' adds the first step's profit once more for every lost draw.
 // The same helper the bot uses for the four-number test (whole naira).
 export const nextStake = (base, lost, losses, mode) => globalThis.Bet49Staking.nextStake(base, lost, losses, mode, NUMBERS);
 
