@@ -22,7 +22,7 @@ export default function FootballCombinations({ data, isOwner, compact = false })
   // Do not keep presenting a list after a stalled browser feed or near kickoff.
   const fresh = now - data.generatedAt < 120000;
   return <section className="football-combinations" aria-labelledby="combination-title">
-    <span className="overline">ACROSS ALL SIX LEAGUES</span><h2 id="combination-title">Model-ranked combinations</h2>
+    <h2 id="combination-title">Model-ranked combinations</h2>
     <p>One outcome per match, chosen by its highest saved model estimate. Separate lists of 3, 5, 10 and 20 matches for the next seven days.</p>
     {compact && <div className="football-market-tabs" role="group" aria-label="Combination size">{[3, 5, 10, 20].map(size => <button key={size} type="button" aria-pressed={size === selectedSize} onClick={() => setSelectedSize(size)}>{size} matches</button>)}</div>}
     <div className={`football-combination-grid${compact ? ' football-combination-single' : ''}`}>{data.lists.filter(list => !compact || list.size === selectedSize).map(list => {

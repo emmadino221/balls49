@@ -16,7 +16,7 @@ export default function MobileNavigation({ page, session, moreOpen, onToggleMore
     {moreOpen && <button className="app-mobile-backdrop" type="button" onClick={onCloseMore}
       aria-label="Close more navigation" />}
     <nav className="app-mobile-more" id="mobile-more-navigation" aria-label="More destinations" hidden={!moreOpen}>
-      <div className="app-mobile-more-heading"><strong>More</strong><button type="button" onClick={onCloseMore} aria-label="Close more navigation">×</button></div>
+      <div className="app-mobile-more-heading"><strong>Menu</strong><button type="button" onClick={onCloseMore} aria-label="Close more navigation">×</button></div>
       <div className="app-mobile-more-links">
         {moreItems.map(item => {
           const active = isNavigationItemActive(item, page);
@@ -36,7 +36,7 @@ export default function MobileNavigation({ page, session, moreOpen, onToggleMore
         const active = isNavigationItemActive(item, page);
         return <a key={item.path} href={item.path} className={active ? 'is-active' : ''}
           aria-current={active ? 'page' : undefined}>
-          <NavigationIcon name={item.icon} /><span>{item.label === 'Dashboard' ? 'Home' : item.label === 'Real Football' ? 'Football' : item.label === '49ja Casino' ? '49ja' : 'Virtual'}</span>
+          <NavigationIcon name={item.icon} /><span>{item.label === 'Virtual football' ? 'Virtual' : item.label}</span>
         </a>;
       })}
       <button type="button" className={moreOpen ? 'is-active' : ''} aria-expanded={moreOpen}

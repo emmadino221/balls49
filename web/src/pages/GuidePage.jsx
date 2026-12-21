@@ -37,14 +37,12 @@ export default function GuidePage() {
   return (
     <main className="page-wrap guide-page">
       <section className="page-intro">
-        <span className="overline">PREDICTION GUIDE</span>
         <h1>How to read predictions</h1>
         <p>Understand each market, what a result means, and how the history page calculates its summaries.</p>
       </section>
 
       <section className="guide-section" aria-labelledby="markets-heading">
         <div className="guide-section-heading">
-          <span className="overline">MARKET DEFINITIONS</span>
           <h2 id="markets-heading">What each pick means</h2>
         </div>
         <div className="guide-market-grid">
@@ -61,18 +59,16 @@ export default function GuidePage() {
 
       <section className="guide-details-grid" aria-label="Reading prediction and history details">
         <article className="content-card guide-detail-card">
-          <span className="overline">PREDICTION STATUS</span>
           <h2>ENTER, HOLD, and skipped picks</h2>
           <p><strong>ENTER</strong> and <strong>HOLD</strong> describe the bot’s model recommendation at that time. The displayed model score is a score from the system; it is not a guarantee that a pick will win.</p>
           <p><strong>Skipped</strong> means there was no active pick for that market. Skips are shown for context and are not counted as wins or losses.</p>
         </article>
         <article className="content-card guide-detail-card">
-          <span className="overline">HISTORY &amp; WIN RATE</span>
           <h2>How the numbers are calculated</h2>
           <p>For each market, win rate is <strong>wins ÷ (wins + losses)</strong>. Skipped picks are excluded. A market with no settled picks has no win rate yet.</p>
           <p>Maximum losing streak is the greatest number of consecutive losses recorded since the tracking period was last reset.</p>
           <p>Use the draw-range selector to choose recent results or all time. All-time history loads in batches; its summaries reflect the draws currently loaded.</p>
-          <a className="text-link guide-history-link" href="history.html">Explore prediction history <span aria-hidden="true">→</span></a>
+          <a className="text-link guide-history-link" href="history.html">Explore prediction history</a>
         </article>
       </section>
 

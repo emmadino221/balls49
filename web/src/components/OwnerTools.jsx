@@ -109,7 +109,7 @@ export default function OwnerTools({ onSession, games }) {
   const visibleUsers = users.filter(user => user.email.toLowerCase().includes(search.trim().toLowerCase()));
   const date = value => value > Date.now() ? new Date(value).toLocaleDateString() : 'Not active';
   if (!unlocked) return <section className="content-card owner-tools owner-console owner-login">
-    <div className="owner-login-intro"><span className="overline">PRIVATE WORKSPACE</span><h2>Welcome back, owner.</h2><p>Manage accounts, content, and access from one place.</p><span className="owner-badge">Owner sign-in</span></div>
+    <div className="owner-login-intro"><h2>Owner tools</h2><p>Manage accounts, content, and access from one place.</p><span className="owner-badge">Owner sign-in</span></div>
     <form className="auth-form" onSubmit={login}>
       <label htmlFor="owner-key">Owner key</label><input id="owner-key" type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off" required />
       <label htmlFor="owner-code">Authenticator or recovery code</label><input id="owner-code" value={ownerCode} onChange={e=>setOwnerCode(e.target.value)} autoComplete="one-time-code" maxLength={32} aria-describedby="owner-code-help" />
@@ -119,7 +119,7 @@ export default function OwnerTools({ onSession, games }) {
     </form>
   </section>;
   return <section className="content-card owner-tools owner-console">
-    <header className="owner-console-header"><div><span className="overline">OWNER WORKSPACE</span><h2>Your control centre</h2><p>Accounts, access, and content. All in one place.</p></div><button className="btn btn-secondary" type="button" onClick={logout}>Sign out</button></header>
+    <header className="owner-console-header"><div><h2>Your control centre</h2><p>Accounts, access, and content. All in one place.</p></div><button className="btn btn-secondary" type="button" onClick={logout}>Sign out</button></header>
     <div className="owner-metrics" aria-label="Account overview">
       <div><span>Registered accounts</span><strong>{usersLoaded?users.length:'—'}</strong></div>
       <div><span>Approved accounts</span><strong>{usersLoaded?users.filter(u=>u.approvalStatus==='approved').length:'—'}</strong></div>
@@ -130,7 +130,7 @@ export default function OwnerTools({ onSession, games }) {
       <div className="owner-main">
         {notice&&<div className="owner-notice" role="status">{notice}<button type="button" aria-label="Dismiss notification" onClick={()=>setNotice('')}>×</button></div>}
         <section id="owner-panel-approvals" hidden={section!=='approvals'} aria-label="Approvals">
-          <div className="owner-section-title"><span className="overline">USER ACCESS</span><h3>Approve an account</h3><p>Choose what this user can access and for how long.</p></div>
+          <div className="owner-section-title"><h3>Approve an account</h3><p>Choose what this user can access and for how long.</p></div>
           <form className="auth-form owner-approval-form" onSubmit={approve}>
             <label className="owner-full">Registered email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="user@example.com" required /></label>
             <label>Access<select value={access} onChange={e=>{setAccess(e.target.value);setDurationUnit('month');}}><option value="predictions">Predictions only</option><option value="extension">Extension only</option><option value="both">Predictions + extension</option></select></label>
@@ -149,7 +149,7 @@ export default function OwnerTools({ onSession, games }) {
           {issuedKey&&<div className="owner-issued-key auth-form"><label>Extension access key<input readOnly value={issuedKey} onFocus={e=>e.target.select()} /></label><small>Share privately with this user.</small><button type="button" className="btn btn-secondary" onClick={()=>setIssuedKey('')}>Hide key</button></div>}
         </section>
         <section id="owner-panel-accounts" hidden={section!=='accounts'} aria-label="Accounts">
-          <div className="owner-section-title"><span className="overline">MEMBER DIRECTORY</span><h3>Your accounts</h3><p>Find a user to update their access or remove their account.</p></div>
+          <div className="owner-section-title"><h3>Your accounts</h3><p>Find a user to update their access or remove their account.</p></div>
           <div className="owner-account-toolbar auth-form"><label>Search by email<input type="search" value={search} placeholder="Find an account..." onChange={e=>setSearch(e.target.value)} /></label><button className="btn btn-secondary" type="button" onClick={loadUsers} disabled={loadingUsers}>{loadingUsers?'Loading...':'Refresh'}</button></div>
           {!usersLoaded?<div className="owner-empty">{loadingUsers?'Loading accounts...':'Accounts could not be loaded. Select Refresh to try again.'}</div>:<>
             <p className="owner-result-count">{visibleUsers.length} of {users.length} accounts</p>
@@ -159,10 +159,10 @@ export default function OwnerTools({ onSession, games }) {
         </section>
         <section id="owner-panel-virtual" hidden={section!=='virtual'} aria-label="Virtual football licences">{section==='virtual'&&<OwnerVirtualLicences users={users} />}</section>
         <section id="owner-panel-predictions" hidden={section!=='predictions'} aria-label="Prediction controls">
-          <div className="owner-section-title"><span className="overline">PREDICTION CONTROLS</span><h3>Preview the member experience</h3><p>View the feed with a selected plan. This applies only to your owner session.</p></div>
+          <div className="owner-section-title"><h3>Preview the member experience</h3><p>View the feed with a selected plan. This applies only to your owner session.</p></div>
           <div className="owner-preview-actions">{[['trial','Free Trial'],['premium','Premium'],['elite','Elite']].map(([id,label])=><button key={id} className="btn btn-secondary" type="button" aria-pressed={activePreview===id} onClick={()=>preview(id)}>{label}</button>)}</div>
           <details className="owner-preview-games"><summary>Choose games for Premium preview</summary><div className="auth-form">{gamePicker('Select preview games')}</div><p>Choose games, then select Premium above to apply.</p></details>
-          <div className="owner-reset-card"><span className="overline">STATISTICS</span><h3>Restart prediction streaks</h3><p>Resets tracking steps, maximum losses, and Summary ENTER/HOLD streaks for all games. History and extension martingale amounts stay saved. The website and Telegram synchronize on the next successful feed update.</p><button className="btn btn-secondary" type="button" onClick={resetMarketStats} disabled={resettingStats}>{resettingStats?'Restarting...':'Reset all prediction streaks'}</button></div>
+          <div className="owner-reset-card"><h3>Restart prediction streaks</h3><p>Resets tracking steps, maximum losses, and Summary ENTER/HOLD streaks for all games. History and extension martingale amounts stay saved. The website and Telegram synchronize on the next successful feed update.</p><button className="btn btn-secondary" type="button" onClick={resetMarketStats} disabled={resettingStats}>{resettingStats?'Restarting...':'Reset all prediction streaks'}</button></div>
         </section>
         <section id="owner-panel-security" hidden={section!=='security'} aria-label="Owner security"><OwnerSecurity /></section>
         <section id="owner-panel-videos" hidden={section!=='videos'} aria-label="Video library"><OwnerVideos /></section>

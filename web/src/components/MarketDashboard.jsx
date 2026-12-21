@@ -158,7 +158,7 @@ export default function MarketDashboard({ since, fromDraw = null, refresh = 0 })
 
   return <section className="md" aria-labelledby="md-title">
     <div className="md-head">
-      <div><span className="overline">ALL PREDICTIONS · FORWARD RESULTS</span><h2 id="md-title">Prediction analysis</h2>
+      <div><h2 id="md-title">Prediction analysis</h2>
         <p>Every market's saved predictions, settled against the real draws. Each is compared with luck: what a random pick of the same kind wins on the same draws.</p></div>
       <div className="md-range" role="group" aria-label="Time range">
         {RANGES.map(([value, label]) => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{label}</button>)}

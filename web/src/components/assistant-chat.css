@@ -11,10 +11,9 @@
   min-height: 48px;
   padding: 0 18px 0 14px;
   border: 1px solid var(--gold-line, var(--line));
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--gold-ink, #fff);
   background: var(--green, #15803d);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .28);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -49,10 +48,9 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md, 16px);
+  border-radius: var(--radius-md, 6px);
   color: var(--ink);
   background: var(--surface, #fff);
-  box-shadow: var(--shadow, 0 24px 60px rgba(0, 0, 0, .25));
 }
 
 .assistant-head {
@@ -71,7 +69,7 @@
 .assistant-close {
   min-height: 40px;
   border: 0;
-  border-radius: var(--radius-sm, 10px);
+  border-radius: var(--radius-sm, 4px);
   color: var(--text-secondary, var(--ink));
   background: transparent;
   font: inherit;
@@ -99,7 +97,7 @@
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid var(--gold-line, var(--line));
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--ink);
   background: var(--green-soft, transparent);
   font: inherit;
@@ -122,7 +120,7 @@
 .assistant-message.is-user {
   align-self: flex-end;
   padding: 10px 14px;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 6px 6px 4px 6px;
   color: var(--gold-ink, #fff);
   background: var(--green, #15803d);
 }
@@ -130,7 +128,7 @@
   align-self: flex-start;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px 14px 14px 4px;
+  border-radius: 6px 6px 6px 4px;
   background: var(--surface-soft, transparent);
 }
 .assistant-message.is-thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
@@ -143,7 +141,7 @@
 .assistant-notice {
   margin: 0 20px 8px;
   padding: 8px 12px;
-  border-radius: var(--radius-sm, 10px);
+  border-radius: var(--radius-sm, 4px);
   color: var(--error, var(--loss));
   background: color-mix(in srgb, var(--error, #dc2626) 10%, transparent);
   font-size: 13px;
@@ -162,7 +160,7 @@
   max-height: 140px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 10px);
+  border-radius: var(--radius-sm, 4px);
   color: var(--ink);
   background: var(--page, transparent);
   font: inherit;
@@ -171,7 +169,7 @@
   resize: none;
 }
 .assistant-form .btn { min-height: 44px; flex-shrink: 0; }
-.assistant-foot { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.assistant-foot { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .assistant-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .assistant-backdrop { display: none; }
@@ -194,7 +192,6 @@
     inset: 0;
     display: block;
     background: rgba(0, 0, 0, .5);
-    animation: assistant-fade .2s ease-out;
   }
   .assistant-panel {
     z-index: 58;
@@ -206,8 +203,7 @@
     height: min(86dvh, calc(100dvh - 48px));
     padding-bottom: env(safe-area-inset-bottom);
     border-width: 1px 0 0;
-    border-radius: 18px 18px 0 0;
-    animation: assistant-rise .24s cubic-bezier(.2, .8, .2, 1);
+    border-radius: 6px 6px 0 0;
   }
   .assistant-panel::before {
     content: '';
@@ -227,18 +223,16 @@
   .assistant-tips-toggle { padding: 0 10px; }
   .assistant-close { width: 36px; }
   .assistant-games { gap: 6px; padding: 8px 12px; }
-  .assistant-games button { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+  .assistant-games button { min-height: 32px; padding: 0 10px; font-size: 13px; }
   .assistant-log { gap: 10px; padding: 12px 14px; }
   .assistant-message { max-width: 100%; }
   .assistant-tip { padding: 9px 12px; font-size: 13.5px; }
   .assistant-notice { margin: 0 14px 8px; }
   .assistant-form { padding: 8px 10px 4px 14px; }
   .assistant-form textarea { min-height: 44px; max-height: 110px; padding: 10px 12px; font-size: 16px; resize: none; }
-  .assistant-foot { padding: 0 14px 8px; font-size: var(--text-xs, 11.5px); }
+  .assistant-foot { padding: 0 14px 8px; font-size: var(--text-xs, 13px); }
   .assistant-foot-keys { display: none; }
 }
-@keyframes assistant-rise { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes assistant-fade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .assistant-dots i { animation: none; opacity: .6; }
@@ -253,7 +247,7 @@
   min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--gold-line, var(--line));
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--ink);
   background: transparent;
   font: inherit;
@@ -284,7 +278,7 @@
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--text-secondary, var(--ink));
   background: transparent;
   font: inherit;
@@ -310,11 +304,11 @@
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--ink);
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -325,14 +319,14 @@
   padding: 10px 14px;
   border: 1px solid var(--gold-line, var(--line));
   border-left: 4px solid var(--green);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--green-soft, transparent);
   font-size: 14px;
   line-height: 1.5;
 }
 .assistant-tip p { margin: 0; }
 .assistant-tip p + p { margin-top: 2px; }
-.assistant-tip-head { color: var(--muted); font-size: 12px; font-weight: 700; }
+.assistant-tip-head { color: var(--muted); font-size: 13px; font-weight: 700; }
 .assistant-launcher { position: fixed; }
 .assistant-badge {
   position: absolute;
@@ -344,11 +338,11 @@
   padding: 0 6px;
   place-items: center;
   border: 2px solid var(--page, #fff);
-  border-radius: 999px;
+  border-radius: 4px;
   color: #fff;
   background: var(--loss, #dc2626);
-  font-size: var(--text-xs, 11px);
-  font-weight: 800;
+  font-size: var(--text-xs, 13px);
+  font-weight: 700;
 }
 .assistant-tip p.assistant-tip-warn { margin-top: 6px; }
 .assistant-tip p.assistant-tip-extension { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-weight: 600; }

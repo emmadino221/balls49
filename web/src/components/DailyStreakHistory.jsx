@@ -20,7 +20,7 @@ export default function DailyStreakHistory({ markets }) {
   }, [day]);
   return <details className="content-card daily-streak-history">
     <summary className="daily-streak-toggle">
-      <span><span className="overline">PAST DAYS</span><strong>Daily worst losing streaks</strong></span>
+      <span><strong>Daily worst losing streaks</strong></span>
       <span className="daily-streak-toggle-icon" aria-hidden="true" />
     </summary>
     <div className="daily-streak-body">

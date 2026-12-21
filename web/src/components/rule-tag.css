@@ -8,27 +8,26 @@
 .rule-tag.is-slow { --tag: #8a5a2b; }
 .rule-tag > button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px;
-  border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent); border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent); border-radius: 4px;
   background: color-mix(in srgb, var(--tag) 14%, transparent); color: var(--tag);
-  font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .02em; line-height: 1; cursor: help;
+  font: inherit; font-size: 13px; font-weight: 700; line-height: 1; cursor: help;
 }
 .dark-theme .rule-tag > button { color: color-mix(in srgb, var(--tag) 55%, white); }
 .rule-tag > button i { width: 7px; height: 7px; border-radius: 50%; background: var(--tag); }
 .rule-tag > button:focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; }
 .rule-tag-tip {
   position: absolute; left: 50%; top: calc(100% + 8px); z-index: 20; width: max-content; max-width: 220px;
-  padding: 7px 11px; border-radius: 9px; background: #111827; color: #fff;
-  font-size: 12px; font-weight: 600; line-height: 1.35; text-align: center; white-space: normal;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
+  padding: 7px 11px; border-radius: 4px; background: #111827; color: #fff;
+  font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; white-space: normal;
   transform: translate(-50%, -4px); opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity .15s ease, transform .15s ease, visibility .15s;
 }
-.rule-tag-tip small { display: block; margin-top: 3px; color: #cbd5e1; font-size: var(--text-xs, 11px); font-weight: 500; }
+.rule-tag-tip small { display: block; margin-top: 3px; color: #cbd5e1; font-size: var(--text-xs, 13px); font-weight: 500; }
 .rule-tag-tip small b { color: #fff; font-weight: 700; }
 .rule-tag-tip::before { content: ''; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
 .rule-tag.is-open .rule-tag-tip, .rule-tag > button:focus-visible + .rule-tag-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-@media (hover: hover) { .rule-tag:hover .rule-tag-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); } }
+@media (hover: hover) { .rule-tag:hover .rule-tag-tip { opacity: 1; visibility: visible; } }
 @media (prefers-reduced-motion: reduce) { .rule-tag-tip { transition: none; } }
 
 /* Under the pick on the predictions page. */
-.prediction-rule-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.prediction-rule-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }

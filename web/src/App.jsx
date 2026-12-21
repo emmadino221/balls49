@@ -49,7 +49,7 @@ export default function App() {
   }
 
   return (
-    <div className={`site${darkMode ? ' dark-theme' : ''}${page === 'home' ? ' home-site' : ' cinematic-site'}`}>
+    <div className={`site${darkMode ? ' dark-theme' : ''} cinematic-site`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <AppShell page={page} session={session} darkMode={darkMode}
         onToggleTheme={() => setDarkMode(dark => !dark)} onSignOut={signOut}>

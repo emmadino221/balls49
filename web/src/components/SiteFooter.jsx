@@ -1,16 +1,15 @@
 import React from 'react';
+import Logo from './Logo.jsx';
 
 export default function SiteFooter({ session, onSignOut }) {
   return <footer className="footer app-site-footer">
     <div className="footer-inner">
       <div className="footer-brand-block">
-        <a className="brand footer-brand" href="index.html">
-          <span className="brand-mark" aria-hidden="true">E</span><span>emmy<span className="brand-dash">-</span>bet</span>
-        </a>
-        <p>Clearer information for a more considered betting workflow.</p>
+        <Logo className="footer-logo" />
+        <p>49ja and football predictions, with every result kept on record.</p>
       </div>
       <div className="footer-col footer-col-explore">
-        <h2>Explore</h2>
+        <h2>Pages</h2>
         <a href="about.html">About</a>
         <a href="pricing.html">Pricing</a>
         <a href="predictions.html">49ja predictions</a>
@@ -25,7 +24,7 @@ export default function SiteFooter({ session, onSignOut }) {
         <a href="videos.html">Video library</a>
       </div>
       <div className="footer-col footer-col-start">
-        <h2>Get started</h2>
+        <h2>Account and help</h2>
         <a href="account.html">My account</a>
         <a href="free-trial.html">Free trial</a>
         {session.user || session.admin
@@ -40,7 +39,7 @@ export default function SiteFooter({ session, onSignOut }) {
     </div>
     <div className="footer-bottom">
       <span>© {new Date().getFullYear()} Emmy-Bet</span>
-      <span className="footer-note">Predictions are uncertain. Please bet responsibly.</span>
+      <span className="footer-note">18+ only. Predictions can lose. Bet only what you can afford.</span>
     </div>
   </footer>;
 }

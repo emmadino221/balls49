@@ -101,7 +101,6 @@ export default function VirtualMonitorPage() {
 
   return <main className="page-wrap monitor-page">
     <section className="page-intro">
-      <span className="overline">OWNER TOOLS</span>
       <h1>Virtual Football monitor</h1>
       <p>Who is running the virtual football extension right now, which market they play and how their session is going. Only the owner can see this page.</p>
     </section>

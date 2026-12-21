@@ -27,7 +27,7 @@ export default function GameplayPlan({ markets, game, onGameChange, base, onBase
     }
   }
   return <section className="content-card gameplay-plan">
-    <span className="overline">YOUR GAME PLAN</span><h2>Choose a game. See your plan.</h2>
+    <h2>Game plan</h2>
     <div className="resource-toolbar"><label>Game<select value={game} onChange={e => onGameChange(e.target.value)}>{markets.map(m => <option key={m.key} value={m.key}>{m.name}</option>)}</select></label><label>Base stake per selection (NGN)<input type="number" min="1" max="1000000" step="any" value={base} onChange={e => onBaseChange(e.target.value)} /></label></div>
     {game === 'bet49' && <label>Bet49 profit<select value={bet49ProfitMode} onChange={e=>setBet49ProfitMode(e.target.value)}><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select></label>}
     {!validBase && <p role="alert">Enter a stake from NGN 1 to NGN 1,000,000.</p>}

@@ -1,144 +1,130 @@
-import React, { useEffect, useRef, useState } from 'react';
-import WelcomePanel from '../components/WelcomePanel.jsx';
-import useReveal from '../components/useReveal.js';
-import './home-light.css';
+import React, { useEffect, useState } from 'react';
+import { apiRequest } from '../auth.js';
+import TeamCrest from '../components/TeamCrest.jsx';
 import './home-page.css';
-import './home-motion.css';
 
-const featureCards = [
-  {
-    number: '01',
-    icon: '◷',
-    title: 'Signals, in context',
-    description: 'See market suggestions, draw timing, and status together—without digging through noisy screens.',
-  },
-  {
-    number: '02',
-    icon: '⌁',
-    title: 'Six ways to explore',
-    description: 'Compare signals across number, color, total-color, and high / low markets.',
-  },
-  {
-    number: '03',
-    icon: '↗',
-    title: 'History that tells the story',
-    description: 'Review settled outcomes and understand how each signal performed over time.',
-  },
+const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
+const DRAWS_SHOWN = 8;
+const DRAWS_COUNTED = 100;
+const MARKETS = [
+  ['betzero', 'BetZero'], ['bet49', 'Bet49'], ['betzeroSingle', 'BetZero Single'], ['rainbow', 'Rainbow'],
+  ['totalColor', 'Total Color 3-way'], ['totalColor1', 'Winning Color'], ['hilo', 'High / Low'],
+];
+const GUIDES = [
+  ['pricing.html', 'Plans and pricing', 'What each plan includes and what it costs.'],
+  ['calculator.html', 'Martingale calculator', 'Work out each stake and your total exposure before you play.'],
+  ['time-analysis.html', 'Time analysis', 'How each market has done at every hour of the day.'],
+  ['gap-analysis.html', 'Gap analysis', 'How far apart losing streaks have been.'],
+  ['journal.html', 'Betting journal', 'Keep a private record of your own sessions.'],
+  ['guide.html', 'Prediction guide', 'What each market and label means.'],
 ];
 
-const calmMotion = () => typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const ballColor = number => (number === 49 ? 'yellow' : ['green', 'red', 'blue'][number % 3]);
 
-// Counts up to the value the first time it scrolls into view.
-function CountUp({ to }) {
-  const ref = useRef(null);
-  const [value, setValue] = useState(to);
+function useDraws() {
+  const [draws, setDraws] = useState(null);
   useEffect(() => {
-    const node = ref.current;
-    if (!node || calmMotion() || typeof IntersectionObserver !== 'function') return undefined;
-    let frame = 0;
-    setValue(0);
-    const observer = new IntersectionObserver(entries => {
-      if (!entries[0].isIntersecting) return;
-      observer.disconnect();
-      const started = performance.now();
-      const step = now => {
-        const progress = Math.min(1, (now - started) / 1100);
-        setValue(Math.round(to * (1 - (1 - progress) ** 3)));
-        if (progress < 1) frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
-    }, { threshold: .6 });
-    observer.observe(node);
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [to]);
-  return <strong ref={ref}>{String(value).padStart(2, '0')}</strong>;
+    let active = true, timer;
+    async function load() {
+      try {
+        const response = await fetch(`${HISTORY_API}?limit=${DRAWS_COUNTED}&offset=0&range=${DRAWS_COUNTED}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('History unavailable');
+        const body = await response.json();
+        if (active) setDraws((body.predictions || []).filter(draw => draw.result?.balls?.length));
+      } catch { if (active) setDraws(current => current || []); }
+      finally { if (active) timer = setTimeout(load, 15000); }
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
+  }, []);
+  return draws;
 }
 
-// Cards lean slightly toward the pointer and carry a soft highlight under it.
-function useCardTilt(rootRef, selector) {
+function useFixtures() {
+  const [fixtures, setFixtures] = useState(null);
   useEffect(() => {
-    const root = rootRef.current;
-    if (!root || calmMotion() || !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return undefined;
-    let active = null;
-    const release = () => { active?.classList.remove('is-tilting'); active = null; };
-    const move = event => {
-      const card = event.target.closest?.(selector);
-      if (card !== active) release();
-      if (!card) return;
-      active = card;
-      const box = card.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width;
-      const y = (event.clientY - box.top) / box.height;
-      card.classList.add('is-tilting');
-      card.style.setProperty('--tilt-x', `${((.5 - y) * 7).toFixed(2)}deg`);
-      card.style.setProperty('--tilt-y', `${((x - .5) * 9).toFixed(2)}deg`);
-      card.style.setProperty('--glow-x', `${(x * 100).toFixed(1)}%`);
-      card.style.setProperty('--glow-y', `${(y * 100).toFixed(1)}%`);
-    };
-    root.addEventListener('pointermove', move);
-    root.addEventListener('pointerleave', release);
-    return () => { root.removeEventListener('pointermove', move); root.removeEventListener('pointerleave', release); release(); };
-  }, [rootRef, selector]);
+    let active = true;
+    apiRequest('/public-football?league=PL')
+      .then(body => { if (active) setFixtures((body.upcoming || []).slice(0, 6)); })
+      .catch(() => { if (active) setFixtures([]); });
+    return () => { active = false; };
+  }, []);
+  return fixtures;
+}
+
+function LatestDraws({ draws }) {
+  return <section className="home-block" aria-labelledby="home-draws">
+    <div className="home-block-head"><h2 id="home-draws">Latest 49ja draws</h2><a href="history.html">All results</a></div>
+    {draws && !draws.length ? <p className="home-empty">The latest draws could not be loaded. <a href="history.html">Open the results page</a></p>
+      : <table className="home-table home-draws">
+        <thead><tr><th scope="col">Draw</th><th scope="col">Numbers</th><th scope="col" className="is-number">Total</th><th scope="col">Range</th></tr></thead>
+        <tbody>{draws ? draws.slice(0, DRAWS_SHOWN).map(({ drawId, result }) => <tr key={drawId}>
+          <th scope="row">{drawId}</th>
+          <td><span className="home-balls">{result.balls.map((number, index) => <span key={index} className={`ball-number ball-${ballColor(Number(number))}`}>{number}</span>)}</span></td>
+          <td className="is-number">{result.total}</td>
+          <td>{result.range === 'HIGH' ? 'High' : result.range === 'LOW' ? 'Low' : result.range}</td>
+        </tr>) : Array.from({ length: DRAWS_SHOWN }, (_, index) => <tr key={index} className="is-loading"><td colSpan="4">{index ? '' : 'Loading draws…'}</td></tr>)}</tbody>
+      </table>}
+  </section>;
+}
+
+function MarketRecord({ draws }) {
+  const rows = MARKETS.map(([id, name]) => {
+    const outcomes = (draws || []).map(draw => draw.result?.[id]);
+    const won = outcomes.filter(outcome => outcome === 'WIN').length, lost = outcomes.filter(outcome => outcome === 'LOSS').length;
+    return { id, name, won, lost, rate: won + lost ? Math.round(won / (won + lost) * 100) : null };
+  });
+  return <section className="home-block" aria-labelledby="home-record">
+    <div className="home-block-head"><h2 id="home-record">Our picks, last {draws?.length || DRAWS_COUNTED} draws</h2><a href="record.html">Full record</a></div>
+    <table className="home-table">
+      <thead><tr><th scope="col">Market</th><th scope="col" className="is-number">Won</th><th scope="col" className="is-number">Lost</th><th scope="col" className="is-number">Win rate</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id}>
+        <th scope="row">{row.name}</th>
+        <td className="is-number">{draws ? row.won : '–'}</td><td className="is-number">{draws ? row.lost : '–'}</td>
+        <td className="is-number"><strong>{row.rate === null ? '–' : `${row.rate}%`}</strong></td>
+      </tr>)}</tbody>
+    </table>
+    <p className="home-note">Markets pay different odds, so a high win rate does not mean a profit.</p>
+  </section>;
+}
+
+function Fixtures({ fixtures }) {
+  if (fixtures && !fixtures.length) return null;
+  return <section className="home-block" aria-labelledby="home-fixtures">
+    <div className="home-block-head"><h2 id="home-fixtures">Next Premier League matches</h2><a href="football.html">All leagues</a></div>
+    <table className="home-table home-fixtures">
+      <thead><tr><th scope="col">Kick-off</th><th scope="col">Match</th><th scope="col" className="is-number">Home</th><th scope="col" className="is-number">Draw</th><th scope="col" className="is-number">Away</th></tr></thead>
+      <tbody>{fixtures ? fixtures.map(match => {
+        const chance = match.prediction?.probabilities, pick = match.prediction?.pick;
+        return <tr key={match.id}>
+          <td className="home-kickoff">{new Date(match.kickoff).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+          <th scope="row"><span><TeamCrest id={match.homeId} name={match.home} size="sm" />{match.home}</span><span><TeamCrest id={match.awayId} name={match.away} size="sm" />{match.away}</span></th>
+          {['HOME', 'DRAW', 'AWAY'].map(side => <td key={side} className={`is-number${side === pick ? ' is-pick' : ''}`}>{Number.isFinite(chance?.[side]) ? `${Math.round(chance[side])}%` : '–'}</td>)}
+        </tr>;
+      }) : <tr className="is-loading"><td colSpan="5">Loading fixtures…</td></tr>}</tbody>
+    </table>
+  </section>;
 }
 
 export default function HomePage() {
-  const revealRef = useReveal();
-  useCardTilt(revealRef, '.home-destination-card, .cinematic-feature-card');
-  return (
-    <main className="home-page" ref={revealRef}>
-      <WelcomePanel />
-
-      <section className="home-proof-strip" aria-label="Platform highlights">
-        <div className="page-container proof-strip-inner" data-reveal>
-          <div className="proof-brand"><span className="proof-brand-mark">E</span><span>THE GAME, IN A CLEARER LIGHT.</span></div>
-          <div className="proof-item"><CountUp to={8} /><span>Casino markets</span></div>
-          <span className="proof-separator" aria-hidden="true" />
-          <div className="proof-item"><CountUp to={2} /><span>Football experiences</span></div>
-          <span className="proof-separator" aria-hidden="true" />
-          <div className="proof-item"><strong>TRACKED</strong><span>Recorded outcomes</span></div>
-        </div>
+  const draws = useDraws();
+  const fixtures = useFixtures();
+  return <main className="home-page page-container">
+    <header className="home-intro">
+      <h1>49ja and football predictions, with every result on record</h1>
+      <p>We publish a pick for each 49ja market before the draw, then mark it won or lost. Check how we have done before you follow anything.</p>
+      <div className="home-actions">
+        <a className="btn btn-primary" href="predictions.html">See 49ja predictions</a>
+        <a className="btn btn-secondary" href="football.html">See football predictions</a>
+      </div>
+    </header>
+    <div className="home-columns"><LatestDraws draws={draws} /><MarketRecord draws={draws} /></div>
+    <div className="home-columns">
+      <Fixtures fixtures={fixtures} />
+      <section className="home-block" aria-labelledby="home-tools">
+        <div className="home-block-head"><h2 id="home-tools">Tools and help</h2></div>
+        <ul className="home-links">{GUIDES.map(([href, name, text]) => <li key={href}><a href={href}>{name}</a><span>{text}</span></li>)}</ul>
       </section>
-
-      <section className="section value-section cinematic-value-section">
-        <div className="page-container">
-          <div className="cinematic-section-heading" data-reveal>
-            <div>
-              <span className="overline">A MORE THOUGHTFUL EXPERIENCE</span>
-              <h2>Less noise.<br /><span>More perspective.</span></h2>
-            </div>
-            <p>Designed to make every signal easier to understand—from the first look to the final result.</p>
-          </div>
-          <div className="feature-grid cinematic-feature-grid">
-            {featureCards.map((feature, index) => (
-              <article className="feature-card cinematic-feature-card" key={feature.number} data-reveal style={{ '--reveal-index': index }}>
-                <div className="cinematic-feature-top">
-                  <span className="feature-icon" aria-hidden="true">{feature.icon}</span>
-                  <span className="feature-number">{feature.number}</span>
-                </div>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-                <span className="feature-card-line" aria-hidden="true" />
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="home-final-cta">
-        <div className="page-container final-cta-inner" data-reveal>
-          <div>
-            <span className="overline">YOUR NEXT VIEW STARTS HERE</span>
-            <h2>Step into the<br /><span>signal room.</span></h2>
-          </div>
-          <div className="final-cta-action">
-            <p>Explore the free trial and see the experience for yourself.</p>
-            <a className="btn btn-primary cinematic-primary" href="free-trial.html">
-              Get started <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <span className="final-cta-orb" aria-hidden="true"><i className="is-red" /><i className="is-blue" /><i className="is-green" /><i className="is-yellow" /></span>
-        </div>
-      </section>
-    </main>
-  );
+    </div>
+  </main>;
 }

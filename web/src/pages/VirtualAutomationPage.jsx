@@ -133,23 +133,9 @@ export default function VirtualAutomationPage() {
   return <main className="page-wrap va-page">
     {/* The stadium: the one bold element. Everything below stays quiet. */}
     <section className={`va-stadium${running && !stale ? ' is-live' : ''}`} aria-labelledby="va-title">
-      <svg className="va-pitch" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-        <defs><linearGradient id="va-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0f4a32" /><stop offset="1" stopColor="#167048" /></linearGradient></defs>
-        <polygon points="230,150 970,150 1200,420 0,420" fill="url(#va-grass)" />
-        {[0, 1, 2, 3, 4, 5].map(i => <polygon key={i} points={`${230 + i * 123.3},150 ${230 + (i + 1) * 123.3},150 ${(i + 1) * 200},420 ${i * 200},420`} fill={i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'} />)}
-        <g fill="none" stroke="rgba(238,243,234,.55)" strokeWidth="2">
-          <polygon points="230,150 970,150 1200,420 0,420" />
-          <line x1="600" y1="150" x2="600" y2="420" />
-          <ellipse cx="600" cy="262" rx="118" ry="44" />
-          <polygon points="470,150 730,150 760,196 440,196" />
-          <polygon points="355,420 845,420 800,348 400,348" />
-        </g>
-        <circle cx="600" cy="262" r="4" fill="rgba(238,243,234,.7)" />
-      </svg>
-      <span className="va-beam is-left" aria-hidden="true" /><span className="va-beam is-right" aria-hidden="true" />
       <div className="va-stadium-copy">
         <h1 id="va-title">Your virtual bot</h1>
-        <p>{!data ? 'Connecting to your account...' : !ready ? 'Link your licence to bring your bot onto the pitch.' : !reported ? 'Open Bet9ja virtual football with the extension signed in using your licence key.' : `${modeName(mode)} at ${money(st.baseStake)} a bet. Last report ${clock(session.lastSeen)}.`}</p>
+        <p>{!data ? 'Connecting to your account...' : !ready ? 'Link your licence to control your bot from here.' : !reported ? 'Open Bet9ja virtual football with the extension signed in using your licence key.' : `${modeName(mode)} at ${money(st.baseStake)} a bet. Last report ${clock(session.lastSeen)}.`}</p>
       </div>
       <div className="va-scoreboard" role="status" aria-label={`Bot status: ${status}`}>
         <span className={`va-onair${running && !stale ? ' is-on' : ''}`}><i aria-hidden="true" />{status}</span>

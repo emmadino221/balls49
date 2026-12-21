@@ -30,12 +30,11 @@ export default function StatisticsAnalysisPage({ session }) {
   const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
   if (session?.checking) return <main className="page-wrap"><section className="content-card" role="status">Checking owner session…</section></main>;
   if (!session?.admin) return <main className="page-wrap"><section className="content-card">
-    <span className="overline">OWNER ONLY</span><h1>Owner sign-in required</h1>
+    <h1>Owner sign-in required</h1>
     <p>Sign in as the owner to see the statistics analysis.</p></section></main>;
   return <main className="page-wrap" style={{ display: 'grid', gap: 24, paddingBlock: '30px 56px' }}>
     <section>
-      <span className="overline">OWNER ONLY · OUR OWN STATISTICS</span>
-      <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(30px, 4vw, 46px)', letterSpacing: '-.05em' }}>Statistics Analysis</h1>
+      <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(30px, 4vw, 46px)' }}>Statistics Analysis</h1>
       <p style={{ maxWidth: 760, margin: 0, color: 'var(--muted)', lineHeight: 1.65 }}>
         Every prediction now comes from statistics we calculate ourselves from Bet9ja's draws. Nothing is requested from Bet9ja's
         statistics any more. This page counts only {rulesSince
@@ -48,7 +47,7 @@ export default function StatisticsAnalysisPage({ session }) {
     <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />
     <LossReview since={since} fromDraw={fromDraw} refresh={latestDraw} onRulesSince={setStart} />
     <section className="content-card" aria-labelledby="rules-title">
-      <span className="overline">HOW EACH PICK IS MADE</span><h2 id="rules-title">The rules behind the numbers</h2>
+      <h2 id="rules-title">The rules behind the numbers</h2>
       <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>
         {RULES.map(([name, rule]) => <div key={name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 260px) 1fr', gap: 12 }}>
           <dt style={{ fontWeight: 600 }}>{name}</dt><dd style={{ margin: 0, color: 'var(--muted)' }}>{rule}</dd></div>)}

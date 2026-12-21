@@ -417,8 +417,7 @@ export default function JournalPage() {
   return <main className="page-wrap journal-page">
     <section className="journal-head">
       <div className="page-intro">
-        <span className="overline">BETTING JOURNAL</span>
-        <h1>Every session, on the record.</h1>
+        <h1>Betting journal</h1>
         <p>Write down your capital, base stake and how deep the martingale went. Your charts show what is really working. Only you can see your journal.</p>
         {state.entries && <div className="journal-head-actions">
           <button type="button" className="btn btn-primary" onClick={openNew}>Add a session</button>

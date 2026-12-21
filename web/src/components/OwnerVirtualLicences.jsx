@@ -42,7 +42,7 @@ export default function OwnerVirtualLicences({ users = [] }) {
   }
 
   return <>
-    <div className="owner-section-title"><span className="overline">VIRTUAL FOOTBALL AUTOMATION</span><h3>Licence keys</h3>
+    <div className="owner-section-title"><h3>Licence keys</h3>
       <p>Issue a key to a registered account. The member's virtual dashboard is linked automatically, and they can show the key there to enter it in the extension.</p></div>
     {notice && <div className="owner-notice" role="status">{notice}<button type="button" aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
     <form className="auth-form owner-approval-form" onSubmit={issue}>

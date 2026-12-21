@@ -40,7 +40,7 @@ export default function VerifyEmailPage() {
     } catch (error) { setMessage(error.message); if (error.status === 429) setCooldown(60); }
     finally { setBusy(false); }
   }
-  return <AuthLayout mode="signup" eyebrow="VERIFY YOUR EMAIL" title={success ? 'Welcome to Emmy-Bet.' : 'Check your inbox.'} description={success ? 'Your email is verified and your account is ready.' : 'Enter the six-digit code from your latest email and choose a password. Your code expires after 10 minutes.'}>
+  return <AuthLayout mode="signup" title={success ? 'Email verified' : 'Check your email'} description={success ? 'Your email is verified and your account is ready.' : 'Enter the six-digit code from your latest email and choose a password. Your code expires after 10 minutes.'}>
     {success ? <div className="auth-success-message" role="status"><h2>You are all set.</h2><p>We will also send you a welcome email. Paid plans still need owner approval.</p><a className="btn btn-primary" href="account.html">Open my account</a><p>If your browser asks you to sign in again, use your new password.</p></div> : <>
       <div className="verification-steps" aria-label="Signup progress"><span>Email</span><strong>Verify &amp; secure</strong><span>Ready</span></div>
       <form className="auth-form auth-form-professional" onSubmit={verify}>

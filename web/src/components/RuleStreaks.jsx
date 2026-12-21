@@ -68,7 +68,7 @@ export default function RuleStreaks({ refresh = 0 }) {
 
   return <section className="md" aria-labelledby="rs-title">
     <div className="md-head">
-      <div><span className="overline">LOSING STREAKS · EACH TIME THE RULE CHANGED</span><h2 id="rs-title">Losing streaks by rule</h2>
+      <div><h2 id="rs-title">Losing streaks by rule</h2>
         <p>Every period a rule was in use, from one switch to the next, with each losing streak in the order it happened. Skipped draws do not end a streak. The streak in a red border is the one that made the rule switch.</p></div>
       <label className="lr-select">Market <select value={market} onChange={e => { setMarket(e.target.value); setAll(false); }}>
         {MARKETS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

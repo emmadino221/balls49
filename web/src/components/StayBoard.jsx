@@ -74,7 +74,7 @@ export default function StayBoard({ refresh = 0 }) {
 
   return <section className="md" aria-labelledby="stay-title">
     <div className="md-head"><div>
-      <span className="overline">BETZERO · FAST AND SLOW{data?.drawId ? ` · FOR DRAW #${data.drawId}` : ''}</span>
+      <span className="overline">BetZero, Fast and Slow{data?.drawId ? `, for draw #${data.drawId}` : ''}</span>
       <h2 id="stay-title">Stay on 1</h2>
       <p>A number is on 1 when it comes out without being in the draw before. Its stay counts the draws until it comes out two draws in a row. Averages over the last {data?.draws ? `${data.draws.toLocaleString('en-GB')} draws` : '2,000 draws'}; a number needs 3 finished stays. The first 4 of each list are the BetZero pick when that rule is in use.</p>
     </div></div>

@@ -272,7 +272,6 @@ export default function AutomationMonitorPage() {
 
   return <main className="page-wrap monitor-page">
     <section className="page-intro">
-      <span className="overline">OWNER TOOLS</span>
       <h1>Automation monitor</h1>
       <p>Who is running automation right now, their latest Bet9ja balance and how their session is going. Only the owner can see this page.</p>
     </section>

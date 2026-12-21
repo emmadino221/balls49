@@ -14,7 +14,7 @@ export default function AutomationEmailReports({ settings, onSaved }) {
     } catch (error) { setMessage(error.message); } finally { setBusy(false); }
   }
   return <section className="content-card automation-email-reports">
-    <span className="overline">STAY UPDATED</span><h2>Email progress reports</h2>
+    <h2>Email progress reports</h2>
     <p>Receive your session profit/loss, balance, record and worst losing streak at your verified account email.</p>
     <form onSubmit={save}>
       <label className="automation-check"><input type="checkbox" role="switch" checked={enabled} disabled={busy || (!settings.eligible && !settings.enabled) || (!settings.configured && !settings.enabled)} onChange={e => setEnabled(e.target.checked)} />Email reports {enabled ? 'ON' : 'OFF'}</label>

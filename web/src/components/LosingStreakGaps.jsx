@@ -7,7 +7,7 @@ export default function LosingStreakGaps({ records, markets, total, loading, err
   const [view, setView] = useState('completed');
   const reports = useMemo(() => markets.map(m => ({ ...m, report: losingStreakGaps(records, m.resultKey, view) })), [records, markets, view]);
   return <section className="content-card loss-gaps" aria-labelledby="loss-gaps-title">
-    <span className="overline">LOSING STREAK ANALYSIS</span><h2 id="loss-gaps-title">How often do losing streaks happen?</h2>
+    <h2 id="loss-gaps-title">How often do losing streaks happen?</h2>
     <label>Counting method<select value={view} onChange={e => setView(e.target.value)}>
       <option value="completed">Completed streaks ? exact length</option>
       <option value="levels">Loss levels reached ? 1, 2, 3?</option>

@@ -90,19 +90,12 @@ export default function FootballPage() {
   return <main className="page-wrap resource-page football-page football-hub real-football-page">
     <section className="rf-hero">
       <div className="rf-hero-copy">
-        <span className="rf-eyebrow"><i aria-hidden="true" /> Real football · Match analytics</span>
-        <h1>Read the match.<br /><span>See the numbers.</span></h1>
+        <h1>Football predictions</h1>
         <p>Explore upcoming fixtures, saved model estimates, and recorded results across six competitions.</p>
-        <a className="rf-hero-link" href="#real-football-matches">Explore fixtures <span aria-hidden="true">↓</span></a>
-      </div>
-      <div className="rf-hero-art" aria-hidden="true">
-        <div className="rf-art-pitch"><i /><b /></div>
-        <div className="rf-art-orbit"><span>1</span><span>X</span><span>2</span></div>
-        <div className="rf-art-chip">MATCH<br />ANALYTICS</div>
       </div>
     </section>
     <section className="rfx-league-picker" aria-label="Competition selection">
-      <span className="rf-section-eyebrow">CHOOSE YOUR COMPETITION</span>
+      <span className="rf-section-eyebrow">Competition</span>
       <div className="rfx-leagues" role="group" aria-label="Competition">
         {LEAGUES.map(([code, name]) => <button type="button" key={code} aria-pressed={league === code} onClick={() => chooseLeague(code)}>{name}</button>)}
       </div>

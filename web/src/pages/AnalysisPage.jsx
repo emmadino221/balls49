@@ -70,17 +70,17 @@ export default function AnalysisPage() {
   const marketName = markets.find(([id]) => id === market)?.[1];
 
   return <main className="page-wrap analysis-page">
-    <section className="page-intro"><span className="overline">PREDICTION ANALYSIS</span><h1>A closer look at your picks.</h1><p>Explore recent outcomes for your current numbers and colors, with a clear view of the data available for each market.</p></section>
+    <section className="page-intro"><h1>Prediction analysis</h1><p>Explore recent outcomes for your current numbers and colors, with a clear view of the data available for each market.</p></section>
     {error ? <section className="content-card"><h2>{error.status === 401 ? 'Sign in to view analysis' : error.status === 403 ? 'Unlock prediction analysis' : 'Analysis is temporarily unavailable'}</h2><p role="alert">{error.message}</p><div className="analysis-actions">{error.status === 401 ? <a className="btn btn-primary" href="login.html">Log in</a> : error.status === 403 ? <a className="btn btn-primary" href="pricing.html">View plans</a> : null}<button className="btn btn-secondary" onClick={() => setRetry(value => value + 1)}>Refresh access</button></div></section>
       : !payload ? <p role="status">Loading your analysis access...</p> : <>
-      <section className="content-card analysis-access"><div><span className="overline">{payload.tier} ACCESS</span><h2>{payload.games.length} available markets</h2></div><span className="analysis-live">{live ? `Draw #${payload.drawId} · ${remaining}s remaining` : 'Waiting for a fresh prediction'}</span></section>
+      <section className="content-card analysis-access"><div><span className="overline">{payload.tier} plan</span><h2>{payload.games.length} available markets</h2></div><span className="analysis-live">{live ? `Draw #${payload.drawId} · ${remaining}s remaining` : 'Waiting for a fresh prediction'}</span></section>
       <div className="analysis-layout">
         <nav className="analysis-nav" aria-label="Analysis markets">{markets.map(([id, name]) => {
           const allowed = payload.games.includes(id);
           return <button key={id} disabled={!allowed} aria-pressed={market === id} className={market === id ? 'selected' : ''} onClick={() => setMarket(id)}>{name}<small>{allowed ? 'Included' : 'Not in your plan'}</small></button>;
-        })}<a href="pricing.html">Compare plans →</a></nav>
+        })}<a href="pricing.html">Compare plans</a></nav>
         <section className="analysis-content" aria-label={`${marketName || 'Market'} analysis`}>
-          <article className="content-card analysis-main"><span className="overline">{marketName || 'YOUR MARKETS'}</span><h2>{market === 'rainbow' ? 'Compare all three colors' : 'Current pick analysis'}</h2>
+          <article className="content-card analysis-main"><span className="overline">{marketName || 'Your markets'}</span><h2>{market === 'rainbow' ? 'Compare all three colors' : 'Current pick analysis'}</h2>
             {!live ? <p role="status">Live data is updating. Analysis will appear when the next current prediction is available.</p>
               : !selected?.items.length ? <p>No active pick is available for this market on this draw.</p>
               : <><p className="analysis-explanation">Historical support describes past outcomes, not the probability of winning the next draw. Values use up to 100 completed draws before this prediction.</p>
@@ -96,7 +96,7 @@ export default function AnalysisPage() {
                 <p className="analysis-explanation">Individual number or color values are not the combined chance of a multi-pick winning. High historical support does not establish a future advantage.</p>
               </>}
           </article>
-          {selected && <article className="content-card"><span className="overline">RECENT PREDICTION RESULTS</span><h2>How this market has performed</h2><div className="analysis-metrics"><div><strong>{percent(selected.recentWinRate)}</strong><span>Historical win rate</span></div><div><strong>{selected.wins} / {selected.losses}</strong><span>Wins / losses</span></div><div><strong>{selected.settled}</strong><span>Settled picks in {selected.historyDraws} draws</span></div></div><div className="analysis-results" aria-label="Latest settled results, newest first">{selected.recentResults.map((outcome, index) => <span className={`outcome-badge ${outcome.toLowerCase()}`} key={index}>{outcome}</span>)}</div><p className="analysis-explanation">Newest result first. Skipped picks are excluded from win rate. These results cover published picks, not a replay of the current selection.</p></article>}
+          {selected && <article className="content-card"><h2>How this market has performed</h2><div className="analysis-metrics"><div><strong>{percent(selected.recentWinRate)}</strong><span>Historical win rate</span></div><div><strong>{selected.wins} / {selected.losses}</strong><span>Wins / losses</span></div><div><strong>{selected.settled}</strong><span>Settled picks in {selected.historyDraws} draws</span></div></div><div className="analysis-results" aria-label="Latest settled results, newest first">{selected.recentResults.map((outcome, index) => <span className={`outcome-badge ${outcome.toLowerCase()}`} key={index}>{outcome}</span>)}</div><p className="analysis-explanation">Newest result first. Skipped picks are excluded from win rate. These results cover published picks, not a replay of the current selection.</p></article>}
           <div className="analysis-actions"><a className="btn btn-primary" href="predictions.html">Open predictions</a><a className="btn btn-secondary" href="history.html">Explore history</a></div>
         </section>
       </div>

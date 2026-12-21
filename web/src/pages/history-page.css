@@ -16,9 +16,7 @@
   padding: clamp(24px, 4vw, 46px);
   border-color: color-mix(in srgb, var(--green-bright) 24%, var(--line));
   background:
-    radial-gradient(ellipse at 87% 45%, color-mix(in srgb, var(--green-bright) 16%, transparent), transparent 36%),
-    linear-gradient(120deg, var(--surface), color-mix(in srgb, var(--green-soft) 42%, var(--surface)));
-  box-shadow: var(--history-shadow);
+    var(--surface);
 }
 
 .site .history-dashboard .history-hero::after {
@@ -50,15 +48,14 @@
   z-index: 1;
   min-height: 45px;
   padding-inline: 16px;
-  border-radius: 11px;
+  border-radius: 4px;
 }
 
 .site .history-dashboard .history-filter-panel {
   padding: clamp(17px, 2.4vw, 25px);
   border-color: color-mix(in srgb, var(--green-bright) 16%, var(--line));
-  border-radius: 18px;
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 12px 32px rgba(8, 24, 17, .05);
 }
 
 .site .history-dashboard .history-toolbar h2 {
@@ -77,7 +74,7 @@
 .site .history-dashboard .history-select-label select {
   min-height: 44px;
   border-color: var(--line);
-  border-radius: 11px;
+  border-radius: 4px;
   background: var(--page);
 }
 
@@ -101,18 +98,17 @@
   flex: 0 0 auto;
   padding: 7px 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--muted);
   background: var(--page);
   font: inherit;
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
   font-weight: 750;
   cursor: pointer;
   transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease;
 }
 
 .site .history-dashboard .history-market-shortcuts button:hover {
-  transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--green-bright) 45%, var(--line));
   color: var(--ink);
 }
@@ -121,7 +117,6 @@
   border-color: var(--green);
   color: #fff;
   background: var(--green);
-  box-shadow: 0 5px 13px color-mix(in srgb, var(--green) 22%, transparent);
 }
 
 .site .history-dashboard .history-market-shortcuts button:focus-visible,
@@ -133,9 +128,8 @@
 .site .history-dashboard .history-simulator,
 .site .history-dashboard .daily-streak-history {
   border-color: var(--line);
-  border-radius: 18px;
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 12px 32px rgba(8, 24, 17, .05);
 }
 
 .site .history-dashboard .history-simulator > summary,
@@ -146,7 +140,6 @@
 .site .history-dashboard .history-simulator summary strong,
 .site .history-dashboard .daily-streak-toggle strong {
   color: var(--ink);
-  letter-spacing: -.035em;
 }
 
 .site .history-dashboard .history-summary {
@@ -161,22 +154,18 @@
   justify-content: flex-end;
   padding: 19px;
   border-color: var(--line);
-  border-radius: 16px;
+  border-radius: 6px;
   background:
-    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--green-bright) 10%, transparent), transparent 48%),
     var(--surface);
-  box-shadow: 0 10px 24px rgba(8, 24, 17, .045);
   transition: transform .18s ease, border-color .18s ease;
 }
 
 .site .history-dashboard .summary-card:hover {
-  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--green-bright) 38%, var(--line));
 }
 
 .site .history-dashboard .summary-card > span {
-  font-size: var(--text-xs, 11px);
-  letter-spacing: .02em;
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .summary-card strong {
@@ -192,7 +181,7 @@
 }
 
 .site .history-dashboard .summary-card small {
-  font-size: var(--text-xs, 10px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .history-record-strip {
@@ -202,9 +191,8 @@
   gap: 12px 24px;
   overflow: hidden;
   border-color: color-mix(in srgb, var(--green-bright) 24%, var(--line));
-  border-radius: 18px;
+  border-radius: 6px;
   background:
-    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--green-bright) 11%, transparent), transparent 42%),
     color-mix(in srgb, var(--surface-soft) 65%, var(--surface));
 }
 
@@ -218,7 +206,6 @@
 .site .history-dashboard .history-record-strip h2 {
   margin: 8px 0 0;
   font-size: clamp(28px, 4vw, 43px);
-  letter-spacing: -.055em;
 }
 
 .site .history-dashboard .history-record-strip h2 small {
@@ -234,7 +221,6 @@
   place-items: center;
   border-radius: 50%;
   background: conic-gradient(var(--history-win) var(--history-rate), var(--line) 0);
-  box-shadow: 0 7px 18px rgba(8, 24, 17, .08);
 }
 
 .site .history-dashboard .history-rate-ring::before {
@@ -250,14 +236,14 @@
   position: relative;
   color: var(--ink);
   font-size: 16px;
-  font-weight: 850;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .site .history-dashboard .history-record-strip > p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   text-align: right;
 }
 
@@ -279,7 +265,7 @@
 .site .history-dashboard .history-record-counts {
   grid-column: 1 / -1;
   gap: 8px 20px;
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .history-record-counts span:first-child {
@@ -295,11 +281,9 @@
 .site .history-dashboard .market-analytics {
   overflow: hidden;
   border-color: var(--line);
-  border-radius: 20px;
+  border-radius: 6px;
   background:
-    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--green-bright) 7%, transparent), transparent 38%),
     var(--surface);
-  box-shadow: var(--history-shadow);
 }
 
 .site .history-dashboard .analytics-heading {
@@ -321,18 +305,17 @@
   overflow: hidden;
   padding: 17px;
   border-color: var(--line);
-  border-radius: 15px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--surface-soft) 46%, var(--surface));
   transition: transform .18s ease, border-color .18s ease;
 }
 
 .site .history-dashboard .market-analytics-card:hover {
-  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--green-bright) 38%, var(--line));
 }
 
 .site .history-dashboard .analytics-card-top strong {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .site .history-dashboard .analytics-card-top > span {
@@ -357,17 +340,17 @@
 
 .site .history-dashboard .analytics-counts {
   gap: 7px 11px;
-  font-size: var(--text-xs, 10px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .market-analytics-card > p {
   margin: 12px 0 5px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 4px;
   color: var(--ink);
   background: var(--surface);
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .market-analytics-card > small {
@@ -377,18 +360,16 @@
 .site .history-dashboard .history-panel {
   padding: clamp(16px, 2.7vw, 28px);
   border-color: var(--line);
-  border-radius: 20px;
+  border-radius: 6px;
   background:
-    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--green-bright) 5%, transparent), transparent 38%),
     var(--surface);
-  box-shadow: var(--history-shadow);
 }
 
 .site .history-dashboard .history-updated {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .history-updated::before {
@@ -411,16 +392,13 @@
 
 .site .history-dashboard .history-draw {
   border-color: var(--line);
-  border-radius: 16px;
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(8, 24, 17, .045);
   transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 
 .site .history-dashboard .history-draw:hover {
-  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--green-bright) 34%, var(--line));
-  box-shadow: 0 13px 30px rgba(8, 24, 17, .09);
 }
 
 .site .history-dashboard .draw-heading {
@@ -435,7 +413,7 @@
 }
 
 .site .history-dashboard .draw-heading time {
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .draw-pending-label {
@@ -454,12 +432,11 @@
 }
 
 .site .history-dashboard .actual-label span {
-  font-size: var(--text-2xs, 9px);
-  letter-spacing: .1em;
+  font-size: var(--text-2xs, 12px);
 }
 
 .site .history-dashboard .actual-label strong {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .site .history-dashboard .ball-list {
@@ -495,12 +472,12 @@
 
 .site .history-dashboard .market-history-name strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .site .history-dashboard .market-pick {
   color: var(--muted);
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard .outcome-badge {
@@ -508,10 +485,9 @@
   justify-content: center;
   padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: var(--text-2xs, 9px);
-  font-weight: 900;
-  letter-spacing: .045em;
+  border-radius: 4px;
+  font-size: var(--text-2xs, 12px);
+  font-weight: 700;
   text-align: center;
 }
 
@@ -567,7 +543,7 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -582,7 +558,7 @@
 
 .site .history-dashboard .history-skeleton-card :is(.history-skeleton-heading span, .history-skeleton-result > span, .history-skeleton-result i, .history-skeleton-markets span) {
   display: block;
-  border-radius: 999px;
+  border-radius: 4px;
   background: linear-gradient(100deg, var(--surface-soft) 20%, color-mix(in srgb, var(--green-bright) 16%, var(--surface-soft)) 45%, var(--surface-soft) 70%);
   background-size: 220% 100%;
   animation: history-skeleton-shimmer 1.5s ease-in-out infinite;
@@ -620,7 +596,7 @@
 
 .site .history-dashboard .history-skeleton-markets span {
   height: 35px;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .site .history-dashboard .history-error {
@@ -638,7 +614,7 @@
 .site .history-dashboard .history-error .text-button {
   min-height: 40px;
   border: 1px solid color-mix(in srgb, var(--green) 30%, var(--line));
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface);
 }
 
@@ -660,9 +636,9 @@
 .site .history-dashboard .history-disclaimer {
   padding: 13px 15px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
-  font-size: var(--text-xs, 11px);
+  font-size: var(--text-xs, 13px);
 }
 
 .site .history-dashboard :is(.daily-streak-history, .history-simulator) :is(input, select, button):focus-visible {
@@ -743,7 +719,7 @@
   .site .history-dashboard .history-hero {
     min-height: 0;
     padding: 22px 19px 25px;
-    border-radius: 18px;
+    border-radius: 6px;
   }
 
   .site .history-dashboard .history-hero h1 {
@@ -778,7 +754,7 @@
   .site .history-dashboard .summary-card {
     min-height: 105px;
     padding: 13px;
-    border-radius: 13px;
+    border-radius: 6px;
   }
 
   .site .history-dashboard .summary-card strong {

@@ -4,8 +4,7 @@
  * tokens in emmy-bet.css (.cinematic-site) and pages/home-light.css (.home-site).
  */
 .site:not(.dark-theme) .calculator-total { color: var(--green); }
-.site:not(.dark-theme) :is(.calculator-input-note, .calculator-table thead th) { color: var(--muted); }
-.site:not(.dark-theme) .time-hero .overline { color: #f0cd80; }   /* the banner stays dark in both themes */
+.site:not(.dark-theme) :is(.calculator-input-note, .calculator-table thead th) { color: var(--muted); }   /* the banner stays dark in both themes */
 .site:not(.dark-theme) .countdown-live.is-live { color: var(--green) !important; }
 .site:not(.dark-theme) .prediction-clean-layout .prediction-countdown.is-final .countdown-display { color: #be123c; }
 
@@ -15,16 +14,6 @@
   color: #fff;
   background: var(--green);
 }
-
-/* Win, draw and loss marks carry white letters. */
-.site:not(.dark-theme) :is(.rfx-form-w, .vf-form-w) { background: #15713f; }
-.site:not(.dark-theme) :is(.rfx-form-d, .vf-form-d) { background: #56635b; }
-.site:not(.dark-theme) :is(.rfx-form-l, .vf-form-l) { background: #b9352d; }
-
-/* Deeper balls, so the white number stands out from the shine. */
-.site:not(.dark-theme) .ball-number.ball-red { --ball: #c2332b; --ball-light: #cb463c; --ball-dark: #861d17; }
-.site:not(.dark-theme) .ball-number.ball-blue { --ball: #1f62bd; --ball-light: #3575cc; --ball-dark: #123c7c; }
-.site:not(.dark-theme) .ball-number.ball-green { --ball: #137a46; --ball-light: #1d824d; --ball-dark: #0a4a2a; }
 
 /* Not available yet, but still readable. */
 .site:not(.dark-theme) .rfx-fixture-nav-buttons button:disabled { border-color: var(--line); color: var(--muted); background: var(--surface-soft); opacity: 1; }

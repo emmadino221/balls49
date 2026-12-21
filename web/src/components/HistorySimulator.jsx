@@ -36,7 +36,7 @@ export default function HistorySimulator() {
     finally { if (!request.signal.aborted) setBusy(false); }
   }
   return <details className="history-simulator content-card">
-    <summary><span><span className="overline">REPLAY YOUR HISTORY</span><strong>Stake simulator</strong><small>Choose a game. See how your stake would have progressed.</small></span><span aria-hidden="true">+</span></summary>
+    <summary><span><strong>Stake simulator</strong><small>Choose a game. See how your stake would have progressed.</small></span><span aria-hidden="true">+</span></summary>
     <div className="simulator-body">
       <form onSubmit={run} className="simulator-form">
         <label>Game<select disabled={busy} value={game} onChange={e => { setGame(e.target.value); setMode('fixed'); }}>{simulationGames.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
@@ -50,7 +50,7 @@ export default function HistorySimulator() {
       <p className="simulator-note">Replays oldest to newest. Flat staking uses the entered amount per selection on every played draw, without increasing after losses. Multi-selection games multiply that amount by the selection count. Skipped draws cost nothing. Recovery modes reset after a recorded win; skips preserve the sequence. Uses current odds. No sniper, summary gates, rollover, stop limits or live bets.</p>
       {error && <p role="alert" className="simulator-warning">{error}</p>}
       {report && <section aria-label="Simulation results">
-        <header className="simulator-report-heading"><div><span className="overline">SIMULATION SNAPSHOT</span><h2>{report.game}</h2><p>{cash(report.base)} base / {report.odds.toFixed(2)} odds / {report.available} available draws / {report.mode === 'flat' ? 'Flat stake per selection' : report.mode === 'accumulating' ? 'Accumulating profit' : report.mode === '1.4' ? '1.4x progression' : 'Standard recovery'}</p></div><div className={`simulator-net ${report.net < 0 ? 'negative' : ''}`}><span>Net profit / loss</span><strong>{cash(report.net)}</strong></div></header>
+        <header className="simulator-report-heading"><div><h2>{report.game}</h2><p>{cash(report.base)} base / {report.odds.toFixed(2)} odds / {report.available} available draws / {report.mode === 'flat' ? 'Flat stake per selection' : report.mode === 'accumulating' ? 'Accumulating profit' : report.mode === '1.4' ? '1.4x progression' : 'Standard recovery'}</p></div><div className={`simulator-net ${report.net < 0 ? 'negative' : ''}`}><span>Net profit / loss</span><strong>{cash(report.net)}</strong></div></header>
         {report.stop && <p role="status" className="simulator-warning">{report.stop} Totals below cover only the replayed rows.</p>}
         {report.range !== 'all' && report.available < Number(report.range) && <p className="simulator-warning">Only {report.available} of the requested {report.range} draws are stored. Older deleted history cannot be replayed.</p>}
         <div className="simulator-metrics">{[['Total staked',cash(report.staked)],['Total returns',cash(report.returned)],['Largest draw stake',cash(report.largest)],['Maximum drawdown',cash(report.maxDrawdown)],['Starting funds needed',cash(report.funding)],['Worst losing streak',`${report.worst} losses`]].map(([label,value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>

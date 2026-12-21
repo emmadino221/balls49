@@ -27,13 +27,13 @@ export default function LoginPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout mode="login" eyebrow="MEMBER ACCESS" title="Sign in to your account" description="Pick up where you left off and view the plan access attached to your account.">
+  return <AuthLayout mode="login" title="Log in" description="Pick up where you left off and view the plan access attached to your account.">
     <form className="auth-form auth-form-professional" onSubmit={submit}>
       <label htmlFor="login-email">Email address</label>
       <input id="login-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
       <label htmlFor="login-password">Password</label>
       <input id="login-password" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
-      <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Log in'}</button>
       {message && <p className="auth-feedback" role="alert">{message}</p>}
       <p className="auth-password-hint">Need to verify your email? <a href="verify-email.html">Enter or request a code</a>.</p>
     </form>

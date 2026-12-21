@@ -35,7 +35,7 @@ export default function OwnerAssistant({ users = [] }) {
 
   const granted = new Set((data?.members || []).map(m => m.email));
   return <>
-    <div className="owner-section-title"><span className="overline">AI ASSISTANT</span><h3>Member assistant</h3>
+    <div className="owner-section-title"><h3>Member assistant</h3>
       <p>A chat on every page that answers questions and suggests when to play or wait, using the prediction history, gap and time analysis, AI Optimize and each member's own automation and journal. You always have it. Members get it only when you turn it on for them.</p></div>
     {notice && <div className="owner-notice" role="status">{notice}<button type="button" aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
     {!data ? <div className="owner-empty">Loading the assistant…</div> : <>

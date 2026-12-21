@@ -3,7 +3,7 @@ import './privacy.css';
 
 export default function TermsPage() {
   return <main className="page-wrap privacy-page">
-    <header className="page-intro"><span className="overline">EMMYBET BACKUPS</span><h1>Backup Terms of Service</h1><p>Conditions for authorized use of our administrative backup application.</p><p>Last updated: 30 October 2026</p></header>
+    <header className="page-intro"><h1>Backup Terms of Service</h1><p>Conditions for authorized use of our administrative backup application.</p><p>Last updated: 30 October 2026</p></header>
     <article className="content-card privacy-content">
       <section><h2>About these terms</h2><p>EmmyBet Backups is operated by the Emmy-Bet website owner to store and recover service data using encrypted application backups in Google Drive. These terms apply to authorized operators of that backup tool. They do not set subscription prices, payment rules, or betting terms for the public prediction service.</p><p>By connecting a Google account or operating the backup tool, you agree to these terms. If you do not agree, do not connect an account or operate the tool.</p></section>
       <section><h2>Authorized use</h2><p>Only the owner and operators expressly authorized by the owner may configure, access, or restore backups. You must have authority to use the connected Google account and process the information being backed up. Do not use the tool to access another person's data without permission, distribute credentials, or interfere with the service.</p></section>

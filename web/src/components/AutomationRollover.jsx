@@ -73,7 +73,7 @@ export default function AutomationRollover({ control, draft, onChange, onSave, d
   return <section className="ro-panel" aria-labelledby="ro-title">
     <div className="ro-stage">
       <div className="ro-head">
-        <div><span className="overline">SPECIAL MARKET</span><h2 id="ro-title">BetZero Single Number Rollover</h2>
+        <div><h2 id="ro-title">BetZero Single Number Rollover</h2>
           <p>The saved 1-Number BetZero Lab selection at {ODDS.toFixed(2)}: it wins when that number does not come out. Every eligible prediction can start a run. Each win rolls the whole return into the next draw until the window ends.</p></div>
         <span className={`ro-phase is-${r.phase.toLowerCase()}`}><i aria-hidden="true" />{run ? `Draw ${Math.min(run.played + 1, run.length)} of ${run.length}` : PHASE[r.phase] || r.phase}</span>
       </div>
@@ -94,7 +94,7 @@ export default function AutomationRollover({ control, draft, onChange, onSave, d
     </div>
 
     <form className="content-card ro-settings" onSubmit={e => { e.preventDefault(); onSave(); }}>
-      <div className="automation-section-title"><div><span className="overline">YOUR ROLLOVER</span><h2>Rollover settings</h2></div></div>
+      <div className="automation-section-title"><div><h2>Rollover settings</h2></div></div>
       {draftStale && <p className="automation-help">The session has changed since this form loaded. Reload saved settings on the Settings tab before saving.</p>}
       <fieldset disabled={disabled}>
         <label className="automation-check"><input type="checkbox" checked={!!settings.enabled} onChange={e => set('enabled', e.target.checked)} /><strong>Play BetZero Single Number Rollover</strong></label>
@@ -123,7 +123,7 @@ export default function AutomationRollover({ control, draft, onChange, onSave, d
       <p className="automation-help">Saving also saves the rest of this page's settings, and only works while automation is stopped. Changing these settings starts the rollover over from the base stake. Draws where BetZero Single has no valid Lab number are not bet but count toward the window. Every bet can lose; a loss loses the whole rolled amount.</p>
     </form>
 
-    <section className="content-card automation-history"><div className="automation-section-title"><div><span className="overline">PAST RUNS</span><h2>Rollover runs</h2></div><span className="automation-caption">Latest {r.history.length} &middot; newest first</span></div>
+    <section className="content-card automation-history"><div className="automation-section-title"><div><h2>Rollover runs</h2></div><span className="automation-caption">Latest {r.history.length} &middot; newest first</span></div>
       {!r.history.length ? <div className="automation-empty"><h3>No runs yet</h3><p>Runs appear here once the rollover has played.</p></div>
         : <div className="automation-table" tabIndex="0" role="region" aria-label="Rollover runs"><table><thead><tr><th>Draws</th><th>Number</th><th>Window</th><th>Started with</th><th>Collected</th><th>Profit</th><th>Result</th></tr></thead>
           <tbody>{r.history.map(h => <tr key={`${h.start}-${h.end}`}><td data-label="Draws">#{h.start}–#{h.end}</td><td data-label="Number">{h.number ? <i className={`ba-ball is-sm is-${ballColor(h.number)}`}>{h.number}</i> : '--'}</td><td data-label="Window">{h.played} of {h.length}</td><td data-label="Started with">{money(h.stakeStart)}</td><td data-label="Collected">{money(h.collected)}</td><td data-label="Profit" className={h.profit > 0 ? 'ba-pos' : h.profit < 0 ? 'ba-neg' : ''}>{money(h.profit)}</td><td data-label="Result"><span className={`outcome-badge ${h.result === 'COMPLETE' ? 'win' : h.result === 'LOST' ? 'loss' : 'pending'}`}>{RESULT[h.result] || h.result}</span></td></tr>)}</tbody></table></div>}

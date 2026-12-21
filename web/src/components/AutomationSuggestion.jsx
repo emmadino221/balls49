@@ -34,7 +34,7 @@ export default function AutomationSuggestion({ control, disabled, onSaved, onUse
     } catch(e) { setError(e.message); setPreview(null); } finally { setLoading(false); }
   }
   return <section className="content-card automation-suggestion">
-    <span className="overline">FOR AUTOMATION MEMBERS</span><h2>Suggested strategies</h2>
+    <h2>Suggested strategies</h2>
     <p>Choose one or more games. Preview the complete entry, pause and recovery plan before saving.</p>
     {locked && lockReason && <div className="automation-warning" role="status"><p>{lockReason}</p>{control.controller !== 'website' && onUseWebsite && <button type="button" className="btn btn-primary" disabled={disabled} onClick={onUseWebsite}>Use website control</button>}</div>}
     {saved && <div className="automation-notice" role="status"><strong>{saved.request.autoUpdate?'Auto strategy: ON':'Auto strategy: OFF'}</strong><p>{saved.message}</p>{saved.capital !== null && <p>Allocated capital: {money(saved.capital)} · Available after settled bets: {money(saved.available)}</p>}<p>{saved.plans.map(p => `${p.name}: ${money(p.base)} per selection${p.key === 'bet49' ? ` (${saved.request.bet49ProfitMode === 'accumulating' ? 'accumulating' : 'same'} profit)` : ''}`).join(' · ')}</p>{saved.needsReview && <p>Review and reapply a plan before starting.</p>}</div>}

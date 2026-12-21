@@ -37,7 +37,6 @@ export default function BetZeroSingleGapPreview({ records, level, loading, autoR
     finally { lock.current = false; setBusy(false); }
   }
   return <section className="content-card gap-suggestion">
-    <span className="overline">BETZERO SINGLE HISTORY</span>
     <h2>Estimate its own playing window</h2>
     <p>Uses BetZero Single WIN/LOSS results only. A win means its selected number was absent. Selected win level: {level}.</p>
     <button type="button" className="btn btn-primary" disabled={loading || busy} onClick={calculate}>Calculate playing window</button>

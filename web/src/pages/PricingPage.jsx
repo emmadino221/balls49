@@ -25,8 +25,7 @@ export default function PricingPage() {
   return (
     <main className="page-wrap pricing-page">
       <section className="page-intro pricing-intro">
-        <span className="overline">PLANS &amp; PRICING</span>
-        <h1>Choose the access that fits you.</h1>
+        <h1>Plans and pricing</h1>
         <p>Start with one free market, choose Premium markets, or get all predictions with Elite.</p>
       </section>
 
@@ -37,7 +36,7 @@ export default function PricingPage() {
 
       <section className="pricing-grid pricing-plan-grid" aria-label="Subscription plans">
         <article className="price-card pricing-free-card">
-          <div className="section-kicker">FREE TRIAL</div>
+          <div className="section-kicker">Free trial</div>
           <div className="price">Free</div>
           <p className="plan-card-summary">Try one market and learn how each prediction works.</p>
           <ul><li>Choose one market for each draw</li><li>Prediction appears in the final 10 seconds</li><li>Prediction guide and public history</li></ul>
@@ -45,7 +44,7 @@ export default function PricingPage() {
         </article>
 
         <article className="price-card pricing-premium-card">
-          <div className="section-kicker">PREMIUM</div>
+          <div className="section-kicker">Premium, monthly</div>
           <div className="price">{naira(pricePerGame)}<small>/ game / 30 days</small></div>
           <p className="plan-card-summary">Choose monthly markets. Your total updates below. Need every market for one week? See Weekly Premium.</p>
           <fieldset className="pricing-game-picker">
@@ -57,7 +56,7 @@ export default function PricingPage() {
         </article>
 
         <article className="price-card">
-          <div className="section-kicker">PREMIUM · WEEKLY</div>
+          <div className="section-kicker">Premium, weekly</div>
           <div className="price">{naira(weeklyPricePerGame)}<small>/ selected game / 7 days</small></div>
           <p className="plan-card-summary">Choose the prediction markets you want for one week.</p>
           <fieldset className="pricing-game-picker">
@@ -69,14 +68,14 @@ export default function PricingPage() {
         </article>
 
         <article className="price-card pricing-elite-card">
-          <div className="section-kicker">ELITE · ALL ACCESS</div>
+          <div className="section-kicker">Elite</div>
           <div className="price">{naira(80000)}<small>/ 30 days</small></div>
           <p className="plan-card-summary">Every prediction market in one monthly plan.</p>
           <ul><li>All six prediction markets included</li><li>Predictions available as soon as they are generated</li><li>Elite Telegram access entitlement</li><li>Save {naira(28000)} vs. six separate Premium games</li></ul>
           <a className="btn btn-primary" href="signup.html">Create account to request Elite</a>
         </article>
         <article className="price-card">
-          <div className="section-kicker">ELITE + EXTENSION · ALL ACCESS</div>
+          <div className="section-kicker">Elite with extension</div>
           <div className="price">{naira(120000)}<small>/ 30 days</small></div>
           <p className="plan-card-summary">All predictions plus browser extension automation in one monthly plan.</p>
           <ul><li>All six prediction markets included</li><li>Browser extension and connected automation dashboard</li><li>Game, stake, progression and session controls</li><li>Owner approval and extension key included</li><li>An optional daily loss limit you can tick in the extension to pause automation for the day</li></ul>

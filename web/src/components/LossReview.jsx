@@ -67,7 +67,7 @@ export default function LossReview({ since, fromDraw = null, refresh = 0, onRule
 
   return <section className="md" aria-labelledby="lr-title">
     <div className="md-head">
-      <div><span className="overline">LOSS REVIEW · SINCE THE NEW RULES</span><h2 id="lr-title">Why we lost</h2>
+      <div><h2 id="lr-title">Why we lost</h2>
         <p>For every losing pick: what the draw did, and what the situation was just before it. Every situation is also kept for wins, so we can see whether we really lose more often in it, or whether it happens just as often when we win.</p></div>
       <label className="lr-select">Market <select value={market} onChange={e => setMarket(e.target.value)}>
         {MARKETS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

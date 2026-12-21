@@ -213,12 +213,12 @@ export default function LiveDraws({ onNewDraw }) {
 
   return <section className="md ld" aria-labelledby="ld-title">
     <div className="ld-top">
-      <div><span className="overline">LIVE · UPDATES AFTER EVERY DRAW</span><h2 id="ld-title">Draw clock and latest draws</h2>
+      <div><h2 id="ld-title">Draw clock and latest draws</h2>
         <p>The next draw's picks, the draws that came out, and the analysis below all refresh on their own after each draw.</p></div>
       <div className={`ld-clock${secondsLeft !== null && secondsLeft <= 10 ? ' is-final' : ''}`} aria-label="Time left until the next draw">
         <span>{clock ? `Next draw #${clock.drawId}` : 'Waiting for the live clock…'}</span>
         <strong aria-live="off">{countdown(secondsLeft)}</strong>
-        <small className={live ? 'is-live' : ''}><i />{live ? 'LIVE' : 'CONNECTING'}</small>
+        <small className={live ? 'is-live' : ''}><i />{live ? 'Live' : 'Connecting'}</small>
       </div>
     </div>
     <div className="ld-picks" aria-labelledby="ld-picks-title">

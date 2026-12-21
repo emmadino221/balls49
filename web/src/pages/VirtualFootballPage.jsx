@@ -473,15 +473,14 @@ export default function VirtualFootballPage({ showResults = false }) {
   return <main className="page-wrap resource-page vf-page">
     <section className="vf-hero">
       <div className="vf-hero-copy">
-        <span className="vf-eyebrow"><i aria-hidden="true" /> Virtual football · {showResults ? 'Results archive' : 'Match center'}</span>
-        <h1>{showResults ? <>Virtual results.<br /><span>Reported scores.</span></> : <>Every match.<br /><span>One clear view.</span></>}</h1>
+        <h1>{showResults ? 'Virtual football results' : 'Virtual football'}</h1>
         <p>{showResults
           ? 'Review completed virtual fixtures and the scores reported by the match feed.'
           : 'Each round: two qualifying Over 1.5 picks or skip, one Over 2.5 at 50% confidence or more, one Under 1.5, one GG, one NG and one winner with selection odds above 1.70.'}</p>
         <a className="vf-hero-link" href={showResults ? 'virtual-football.html' : 'virtual-results.html'}>
-          {showResults ? 'Back to match predictions' : 'View reported results'} <span aria-hidden="true">→</span>
+          {showResults ? 'Back to match predictions' : 'View reported results'}
         </a>
-        <a className="vf-hero-link" href="virtual-automation.html">Control your virtual bot <span aria-hidden="true">→</span></a>
+        <a className="vf-hero-link" href="virtual-automation.html">Control your virtual bot</a>
       </div>
       <aside className="vf-board" aria-label={showResults ? 'Round record by market' : 'Current round by market'}>
         <div className="vf-board-head">
@@ -497,7 +496,7 @@ export default function VirtualFootballPage({ showResults = false }) {
             </ul>
           : <p className="vf-board-wait">{error ? 'The match feed is unavailable right now.' : 'Waiting for the match feed…'}</p>}
         <div className={`vf-board-foot${data && !data.stale ? ' is-live' : ''}`}>
-          <i aria-hidden="true" />{!data ? 'Not connected' : data.stale ? 'Feed may be out of date' : 'Live feed · refreshes every 10 seconds'}
+          <i aria-hidden="true" />{!data ? 'Not connected' : data.stale ? 'Feed may be out of date' : 'Refreshes every 10 seconds'}
         </div>
       </aside>
     </section>
@@ -532,7 +531,7 @@ export default function VirtualFootballPage({ showResults = false }) {
       <section className="vf-fixtures" id="virtual-matches">
         <div className="vf-fixtures-heading">
           <div>
-            <span className="vf-section-eyebrow">{showResults ? 'COMPLETED FIXTURES' : 'LATEST FROM THE FEED'}</span>
+            
             <h2>{showResults ? 'Reported results' : 'Match predictions'}</h2>
             <p>{showResults
               ? 'Only the picks selected before each round: up to two for Over 1.5 and one each for Over 2.5, Under 1.5, GG, NG and Win. Older results without saved selections are excluded.'
@@ -624,7 +623,7 @@ export default function VirtualFootballPage({ showResults = false }) {
       {!showResults && roundTable.length > 0 && <section className="vf-fixtures vf-round">
         <div className="vf-fixtures-heading">
           <div>
-            <span className="vf-section-eyebrow">FULL ROUND</span>
+            
             <h2>{latestRound.week} at a glance</h2>
             <p>What the models say about every fixture in this round. Only the highlighted rows are our picks; the rest are shown so you can see how the picks compare.</p>
           </div>
@@ -636,11 +635,11 @@ export default function VirtualFootballPage({ showResults = false }) {
       {!showResults && lastRound.length > 0 && <section className="vf-fixtures vf-last-round">
         <div className="vf-fixtures-heading">
           <div>
-            <span className="vf-section-eyebrow">LATEST RESULTS</span>
+            
             <h2>{lastRound[0].week} final scores</h2>
             <p>The round that just finished, with the outcome of each pick we published for it.</p>
           </div>
-          <a className="vf-fixture-count" href="virtual-results.html">All results →</a>
+          <a className="vf-fixture-count" href="virtual-results.html">All results</a>
         </div>
         <div className="vf-result-grid">{lastRound.map(match => <ResultTile key={match.id} match={match} />)}</div>
       </section>}

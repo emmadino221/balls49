@@ -59,20 +59,19 @@ export default function AccountPage() {
 
   return <main className="page-wrap account-page">
     <section className="page-intro account-intro">
-      <span className="overline">YOUR ACCOUNT</span>
-      <h1>{account ? `Welcome${account.name ? `, ${account.name}` : ' back'}.` : 'Your membership, at a glance.'}</h1>
+      <h1>{account ? `Welcome${account.name ? `, ${account.name}` : ' back'}` : 'Your account'}</h1>
       <p>Plan access, available markets, and your next steps in one place.</p>
     </section>
 
     {state.loading && <section className="content-card" role="status">Loading your account...</section>}
     {state.error && <section className="content-card"><h2>Unable to load your account</h2><p role="alert">{state.error}</p><button className="btn btn-secondary" onClick={() => setRefresh(value => value + 1)}>Try again</button></section>}
     {state.signedOut && <section className="content-card"><h2>Sign in to see your membership</h2><p>Your account details are visible only after you sign in.</p><div className="account-actions"><a className="btn btn-primary" href="login.html">Log in</a><a className="btn btn-secondary" href="signup.html">Create an account</a></div></section>}
-    {state.owner && <section className="content-card"><span className="overline">OWNER SESSION</span><h2>Manage your members</h2><p>You are signed in as the owner. Manage approvals and plan previews from your owner controls.</p><a className="btn btn-primary" href="predictions.html">Open owner controls</a></section>}
+    {state.owner && <section className="content-card"><h2>Manage your members</h2><p>You are signed in as the owner. Manage approvals and plan previews from your owner controls.</p><a className="btn btn-primary" href="predictions.html">Open owner controls</a></section>}
 
     {account && <>
       <section className="account-overview" aria-label="Membership overview">
         <article className="content-card account-plan">
-          <div className="account-card-heading"><span className="overline">CURRENT ACCESS</span><span className={`account-status${approved ? ' is-approved' : ''}`}>{status}</span></div>
+          <div className="account-card-heading"><span className="overline">Current access</span><span className={`account-status${approved ? ' is-approved' : ''}`}>{status}</span></div>
           <h2>{tier === 'premium' && account.plan?.period === 'week' ? 'Premium · Weekly' : planNames[tier] || 'Free Trial'}</h2>
           <p>{paid ? 'Your approved markets are ready whenever new predictions arrive.' : 'Choose one market per draw. Your free pick appears in the final 10 seconds.'}</p>
           <div className="account-actions"><a className="btn btn-primary" href={paid ? 'predictions.html' : 'free-trial.html'}>{paid ? 'Open predictions' : 'Open free trial'}</a><a className="btn btn-secondary" href="history.html">View results</a></div>
@@ -93,14 +92,14 @@ export default function AccountPage() {
       </section>
 
       <section className="content-card account-markets">
-        <div className="account-card-heading"><div><span className="overline">YOUR MARKETS</span><h2>{paid ? 'Included in your plan' : 'Explore a free prediction'}</h2></div><a className="account-text-link" href="pricing.html">Compare plans</a></div>
+        <div className="account-card-heading"><div><h2>{paid ? 'Included in your plan' : 'Explore a free prediction'}</h2></div><a className="account-text-link" href="pricing.html">Compare plans</a></div>
         {paid ? <ul className="account-market-list">{available.map(([id, name]) => <li key={id}><span>{name}</span><span className="account-status is-approved">Approved</span></li>)}</ul> : <p>Free Trial lets you select one market on each draw. Premium unlocks selected games; Elite includes every market.</p>}
         {paid && !available.length && <p>No markets are listed for this plan. Contact the owner to review your approval.</p>}
       </section>
 
       <section className="account-next-grid" aria-label="Next steps">
-        <article className="content-card"><span className="overline">{expired ? 'RENEW YOUR ACCESS' : 'PLAN & RENEWAL'}</span><h2>{expired ? 'Ready to return?' : paid ? 'Keep your membership up to date' : 'Ready for more access?'}</h2><p>{expired ? 'Your paid access has ended. Free Trial remains available while you arrange renewal.' : paid ? 'Your current approval remains valid until its expiry date.' : 'Paid access becomes available after the owner approves your chosen plan.'}</p><p>Upgrades and renewals are handled manually. Review the plans, then arrange approval with the owner. This page does not track payment or renewal requests.</p><a className="account-text-link" href="pricing.html">View plans and renewal options →</a></article>
-        <article className="content-card"><span className="overline">MAKE YOURSELF AT HOME</span><h2>Understand each prediction</h2><p>Learn what the labels mean, read past results, and find help when you need it.</p><div className="account-help-links"><a href="guide.html">Read the prediction guide →</a><a href="history.html">Explore prediction history →</a><a href="contact.html">Contact support →</a></div></article>
+        <article className="content-card"><h2>{expired ? 'Ready to return?' : paid ? 'Keep your membership up to date' : 'Ready for more access?'}</h2><p>{expired ? 'Your paid access has ended. Free Trial remains available while you arrange renewal.' : paid ? 'Your current approval remains valid until its expiry date.' : 'Paid access becomes available after the owner approves your chosen plan.'}</p><p>Upgrades and renewals are handled manually. Review the plans, then arrange approval with the owner. This page does not track payment or renewal requests.</p><a className="account-text-link" href="pricing.html">View plans and renewal options</a></article>
+        <article className="content-card"><h2>Understand each prediction</h2><p>Learn what the labels mean, read past results, and find help when you need it.</p><div className="account-help-links"><a href="guide.html">Read the prediction guide</a><a href="history.html">Explore prediction history</a><a href="contact.html">Contact support</a></div></article>
       </section>
     </>}
   </main>;

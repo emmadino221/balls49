@@ -214,14 +214,13 @@ export default function HistoryPage() {
 
   return (
     <main className="page-wrap history-page history-dashboard">
-      {isOwner && <section className="content-card owner-tools" aria-label="Owner history controls"><div className="owner-stats-reset"><div><span className="overline">OWNER CONTROL</span><h2>History streak tracking</h2><p>Restart only the worst losing streak statistic. All draw records, win rates and automation progression are preserved.</p></div><button className="btn btn-secondary" type="button" disabled={resettingStreaks} onClick={resetHistoryStreaks}>{resettingStreaks ? 'Restarting...' : 'Restart history streak tracking'}</button></div>{resetNotice && <p role="status">{resetNotice}</p>}</section>}
+      {isOwner && <section className="content-card owner-tools" aria-label="Owner history controls"><div className="owner-stats-reset"><div><h2>History streak tracking</h2><p>Restart only the worst losing streak statistic. All draw records, win rates and automation progression are preserved.</p></div><button className="btn btn-secondary" type="button" disabled={resettingStreaks} onClick={resetHistoryStreaks}>{resettingStreaks ? 'Restarting...' : 'Restart history streak tracking'}</button></div>{resetNotice && <p role="status">{resetNotice}</p>}</section>}
       <section className="history-hero">
         <div>
-          <span className="overline">BALLS49 · TRANSPARENT TRACK RECORD</span>
           <h1>Prediction history</h1>
           <p>Review recorded picks beside the actual draw. Wins, losses, and skipped markets are included.</p>
           <div className="ball-color-legend" aria-label="Ball color key">
-            <span className="legend-label">BALL COLORS</span>
+            <span className="legend-label">Ball colors</span>
             <ColorTag color="Red" /><ColorTag color="Blue" /><ColorTag color="Green" />
             <span className="legend-special">49 is yellow</span>
           </div>
@@ -273,7 +272,7 @@ export default function HistoryPage() {
       <HistorySimulator />
 
       <DailyStreakHistory markets={markets} />
-      <a className="btn btn-secondary" href="gap-analysis.html">Open visual gap analysis &rarr;</a>
+      <a className="btn btn-secondary" href="gap-analysis.html">Open visual gap analysis</a>
 
       <section className="history-summary" aria-label="History summary">
         <article className="summary-card"><span>Settled picks</span><strong>{summary.settled.toLocaleString()}</strong><small>Within loaded history</small></article>
@@ -283,7 +282,7 @@ export default function HistoryPage() {
       </section>
 
       <section className="history-record-strip" aria-label="Loaded results breakdown">
-        <div className="history-record-overview"><div><span className="overline">YOUR SELECTED RESULTS</span><h2>{summary.rate === null ? '--' : `${summary.rate}%`} <small>of settled picks won</small></h2></div>
+        <div className="history-record-overview"><div><h2>{summary.rate === null ? '--' : `${summary.rate}%`} <small>of settled picks won</small></h2></div>
           <div className="history-rate-ring" role="img" aria-label={summary.rate === null ? 'Win rate unavailable: no settled picks' : `Win rate ${summary.rate} percent`} style={{ '--history-rate': `${summary.rate ?? 0}%` }}><span>{summary.rate === null ? '—' : `${summary.rate}%`}</span></div>
         </div>
         <p>{visiblePredictions.length.toLocaleString()} loaded draws{query.trim() ? ' matching your search' : ''} &middot; {marketFilter === 'all' ? 'All markets' : visibleMarkets[0]?.label}</p>
@@ -297,7 +296,7 @@ export default function HistoryPage() {
       <section className="market-analytics" aria-labelledby="market-analytics-title">
         {streakResetAt && <p role="status">Worst losing streak tracking restarted {new Date(streakResetAt).toLocaleString()}. Only newer draws validated after this reset count toward streaks. Earlier results remain in history.</p>}
         <div className="analytics-heading">
-          <div><span className="overline">RESULTS BY MARKET</span><h2 id="market-analytics-title">Market performance</h2></div>
+          <div><h2 id="market-analytics-title">Market performance</h2></div>
           <p>{drawRange === 'all' ? `All time · ${predictions.length.toLocaleString()} of ${total.toLocaleString()} loaded` : `Last ${drawRange} draws`}{query.trim() ? ' · Search applied' : ''}{marketFilter !== 'all' ? ' · Market filter applied' : ''}</p>
         </div>
         <div className="market-analytics-grid">
@@ -355,7 +354,7 @@ export default function HistoryPage() {
             {visiblePredictions.map((record) => (
               <article className="history-draw" key={record.drawId}>
                 <header className="draw-heading">
-                  <div><span className="draw-id-label">DRAW</span><h3>#{record.drawId}</h3>{record.status === 'PENDING' && <span className="draw-pending-label">LIVE · PENDING</span>}</div>
+                  <div><span className="draw-id-label">DRAW</span><h3>#{record.drawId}</h3>{record.status === 'PENDING' && <span className="draw-pending-label">Pending</span>}</div>
                   <time dateTime={record.drawDate || undefined}>{formatDate(record.drawDate)}</time>
                 </header>
                 <div className="actual-result">

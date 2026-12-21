@@ -150,15 +150,13 @@ export default function CalculatorPage() {
   return (
     <main className="page-wrap calculator-page">
       <section className="page-intro">
-        <span className="overline">MARTINGALE PLANNER</span>
-        <h1>Plan your stake sequence.</h1>
+        <h1>Martingale calculator</h1>
         <p>Estimate a market-specific stake sequence and total exposure. This planner does not place bets or control extension automation.</p>
       </section>
 
       <section className="calculator-layout" aria-label="Martingale calculator">
         <form className="calculator-inputs" onSubmit={event => event.preventDefault()}>
           <div className="calculator-card-heading">
-            <span className="overline">YOUR SETUP</span>
             <h2>Choose a strategy</h2>
           </div>
 
@@ -200,7 +198,6 @@ export default function CalculatorPage() {
 
         <aside className="calculator-summary" aria-live="polite">
           <div className="calculator-card-heading">
-            <span className="overline">SEQUENCE SUMMARY</span>
             <h2>{accumulating ? `${profitMarket === 'hilo' ? 'High / Low' : strategy.label} · accumulating profit` : strategy.label}</h2>
           </div>
           <div className="calculator-total-label">Total risk across {result.calculatedSteps} of {safeSteps} requested {safeSteps === 1 ? 'step' : 'steps'}</div>
@@ -228,7 +225,7 @@ export default function CalculatorPage() {
 
       <section className="calculator-results" aria-labelledby="sequence-heading">
         <div className="calculator-results-heading">
-          <div><span className="overline">STEP-BY-STEP</span><h2 id="sequence-heading">Your sequence</h2></div>
+          <div><h2 id="sequence-heading">Your sequence</h2></div>
           <span className="calculator-odds-chip">{result.odds}× payout odds</span>
         </div>
         <div className="calculator-table-scroll">

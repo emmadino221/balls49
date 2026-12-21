@@ -3,7 +3,7 @@ import './privacy.css';
 
 export default function PrivacyPage() {
   return <main className="page-wrap privacy-page">
-    <header className="page-intro"><span className="overline">EMMYBET BACKUPS</span><h1>Backup privacy policy</h1><p>How our private backup application uses Google Drive and handles recovery data.</p><p>Last updated: 30 October 2026</p></header>
+    <header className="page-intro"><h1>Backup privacy policy</h1><p>How our private backup application uses Google Drive and handles recovery data.</p><p>Last updated: 30 October 2026</p></header>
     <article className="content-card privacy-content">
       <section><h2>Who operates this application</h2><p>EmmyBet Backups is operated by the Emmy-Bet website owner to protect the service at predictions.emmyfxchart.com. It is an administrative backup tool. Website visitors do not need to connect their Google accounts. This policy covers the backup application and its Google Drive access.</p></section>
       <section><h2>Google data and permissions</h2><p>The owner authorizes Google Drive access through Google sign-in using rclone. The connection requests the drive.file permission to create, read, update, and delete the files and folders created by this application, including backup archives. It is not intended to access unrelated Drive documents, Gmail, or contacts.</p><p>Google issues access and refresh tokens for this connection. These credentials are stored in the VPS's rclone configuration for authorized backup operations. The backup application does not receive the owner's Google password.</p></section>
