@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
+import HomeHero, { DrawTicker } from '../components/HomeHero.jsx';
+import { NextMatch, NumberChart, TrialBand, useSeen } from '../components/HomeSections.jsx';
 import TeamCrest from '../components/TeamCrest.jsx';
 import './home-page.css';
 
@@ -45,7 +47,7 @@ function useFixtures() {
   useEffect(() => {
     let active = true;
     apiRequest('/public-football?league=PL')
-      .then(body => { if (active) setFixtures((body.upcoming || []).slice(0, 6)); })
+      .then(body => { if (active) setFixtures((body.upcoming || []).slice(0, 7)); })
       .catch(() => { if (active) setFixtures([]); });
     return () => { active = false; };
   }, []);
@@ -69,6 +71,7 @@ function LatestDraws({ draws }) {
 }
 
 function MarketRecord({ draws }) {
+  const [ref, seen] = useSeen();
   const rows = MARKETS.map(([id, name]) => {
     const outcomes = (draws || []).map(draw => draw.result?.[id]);
     const won = outcomes.filter(outcome => outcome === 'WIN').length, lost = outcomes.filter(outcome => outcome === 'LOSS').length;
@@ -76,12 +79,12 @@ function MarketRecord({ draws }) {
   });
   return <section className="home-block" aria-labelledby="home-record">
     <div className="home-block-head"><h2 id="home-record">Our picks, last {draws?.length || DRAWS_COUNTED} draws</h2><a href="record.html">Full record</a></div>
-    <table className="home-table">
+    <table ref={ref} className={`home-table${seen && draws ? ' is-seen' : ''}`}>
       <thead><tr><th scope="col">Market</th><th scope="col" className="is-number">Won</th><th scope="col" className="is-number">Lost</th><th scope="col" className="is-number">Win rate</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}>
         <th scope="row">{row.name}</th>
         <td className="is-number">{draws ? row.won : '–'}</td><td className="is-number">{draws ? row.lost : '–'}</td>
-        <td className="is-number"><strong>{row.rate === null ? '–' : `${row.rate}%`}</strong></td>
+        <td className="is-number"><span className="home-rate" style={{ '--rate': `${row.rate ?? 0}%` }}><i aria-hidden="true" /><strong>{row.rate === null ? '–' : `${row.rate}%`}</strong></span></td>
       </tr>)}</tbody>
     </table>
     <p className="home-note">Markets pay different odds, so a high win rate does not mean a profit.</p>
@@ -91,7 +94,7 @@ function MarketRecord({ draws }) {
 function Fixtures({ fixtures }) {
   if (fixtures && !fixtures.length) return null;
   return <section className="home-block" aria-labelledby="home-fixtures">
-    <div className="home-block-head"><h2 id="home-fixtures">Next Premier League matches</h2><a href="football.html">All leagues</a></div>
+    <div className="home-block-head"><h2 id="home-fixtures">Premier League predictions</h2><a href="football.html">All leagues</a></div>
     <table className="home-table home-fixtures">
       <thead><tr><th scope="col">Kick-off</th><th scope="col">Match</th><th scope="col" className="is-number">Home</th><th scope="col" className="is-number">Draw</th><th scope="col" className="is-number">Away</th></tr></thead>
       <tbody>{fixtures ? fixtures.map(match => {
@@ -109,22 +112,23 @@ function Fixtures({ fixtures }) {
 export default function HomePage() {
   const draws = useDraws();
   const fixtures = useFixtures();
-  return <main className="home-page page-container">
-    <header className="home-intro">
-      <h1>49ja and football predictions, with every result on record</h1>
-      <p>We publish a pick for each 49ja market before the draw, then mark it won or lost. Check how we have done before you follow anything.</p>
-      <div className="home-actions">
-        <a className="btn btn-primary" href="predictions.html">See 49ja predictions</a>
-        <a className="btn btn-secondary" href="football.html">See football predictions</a>
-      </div>
-    </header>
-    <div className="home-columns"><LatestDraws draws={draws} /><MarketRecord draws={draws} /></div>
-    <div className="home-columns">
-      <Fixtures fixtures={fixtures} />
-      <section className="home-block" aria-labelledby="home-tools">
-        <div className="home-block-head"><h2 id="home-tools">Tools and help</h2></div>
-        <ul className="home-links">{GUIDES.map(([href, name, text]) => <li key={href}><a href={href}>{name}</a><span>{text}</span></li>)}</ul>
-      </section>
+  return <main>
+    <HomeHero draws={draws} />
+    <DrawTicker draws={draws} />
+    <div className="home-page page-container">
+      <div className="home-columns"><LatestDraws draws={draws} /><MarketRecord draws={draws} /></div>
     </div>
+    <NumberChart draws={draws} />
+    <NextMatch match={fixtures?.[0]} />
+    <div className="home-page page-container">
+      <div className="home-columns">
+        <Fixtures fixtures={fixtures?.length > 1 ? fixtures.slice(1) : fixtures} />
+        <section className="home-block" aria-labelledby="home-tools">
+          <div className="home-block-head"><h2 id="home-tools">Tools and help</h2></div>
+          <ul className="home-links">{GUIDES.map(([href, name, text]) => <li key={href}><a href={href}>{name}</a><span>{text}</span></li>)}</ul>
+        </section>
+      </div>
+    </div>
+    <TrialBand />
   </main>;
 }

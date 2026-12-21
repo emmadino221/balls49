@@ -1,0 +1,61 @@
+/* 49ja predictions: the clock, the markets in one row, and the chosen pick large in the middle. */
+.pick-hero { padding-block: 32px 40px; color: #fff; background: var(--bar); }
+.pick-hero-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.site.site.site.site.cinematic-site .app-main-content :is(.pick-hero, .round-hero) h1 { margin: 0 0 8px; color: #fff; font-size: clamp(28px, 3.8vw, 44px); line-height: 1.1; letter-spacing: -.01em; }
+.pick-hero-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0; color: #dcebe2; font-size: 17px; font-variant-numeric: tabular-nums; }
+.pick-live { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; }
+.pick-live i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
+.pick-live.is-live i { background: var(--bar-accent); }
+.pick-clock { display: grid; flex: 0 0 auto; gap: 4px; text-align: right; }
+.pick-clock span { color: #dcebe2; font-size: 15px; }
+.pick-clock strong { min-width: 2.6em; font-size: clamp(46px, 6vw, 74px); font-weight: 700; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pick-clock.is-final strong { color: var(--bar-accent); }
+
+.pick-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.site .pick-tabs button { min-height: 50px; padding: 8px 6px; border: 0; border-radius: 6px 6px 0 0; color: #e3efe8; background: var(--bar-deep); font: 600 15px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.site .pick-tabs button:hover { color: #fff; background: #063c23; }
+.site .pick-tabs button.is-active { color: var(--ink); background: var(--surface); font-weight: 700; }
+.site .pick-tabs button:focus-visible { outline: 3px solid var(--bar-accent); outline-offset: -3px; }
+
+.pick-stage { padding: 34px clamp(18px, 4vw, 48px) 0; border-radius: 0 0 6px 6px; color: var(--ink); background: var(--surface); text-align: center; }
+.site.site.cinematic-site .app-main-content .pick-stage h2 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); }
+.pick-stage-detail { max-width: 640px; margin: 8px auto 0; color: var(--text-secondary); font-size: 15px; line-height: 1.5; text-wrap: balance; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value { min-height: 190px; margin: 0; padding: 28px 0; border: 0; background: none; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value :is(.pick-balls, .pick-colors) { gap: clamp(8px, 2vw, 20px); }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value .ball-number { width: clamp(62px, 9vw, 104px); height: clamp(62px, 9vw, 104px); font-size: clamp(24px, 3.6vw, 42px); animation: hero-roll .7s cubic-bezier(.2, .8, .3, 1) backwards; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value .ball-number:nth-child(2) { animation-delay: .08s; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value .ball-number:nth-child(3) { animation-delay: .16s; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value .ball-number:nth-child(4) { animation-delay: .24s; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value :is(.color-name, .range-tag) { min-height: 72px; padding: 0 34px; border-radius: 6px; font-size: clamp(20px, 2.6vw, 28px); text-transform: capitalize; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value :is(.range-high, .range-low) { display: inline-flex; align-items: center; border: 0; color: #fff; background: #0b6b3c; }
+.site.site.site.cinematic-site .pick-stage .live-prediction-value small { font-size: 15px; }
+.site.site.site.cinematic-site .pick-stage .is-closed > * { opacity: .55; }
+.pick-closed { margin: 16px auto 0; color: var(--ink); font-size: 16px; font-weight: 600; }
+.pick-locked { display: grid; max-width: 560px; justify-items: center; gap: 6px; color: var(--text-secondary); font-size: 16px; line-height: 1.5; }
+.pick-locked strong { color: var(--ink); font-size: 20px; }
+.pick-locked .home-actions { justify-content: center; }
+.pick-stage .prediction-rule-row { justify-content: center; margin: 0 0 22px; }
+.pick-last { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; padding: 16px 0; border-top: 1px solid var(--line); color: var(--text-secondary); font-size: 15px; font-variant-numeric: tabular-nums; }
+.site.site .pick-last .ball-number { width: 32px; height: 32px; }
+.site.site .pick-last .outcome-badge { font-size: 14px; }
+
+.pick-details { padding: 22px 24px; }
+.site .prediction-clean-layout .pick-details .prediction-detail-tabs { margin: 0 0 18px; }
+.site .prediction-clean-layout .page-wrap > :is(.prediction-access-state, .owner-tools-disclosure) { margin-top: 20px; }
+.prediction-access-state a:not(.btn) { color: var(--green); text-decoration: underline; }
+
+@media (max-width: 767px) {
+  .pick-hero { padding-block: 22px 26px; }
+  .pick-hero-head { align-items: center; gap: 14px; margin-bottom: 18px; }
+  .pick-hero-head p { font-size: 15px; }
+  .pick-clock span { font-size: 13px; }
+  .pick-tabs { display: flex; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+  .site .pick-tabs button { flex: 0 0 auto; min-height: 46px; padding-inline: 14px; }
+  .pick-stage { padding: 24px 14px 0; border-radius: 0 0 6px 6px; }
+  .site.site.site.cinematic-site .pick-stage .live-prediction-value { min-height: 150px; padding-block: 22px; }
+  .site.site.site.cinematic-site .pick-stage .live-prediction-value :is(.color-name, .range-tag) { min-height: 56px; padding-inline: 20px; }
+  .pick-details { padding: 18px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .site.site.site.cinematic-site .pick-stage .live-prediction-value .ball-number { animation: none; } }
+/* The green band spans the page; the sections under it keep the normal page width. */
+.site.site .prediction-page.prediction-clean-layout { width: 100%; max-width: none; margin: 0; padding: 0; }

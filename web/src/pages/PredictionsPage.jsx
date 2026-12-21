@@ -9,6 +9,8 @@ import PredictionAnalysisPanel from '../components/PredictionAnalysisPanel.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import RuleTag from '../components/RuleTag.jsx';
 import './predictions-page.css';
+import '../components/home-hero.css';
+import './pick-stage.css';
 import { OptimizerCall, OptimizerRecord } from '../components/OptimizerCall.jsx';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
@@ -143,15 +145,10 @@ export default function PredictionsPage() {
   const [previewPlan, setPreviewPlan] = useState(null);
   const [activeMarketId, setActiveMarketId] = useState('betzero');
   const [activeDetailTabs, setActiveDetailTabs] = useState(() => window.location.hash === '#analysis' ? { betzero: 'analysis' } : {});
-  const [compactTabs, setCompactTabs] = useState(() => window.matchMedia('(max-width: 900px)').matches);
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 900px)');
-    const update = () => setCompactTabs(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
   const [clock, setClock] = useState(null);
   const [marketPredictions, setMarketPredictions] = useState({});
+  // The last pick received per market, kept on screen after its draw closes until the next one arrives.
+  const [heldPicks, setHeldPicks] = useState({});
   const [previousPrediction, setPreviousPrediction] = useState(null);
   const [predictionLastUpdated, setPredictionLastUpdated] = useState(null);
   const [predictionRefreshError, setPredictionRefreshError] = useState(null);
@@ -267,6 +264,11 @@ export default function PredictionsPage() {
             return [market, incoming && previous && Number(incoming.drawId) < Number(previous.drawId)
               ? previous : incoming];
           })));
+          setHeldPicks(current => {
+            const next = { ...current };
+            for (const [market, payload] of results) if (payload.prediction && Number(payload.prediction.drawId) >= Number(next[market]?.drawId || 0)) next[market] = payload.prediction;
+            return next;
+          });
           setPreviousPrediction(results[0]?.[1]?.previous || null);
           const updatedPayload = results.find(([, payload]) => payload.lastUpdated);
           setPredictionLastUpdated(updatedPayload ? updatedPayload[1].lastUpdated : null);
@@ -276,10 +278,10 @@ export default function PredictionsPage() {
         controller.abort();
         if (active) {
           const accessDenied = error.status === 401 || error.status === 403;
-          if (accessDenied) { setMarketPredictions({}); setPreviousPrediction(null); }
+          if (accessDenied) { setMarketPredictions({}); setHeldPicks({}); setPreviousPrediction(null); }
           setPredictionRefreshError(accessDenied
             ? 'Prediction access unavailable. Check your sign-in and plan.'
-            : 'Connection interrupted?retrying. Any visible numbers are the last received prediction for this draw.');
+            : 'Connection interrupted, retrying. Any visible numbers are the last received prediction for this draw.');
         }
       } finally {
         window.clearTimeout(timeout);
@@ -322,64 +324,71 @@ export default function PredictionsPage() {
   }
 
   const clockIsCurrent = clock && now < clock.deadline && now - clock.receivedAt < 15000;
-  const currentPrediction = Object.values(marketPredictions).find(record => record && clockIsCurrent && clock.drawId === record.drawId) || null;
   const activeGame = games.find(game => game.id === activeMarketId) || games[0];
   const activeDetailTab = activeDetailTabs[activeGame.id] || 'prediction';
   const activeMarketPrediction = clockIsCurrent && clock.drawId === marketPredictions[activeGame.id]?.drawId ? marketPredictions[activeGame.id] : null;
   const activePlanId = activeGame.id === 'betzeroSingle' ? 'bet49' : activeGame.id;
   const activeMarketHasAccess = previewPlan?.tier === 'elite' || accountPlan?.tier === 'elite' || (previewPlan?.tier === 'premium' && previewPlan.games.includes(activePlanId)) || (accountPlan?.tier === 'premium' && accountPlan.games.includes(activePlanId));
   const activeMarketReveal = Boolean(activeMarketPrediction && activeMarketHasAccess);
+  // At 00:00 the draw closes and its pick is no longer live. Keep showing it, marked as closed,
+  // for the draw that just closed only; stakes below still follow the live pick.
+  const heldPick = !activeMarketReveal && activeMarketHasAccess ? heldPicks[activeGame.id] : null;
+  const closedPick = heldPick && (!clock || Number(clock.drawId) - Number(heldPick.drawId) <= 1) ? heldPick : null;
+  const closedResult = closedPick && String(previousPrediction?.drawId) === String(closedPick.drawId);
+  const shownPick = activeMarketReveal ? activeMarketPrediction : closedPick;
+  const lastOutcome = previousPrediction?.result?.[activeGame.id];
   const activePredictionKey = activeMarketPrediction
     ? `${activeMarketPrediction.drawId}:${JSON.stringify(activeMarketPrediction.predicted || {})}`
     : 'waiting';
   return (
-    <main className="page-wrap prediction-page prediction-clean-layout">
-      <div className="prediction-stage">
-      <section className="page-intro prediction-intro">
-        <h1>49ja predictions</h1>
-        <p>Current picks for your approved plan appear here. Try one market on the separate Free Trial page, revealed during the final 10 seconds.</p>
-      </section>
-
-      <section className={`prediction-countdown${secondsLeft !== null && secondsLeft <= 10 ? ' is-final' : ''}`} aria-label="Time remaining until the next prediction">
-        <div className="countdown-copy"><strong>Time left for the next prediction</strong><span>{clock ? `Draw #${clock.drawId}` : 'Waiting for the live clock from the bot…'}</span>{formatPredictionUpdate(predictionLastUpdated) && <time className="prediction-last-updated" dateTime={predictionLastUpdated}>Prediction last updated: {formatPredictionUpdate(predictionLastUpdated)}</time>}</div>
-        <div className="countdown-display" aria-live="off">{formatCountdown(secondsLeft)}</div>
-        <span className={`countdown-live${clock && now - clock.receivedAt < 15000 ? ' is-live' : ''}`}><i />{clock && now - clock.receivedAt < 15000 ? 'Live' : 'Connecting'}</span>
-      </section>
-      </div>
-
-      <section className="prediction-access-state" aria-label="Current access status">
-        <div><strong>{previewPlan?.tier ? `Owner preview: ${previewPlan.tier}` : accountPlan?.tier ? `${accountPlan.tier} plan` : 'Plan access'}</strong><p>{(previewPlan?.tier || accountPlan?.tier) === 'elite' ? 'Every market is available in this plan.' : (previewPlan?.tier || accountPlan?.tier) === 'premium' ? `Approved markets: ${(previewPlan?.games || accountPlan?.games || []).map(id => games.find(game => game.id === id)?.name || id).join(', ') || 'none'}.` : 'Your Free Trial is on its own page, with one selected market revealed in the final 10 seconds.'}</p></div>
-        <a className="btn btn-secondary" href="pricing.html">Compare plans</a>
-      </section>
-
-      <details className="owner-tools-disclosure"><summary>Site owner tools</summary><OwnerTools games={games} onSession={(kind, plan) => { setSessionKind(kind); setPreviewPlan(plan || null); if (kind !== 'account') setAccountPlan(null); }} /></details>
-
-      {(!accountPlan || accountPlan.tier === 'trial') && !previewPlan && <p className="trial-page-link"><a className="btn btn-secondary" href="free-trial.html">Open the Free Trial page</a></p>}
-
-      <section className="prediction-games-section" aria-labelledby="available-games-title">
-        <div className="prediction-section-heading">
-          <div><h2 id="available-games-title">Current prediction{currentPrediction ? ` · Draw #${currentPrediction.drawId}` : ''}</h2></div>
-          <a className="text-link" href="guide.html">Read the market guide</a>
-        </div>
-        <div className="prediction-market-browser">
-          <div className="prediction-market-tabs" role="tablist" aria-label="Choose a prediction market" aria-orientation={compactTabs ? 'horizontal' : 'vertical'} onKeyDown={event => {
-            if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+    <main className="prediction-page prediction-clean-layout">
+      <section className="pick-hero" aria-label="Current predictions">
+        <div className="page-container">
+          <div className="pick-hero-head">
+            <div>
+              <h1>49ja predictions</h1>
+              <p>{clock ? `Draw #${clock.drawId}` : 'Waiting for the live clock…'}<span className={`pick-live${clock && now - clock.receivedAt < 15000 ? ' is-live' : ''}`}><i aria-hidden="true" />{clock && now - clock.receivedAt < 15000 ? 'Live' : 'Connecting'}</span></p>
+            </div>
+            <div className={`pick-clock${secondsLeft !== null && secondsLeft <= 10 ? ' is-final' : ''}`}>
+              <span>{secondsLeft === 0 ? 'Drawing now' : 'Draw closes in'}</span><strong aria-live="off">{formatCountdown(secondsLeft)}</strong>
+            </div>
+          </div>
+          <div className="pick-tabs" role="tablist" aria-label="Choose a prediction market" onKeyDown={event => {
+            if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
             event.preventDefault();
-            const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
-            const nextIndex = (games.findIndex(game => game.id === activeMarketId) + direction + games.length) % games.length;
+            const nextIndex = (games.findIndex(game => game.id === activeMarketId) + (event.key === 'ArrowRight' ? 1 : -1) + games.length) % games.length;
             setActiveMarketId(games[nextIndex].id);
             event.currentTarget.querySelectorAll('[role="tab"]')[nextIndex]?.focus();
           }}>
             {games.map(game => {
-              const planId = game.id === 'betzeroSingle' ? 'bet49' : game.id;
-              const hasAccess = previewPlan?.tier === 'elite' || accountPlan?.tier === 'elite' || (previewPlan?.tier === 'premium' && previewPlan.games.includes(planId)) || (accountPlan?.tier === 'premium' && accountPlan.games.includes(planId));
               const selected = game.id === activeGame.id;
-              return <button className={`prediction-market-tab${selected ? ' is-active' : ''}`} id={`market-tab-${game.id}`} type="button" role="tab" aria-selected={selected} aria-controls="prediction-market-panel" tabIndex={selected ? 0 : -1} key={game.id} onClick={() => setActiveMarketId(game.id)}><span className="market-tab-copy"><strong>{game.name}</strong><small>{hasAccess ? 'Included in your plan' : `Premium market`}</small></span>{hasAccess && <span className="market-tab-state is-unlocked" aria-hidden="true">✓</span>}</button>;
+              return <button className={selected ? 'is-active' : ''} id={`market-tab-${game.id}`} type="button" role="tab" aria-selected={selected} aria-controls="prediction-market-panel" tabIndex={selected ? 0 : -1} key={game.id} onClick={() => setActiveMarketId(game.id)}>{game.name}</button>;
             })}
           </div>
-          <article className="prediction-game-card prediction-market-panel clean-prediction-card" id="prediction-market-panel" role="tabpanel" aria-labelledby={`market-tab-${activeGame.id}`}>
-            <div className="prediction-game-heading"><span className={`locked-label${activeMarketHasAccess ? ' prediction-active-label' : ''}`}>{activeMarketHasAccess ? 'Your plan' : 'Premium'}</span></div>
-            <h3>{activeGame.name}</h3>
+          <article className="pick-stage" id="prediction-market-panel" role="tabpanel" aria-labelledby={`market-tab-${activeGame.id}`}>
+            <h2>{activeGame.name}</h2>
+            <p className="pick-stage-detail">{activeGame.detail}</p>
+            {predictionRefreshError && <p className="stake-plan-error" role="status">{predictionRefreshError}</p>}
+            {closedPick && <p className="pick-closed" role="status">{closedResult ? `Draw #${closedPick.drawId} has finished${lastOutcome ? `: ${{ WIN: 'won', LOSS: 'lost' }[lastOutcome] || 'skipped'}` : ''}. The next pick is coming.` : `Draw #${closedPick.drawId} is closed and being drawn. The next pick is coming.`}</p>}
+            <div className={`live-prediction-value${shownPick ? ' is-revealed' : ' is-hidden'}${closedPick ? ' is-closed' : ''}`}>
+              {shownPick
+                ? <LiveMarketPick key={closedPick ? `${closedPick.drawId}:${JSON.stringify(closedPick.predicted || {})}` : activePredictionKey} record={shownPick} marketId={activeGame.id} />
+                : <div className="pick-locked"><strong>{activeMarketHasAccess ? 'Waiting for the next pick' : previewPlan?.tier === 'trial' || accountPlan?.tier === 'trial' ? 'Your trial pick is on the free trial page' : `${activeGame.name} is a premium market`}</strong>
+                  <span>{activeMarketHasAccess ? 'It will appear here when the bot publishes it.' : 'Try one market free in the last 10 seconds of a draw, or choose a plan to see every pick early.'}</span>
+                  {!activeMarketHasAccess && <div className="home-actions"><a className="btn btn-primary" href="free-trial.html">Open free trial</a><a className="btn btn-secondary" href="pricing.html">Compare plans</a></div>}</div>}
+            </div>
+            {shownPick?.ruleTag && <div className="prediction-rule-row"><span>Rule</span><RuleTag tag={shownPick.ruleTag} /></div>}
+            <div className="pick-last">
+              <span>Last draw{previousPrediction ? ` #${previousPrediction.drawId}` : ''}</span>
+              <LiveMarketPick record={previousPrediction} marketId={activeGame.id} />
+              <span className={`outcome-badge ${String(lastOutcome || 'pending').toLowerCase()}`}>{{ WIN: 'Won', LOSS: 'Lost', SKIP: 'Skipped' }[lastOutcome] || 'Waiting'}</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <div className="page-wrap">
+      <section className="pick-details content-card" aria-label={`${activeGame.name} details`}>
             <div className="prediction-detail-tabs" role="tablist" aria-label={`${activeGame.name} details`} onKeyDown={event => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
               event.preventDefault();
@@ -391,7 +400,7 @@ export default function PredictionsPage() {
               setActiveDetailTabs(current => ({ ...current, [activeGame.id]: nextIndex === 1 ? 'analysis' : 'prediction' }));
               tabs[nextIndex]?.focus();
             }}>
-              <button id={`prediction-detail-tab-${activeGame.id}`} type="button" role="tab" aria-selected={activeDetailTab === 'prediction'} aria-controls={`prediction-detail-panel-${activeGame.id}`} className={activeDetailTab === 'prediction' ? 'is-active' : ''} onClick={() => setActiveDetailTabs(current => ({ ...current, [activeGame.id]: 'prediction' }))}>Prediction</button>
+              <button id={`prediction-detail-tab-${activeGame.id}`} type="button" role="tab" aria-selected={activeDetailTab === 'prediction'} aria-controls={`prediction-detail-panel-${activeGame.id}`} className={activeDetailTab === 'prediction' ? 'is-active' : ''} onClick={() => setActiveDetailTabs(current => ({ ...current, [activeGame.id]: 'prediction' }))}>Stake plan</button>
               <button id={`analysis-detail-tab-${activeGame.id}`} type="button" role="tab" aria-selected={activeDetailTab === 'analysis'} aria-controls={`prediction-detail-panel-${activeGame.id}`} className={activeDetailTab === 'analysis' ? 'is-active' : ''} onClick={() => setActiveDetailTabs(current => ({ ...current, [activeGame.id]: 'analysis' }))}>Analysis</button>
             </div>
             <div id={`prediction-detail-panel-${activeGame.id}`} className="prediction-detail-panel" role="tabpanel" aria-labelledby={`${activeDetailTab === 'analysis' ? 'analysis' : 'prediction'}-detail-tab-${activeGame.id}`}>
@@ -400,15 +409,6 @@ export default function PredictionsPage() {
                 ? <p className="prediction-market-description">BetZero Single follows the saved 1-Number BetZero Lab prediction. It skips when no valid Lab prediction is available for this draw.</p>
                 : <PredictionAnalysisPanel market={activeGame.id} hasAccess={activeMarketHasAccess} signedIn={sessionKind === 'account' || sessionKind === 'admin'} />
               : <>
-            <div className="prediction-card-draw"><span>{activeMarketReveal ? `Draw #${activeMarketPrediction.drawId}` : 'Waiting for prediction'}</span><span>{formatCountdown(secondsLeft)}</span></div>
-            {predictionRefreshError && <p className="stake-plan-error" role="status">{predictionRefreshError}</p>}
-            <p className="prediction-market-description">{activeGame.detail}</p>
-            <div className={`live-prediction-value${activeMarketReveal ? ' is-revealed' : ' is-hidden'}`}>
-              {activeMarketReveal
-                ? <LiveMarketPick key={activePredictionKey} record={activeMarketPrediction} marketId={activeGame.id} />
-                : <span className="trial-pick-message">{activeMarketHasAccess ? 'No prediction is available for this market yet. It will appear here when the bot publishes one.' : previewPlan?.tier === 'trial' || accountPlan?.tier === 'trial' ? 'Your trial pick is on the Free Trial page' : 'Unlock this market with Premium or Elite'}</span>}
-            </div>
-            {activeMarketReveal && activeMarketPrediction.ruleTag && <div className="prediction-rule-row"><span>Rule</span><RuleTag tag={activeMarketPrediction.ruleTag} /></div>}
             {activeGame.id === 'betzeroSingle'
               ? <p className="prediction-market-description">BetZero Single is played with rollover stakes, not a stake plan. Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</p>
               : <section className="prediction-stake-plan" aria-label={`${activeGame.name} personal stake plan`}>
@@ -446,24 +446,25 @@ export default function PredictionsPage() {
             
             {activeMarketReveal && activeMarketPrediction.marketStats?.step > 0 && <span className="prediction-tracking-step">Tracking step {activeMarketPrediction.marketStats.step}</span>}
             </div>
-            <div className="game-last-result">
-              <div className="game-last-result-label"><span>Last draw{previousPrediction ? ` · #${previousPrediction.drawId}` : ''}</span><small>Previous pick</small></div>
-              <div className="game-last-pick"><LiveMarketPick record={previousPrediction} marketId={activeGame.id} /></div>
-              <span className={`outcome-badge ${String(previousPrediction?.result?.[activeGame.id] || 'pending').toLowerCase()}`}>{previousPrediction?.result?.[activeGame.id] || 'Waiting'}</span>
-            </div>
             {activeMarketReveal && activeMarketPrediction.marketStats && <details className="prediction-streaks-disclosure" key={activeGame.id}>
               <summary><span>Maximum losing streaks</span><span className="streaks-toggle" aria-hidden="true">+</span></summary>
               <PredictionMarketStats stats={activeMarketPrediction.marketStats} marketName={activeGame.name} showStep={false} />
             </details>}
               </>}
             </div>
-          </article>
-        </div>
       </section>
+
+      <section className="prediction-access-state" aria-label="Current access status">
+        <div><strong>{previewPlan?.tier ? `Owner preview: ${previewPlan.tier}` : accountPlan?.tier ? `${accountPlan.tier} plan` : 'Plan access'}</strong><p>{(previewPlan?.tier || accountPlan?.tier) === 'elite' ? 'Every market is available in this plan.' : (previewPlan?.tier || accountPlan?.tier) === 'premium' ? `Approved markets: ${(previewPlan?.games || accountPlan?.games || []).map(id => games.find(game => game.id === id)?.name || id).join(', ') || 'none'}.` : 'You are not on a plan yet. The free trial shows one market in the final 10 seconds.'}{formatPredictionUpdate(predictionLastUpdated) && ` Predictions updated ${formatPredictionUpdate(predictionLastUpdated)}.`} <a href="guide.html">Read the market guide</a></p></div>
+        <a className="btn btn-secondary" href="pricing.html">Compare plans</a>
+      </section>
+
+      <details className="owner-tools-disclosure"><summary>Site owner tools</summary><OwnerTools games={games} onSession={(kind, plan) => { setSessionKind(kind); setPreviewPlan(plan || null); if (kind !== 'account') setAccountPlan(null); }} /></details>
 
       <OptimizerRecord markets={games} />
 
       <aside className="prediction-responsibility"><strong>Predictions are uncertain.</strong> Review the public track record, make your own decisions, and bet responsibly.</aside>
+      </div>
     </main>
   );
 }

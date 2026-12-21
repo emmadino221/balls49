@@ -1,8 +1,5 @@
-/* Home: an introduction, then the real draws, our record and the coming fixtures. */
-.home-page { padding-block: 32px 48px; }
-.home-intro { max-width: 720px; margin-bottom: 32px; }
-.home-intro h1 { margin: 0 0 10px; font-size: clamp(26px, 3.2vw, 34px); line-height: 1.18; }
-.home-intro p { margin: 0; color: var(--text-secondary); font-size: 16px; line-height: 1.55; }
+/* Home: under the hero, the real draws, our record and the coming fixtures. */
+.home-page { padding-block: 40px 12px; }
 .home-columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 32px; align-items: start; margin-bottom: 32px; }
 .home-columns > :only-child { grid-column: 1 / -1; }
 .home-block { min-width: 0; }
@@ -31,7 +28,7 @@
   .home-columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
-  .home-page { padding-block: 22px 32px; }
+  .home-page { padding-block: 28px 4px; }
   .home-table :is(th, td) { padding-inline: 7px; }
   .home-draws tr > :last-child { display: none; }
   .home-balls { gap: 3px; }

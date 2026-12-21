@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../auth';
 import './virtual-football.css';
+import './pick-stage.css';
+import './round-hero.css';
 
 import { teamInfo } from '../virtual-teams.js';
 
@@ -368,6 +370,45 @@ function ResultTile({ match }) {
   </article>;
 }
 
+// What a pick says in one or two words on a round tile.
+function shortPick(match, market) {
+  if (market !== 'win') return marketLabel(market);
+  return match.pick === 'DRAW' ? 'Draw' : `${teamInfo(match.pick === 'HOME' ? match.home : match.away).name} win`;
+}
+
+function tileConfidence(match, market) {
+  const value = market === 'win' ? match.confidence : market === 'over' ? match.over15Confidence : market === 'over25' ? match.over25Confidence
+    : market === 'under' ? (Number.isFinite(match.over15Confidence) ? 100 - match.over15Confidence : null) : match.bttsConfidence;
+  return Number.isFinite(value) ? percent(value) : null;
+}
+
+// The round's picks, one tile per market. A tile opens that market's full match card below.
+function RoundHero({ data, error, week, picksFor, activeMarket, onChoose }) {
+  return <section className="round-hero" aria-label="This round's picks">
+    <div className="page-container">
+      <div className="pick-hero-head">
+        <div><h1>Virtual football</h1>
+          <p>{data ? 'Our picks for this round. Choose one to see why.' : error ? 'The match feed is unavailable right now.' : 'Connecting to the match feed…'}
+            {data && <span className={`pick-live${data.stale ? '' : ' is-live'}`}><i aria-hidden="true" />{data.stale ? 'Feed may be out of date' : 'Live'}</span>}</p></div>
+        <div className="pick-clock"><span>Current round</span><strong>{week || '–'}</strong></div>
+      </div>
+      <div className="round-tiles" role="group" aria-label="Choose a market">
+        {predictionMarkets.map(item => {
+          const picks = picksFor(item.id), selected = activeMarket === item.id;
+          return <button key={item.id} type="button" className={`round-tile${selected ? ' is-active' : ''}${picks.length ? '' : ' is-empty'}`} aria-pressed={selected} onClick={() => onChoose(item.id)}>
+            <span className="round-tile-head"><strong>{item.label}</strong><small>{item.description}</small></span>
+            {picks.length ? picks.map(match => <span className="round-tile-match" key={match.id}>
+              <span className="round-tile-teams"><Crest code={match.home} /><i>v</i><Crest code={match.away} /></span>
+              <span className="round-tile-pick"><b>{shortPick(match, item.id)}</b><small>{teamInfo(match.home).name} v {teamInfo(match.away).name}</small></span>
+              {tileConfidence(match, item.id) && <em>{tileConfidence(match, item.id)}</em>}
+            </span>) : <span className="round-tile-none">{data ? 'No pick this round' : 'Loading…'}</span>}
+          </button>;
+        })}
+      </div>
+    </div>
+  </section>;
+}
+
 export default function VirtualFootballPage({ showResults = false }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -461,31 +502,31 @@ export default function VirtualFootballPage({ showResults = false }) {
   const roundTable = [...roundMatches].sort((a, b) => matchNumber(a) - matchNumber(b));
   const lastRound = reported.length ? reported.filter(match => roundKey(match) === roundKey(reported[0])).sort((a, b) => matchNumber(a) - matchNumber(b)) : [];
 
-  const boardRows = (showResults ? resultMarkets : predictionMarkets).map(item => {
-    if (showResults) {
-      const stats = historyFor(item.id);
-      return { ...item, value: `${stats.wins} won · ${stats.losses} lost`, ready: stats.wins + stats.losses > 0 };
-    }
-    const count = currentMarketMatches(item.id).length;
-    return { ...item, value: count ? `${count} ${count === 1 ? 'pick' : 'picks'}` : 'No pick', ready: count > 0 };
+  const boardRows = resultMarkets.map(item => {
+    const stats = historyFor(item.id);
+    return { ...item, value: `${stats.wins} won · ${stats.losses} lost`, ready: stats.wins + stats.losses > 0 };
   });
 
-  return <main className="page-wrap resource-page vf-page">
-    <section className="vf-hero">
+  function chooseMarket(market) {
+    setActiveMarket(market);
+    document.getElementById('virtual-matches')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  return <main>
+    {!showResults && <RoundHero data={data} error={error} week={latestRound?.week} activeMarket={activeMarket} onChoose={chooseMarket}
+      picksFor={market => currentMarketMatches(market).slice(0, market === 'over' ? 2 : 1)} />}
+    <div className="page-wrap resource-page vf-page">
+    {showResults && <section className="vf-hero">
       <div className="vf-hero-copy">
-        <h1>{showResults ? 'Virtual football results' : 'Virtual football'}</h1>
-        <p>{showResults
-          ? 'Review completed virtual fixtures and the scores reported by the match feed.'
-          : 'Each round: two qualifying Over 1.5 picks or skip, one Over 2.5 at 50% confidence or more, one Under 1.5, one GG, one NG and one winner with selection odds above 1.70.'}</p>
-        <a className="vf-hero-link" href={showResults ? 'virtual-football.html' : 'virtual-results.html'}>
-          {showResults ? 'Back to match predictions' : 'View reported results'}
-        </a>
+        <h1>Virtual football results</h1>
+        <p>Review completed virtual fixtures and the scores reported by the match feed.</p>
+        <a className="vf-hero-link" href="virtual-football.html">Back to match predictions</a>
         <a className="vf-hero-link" href="virtual-automation.html">Control your virtual bot</a>
       </div>
-      <aside className="vf-board" aria-label={showResults ? 'Round record by market' : 'Current round by market'}>
+      <aside className="vf-board" aria-label="Round record by market">
         <div className="vf-board-head">
-          <span>{showResults ? 'Round record' : 'Current round'}</span>
-          <strong>{showResults ? 'Your filters' : latestRound?.week || '—'}</strong>
+          <span>Round record</span>
+          <strong>Your filters</strong>
         </div>
         {data
           ? <ul className="vf-board-rows">
@@ -499,7 +540,7 @@ export default function VirtualFootballPage({ showResults = false }) {
           <i aria-hidden="true" />{!data ? 'Not connected' : data.stale ? 'Feed may be out of date' : 'Refreshes every 10 seconds'}
         </div>
       </aside>
-    </section>
+    </section>}
 
     {error && <section className="vf-error" role="alert">
       <span className="vf-error-mark" aria-hidden="true">!</span>
@@ -512,27 +553,11 @@ export default function VirtualFootballPage({ showResults = false }) {
     </section>}
 
     {data && <>
-      <section className={`vf-feed-status${data.stale ? ' is-stale' : ''}`} aria-label="Feed status">
-        <span className="vf-feed-indicator" aria-hidden="true"><i /></span>
-        <div className="vf-feed-copy">
-          <strong>{data.stale ? 'Feed may be out of date' : 'Prediction feed is up to date'}</strong>
-          <p>
-            {data.updatedAt ? `Last received ${formatTime(data.updatedAt)}` : 'Waiting for the first match feed.'}
-            {data.sourceAt && ` · Source updated ${formatTime(data.sourceAt)}`}
-          </p>
-        </div>
-        <dl className="vf-feed-stats">
-          <div><dt>Upcoming</dt><dd>{upcomingCount}</dd></div>
-          <div><dt>Reported</dt><dd>{reportedCount}</dd></div>
-          <div><dt>In feed</dt><dd>{matches.length}</dd></div>
-        </dl>
-      </section>
-
       <section className="vf-fixtures" id="virtual-matches">
         <div className="vf-fixtures-heading">
           <div>
             
-            <h2>{showResults ? 'Reported results' : 'Match predictions'}</h2>
+            <h2>{showResults ? 'Reported results' : `${marketLabel(activeMarket)} pick${activeMarket === 'over' ? 's' : ''}`}</h2>
             <p>{showResults
               ? 'Only the picks selected before each round: up to two for Over 1.5 and one each for Over 2.5, Under 1.5, GG, NG and Win. Older results without saved selections are excluded.'
               : activeMarket === 'over'
@@ -565,15 +590,6 @@ export default function VirtualFootballPage({ showResults = false }) {
             <span><strong>{item.label}</strong><small>{item.description}</small></span>
             <b>{historyFor(item.id).picks}</b>
           </button>)}
-        </div>}
-        {!showResults && <div className="vf-market-tabs" role="group" aria-label="Filter virtual predictions by market">
-          {predictionMarkets.map(item => {
-            const count = currentMarketMatches(item.id).length;
-            return <button key={item.id} type="button" className={`vf-market-tab${activeMarket === item.id ? ' is-active' : ''}`}
-              aria-pressed={activeMarket === item.id} onClick={() => setActiveMarket(item.id)}>
-              <span><strong>{item.label}</strong><small>{item.description}</small></span><b>{count}</b>
-            </button>;
-          })}
         </div>}
         {showResults
           ? <div className="vf-results-markets">
@@ -644,7 +660,26 @@ export default function VirtualFootballPage({ showResults = false }) {
         <div className="vf-result-grid">{lastRound.map(match => <ResultTile key={match.id} match={match} />)}</div>
       </section>}
 
+      <section className={`vf-feed-status${data.stale ? ' is-stale' : ''}`} aria-label="Feed status">
+        <span className="vf-feed-indicator" aria-hidden="true"><i /></span>
+        <div className="vf-feed-copy">
+          <strong>{data.stale ? 'Feed may be out of date' : 'Prediction feed is up to date'}</strong>
+          <p>
+            {data.updatedAt ? `Last received ${formatTime(data.updatedAt)}` : 'Waiting for the first match feed.'}
+            {data.sourceAt && ` · Source updated ${formatTime(data.sourceAt)}`}
+          </p>
+        </div>
+        <dl className="vf-feed-stats">
+          <div><dt>Upcoming</dt><dd>{upcomingCount}</dd></div>
+          <div><dt>Reported</dt><dd>{reportedCount}</dd></div>
+          <div><dt>In feed</dt><dd>{matches.length}</dd></div>
+        </dl>
+      </section>
+
+      {!showResults && <p className="vf-round-links"><a href="virtual-results.html">View reported results</a><a href="virtual-automation.html">Control your virtual bot</a></p>}
+
       <p className="vf-responsible-note">{!showResults && 'Virtual matches are generated by the bookmaker, so recent form is shown for reference and is not a reliable guide to the next result. '}Predictions are uncertain and are shown for information only. Review results carefully and bet responsibly.</p>
     </>}
+    </div>
   </main>;
 }

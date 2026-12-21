@@ -1,0 +1,27 @@
+/* Virtual football: this round's picks as tiles; the chosen one opens in full below. */
+.round-hero { padding-block: 32px 40px; color: #fff; background: var(--bar); }
+.round-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.site .round-tile { display: flex; min-width: 0; flex-direction: column; gap: 14px; padding: 16px 18px; border: 3px solid var(--surface); border-radius: 6px; color: var(--ink); background: var(--surface); font: inherit; text-align: left; cursor: pointer; }
+.site .round-tile:hover { background: var(--surface-soft); }
+.site .round-tile.is-active { border-color: var(--bar-accent); }
+.site .round-tile:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.round-tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.round-tile-head strong { font-size: 19px; }
+.round-tile-head small, .round-tile-pick small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.round-tile-match { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.round-tile-teams { display: flex; align-items: center; gap: 5px; }
+.round-tile-teams i { color: var(--muted); font-size: 13px; font-style: normal; }
+.round-tile-pick { display: grid; gap: 1px; }
+.round-tile-pick b { font-size: 16px; line-height: 1.25; }
+.round-tile-match em { color: var(--green); font-size: 22px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.round-tile-none { margin-block: auto; color: var(--muted); font-size: 15px; }
+#virtual-matches { scroll-margin-top: 116px; }
+.vf-round-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; }
+.vf-round-links a { color: var(--green); font-weight: 600; text-decoration: underline; }
+@media (max-width: 1000px) { .round-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) {
+  .round-hero { padding-block: 22px 26px; }
+  .round-tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .site .round-tile { gap: 10px; padding: 12px 14px; }
+  #virtual-matches { scroll-margin-top: 72px; }
+}
