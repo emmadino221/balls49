@@ -63,3 +63,17 @@
   .ticker-window { overflow-x: auto; }
   .ticker-track ul[aria-hidden], .ticker-pause { display: none; }
 }
+
+/* Number board behind the hero */
+.home-hero { position: relative; isolation: isolate; overflow: hidden; }
+.home-hero-row { position: relative; }
+.hero-board { position: absolute; z-index: -1; inset: -10px -20px; display: grid; grid-template-columns: repeat(auto-fill, 74px); grid-auto-rows: 74px; justify-content: center; gap: 10px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .22) 44%, #000 64%); mask-image: linear-gradient(100deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .22) 44%, #000 64%); }
+.hero-board span { display: grid; place-items: center; border: 2px solid rgba(255, 255, 255, .09); border-radius: 50%; color: rgba(255, 255, 255, .16); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; transition: color .6s, border-color .6s, background .6s; }
+.hero-board span.is-lit { border-color: rgba(255, 210, 63, .75); color: var(--bar-accent); background: rgba(255, 210, 63, .1); }
+@media (max-width: 767px) {
+  .hero-board { grid-template-columns: repeat(auto-fill, 52px); grid-auto-rows: 52px; gap: 8px;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .22) 0%, rgba(0, 0, 0, .22) 48%, rgba(0, 0, 0, .6) 100%); mask-image: linear-gradient(180deg, rgba(0, 0, 0, .22) 0%, rgba(0, 0, 0, .22) 48%, rgba(0, 0, 0, .6) 100%); }
+  .hero-board span { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-board span { transition: none; } }

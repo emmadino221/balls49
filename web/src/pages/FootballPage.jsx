@@ -6,6 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth';
 import './football-page.css';
 import './football-analysis.css';
+import './pick-stage.css';
+import './football-band.css';
 
 const LEAGUES = [
   ['PL', 'Premier League'], ['PD', 'La Liga'], ['BL1', 'Bundesliga'],
@@ -87,42 +89,35 @@ export default function FootballPage() {
     try { window.history.replaceState(null, '', code === 'PL' ? window.location.pathname : `${window.location.pathname}?league=${code}`); } catch { /* address bar update is optional */ }
   }
   const leagueName = LEAGUES.find(([code]) => code === league)?.[1];
-  return <main className="page-wrap resource-page football-page football-hub real-football-page">
-    <section className="rf-hero">
-      <div className="rf-hero-copy">
-        <h1>Football predictions</h1>
-        <p>Explore upcoming fixtures, saved model estimates, and recorded results across six competitions.</p>
+  const head = <>
+    <div className="pick-hero-head">
+      <div><h1>Football predictions</h1>
+        <p>{data?.updatedAt ? `${leagueName} · updated ${new Date(data.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : `${leagueName} · six competitions, every pick kept on record`}
+          {data && <span className={`pick-live${data.stale || data.error ? '' : ' is-live'}`}><i aria-hidden="true" />{data.stale || data.error ? 'May be out of date' : 'Up to date'}</span>}</p></div>
+      <div className="fb-views" role="group" aria-label="Football views">
+        {[['upcoming', 'Upcoming'], ['history', 'Results'], ['combinations', 'Combinations']].map(([id, name]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}
       </div>
-    </section>
-    <section className="rfx-league-picker" aria-label="Competition selection">
-      <span className="rf-section-eyebrow">Competition</span>
-      <div className="rfx-leagues" role="group" aria-label="Competition">
-        {LEAGUES.map(([code, name]) => <button type="button" key={code} aria-pressed={league === code} onClick={() => chooseLeague(code)}>{name}</button>)}
-      </div>
-    </section>
+    </div>
+    <div className="pick-tabs fb-leagues" role="group" aria-label="Competition">
+      {LEAGUES.map(([code, name]) => <button type="button" key={code} className={league === code ? 'is-active' : ''} aria-pressed={league === code} onClick={() => chooseLeague(code)}>{name}</button>)}
+    </div>
+  </>;
+  const note = <p className="resource-note">Fixtures, results and club crests supplied by <a href="https://www.football-data.org/" target="_blank" rel="noreferrer">football-data.org</a>. Free-plan results may be delayed. Each league refreshes about every 30 minutes. Initial league loading may take a couple of minutes. Schedule changes, postponements, cancellations and suspensions void existing picks.</p>;
+  const messages = <>
     {error && <section className="content-card" role="alert"><h2>Football is temporarily unavailable</h2><p>{error}</p></section>}
     {!data && !error && <p className="rf-loading" role="status"><span aria-hidden="true" /> Loading football fixtures…</p>}
-    {data && <>
-      {!data.configured && <p className="content-card rf-message">Football predictions are being prepared. Please check back later.</p>}
-      {data.error && <p className="content-card rf-message" role="alert">{data.accessDenied ? 'This competition is unavailable with the current data subscription. Choose another league.' : data.error}</p>}
-      <div className="rf-feed-toolbar" id="real-football-matches">
-        <div className="rf-feed-meta">
-          <span className={`rf-feed-dot${data.stale || data.error ? ' is-stale' : ''}`} aria-hidden="true" />
-          <div><span className="rf-section-eyebrow">{leagueName}</span>
-            <p>{data.updatedAt ? `Updated ${new Date(data.updatedAt).toLocaleString()}` : 'Waiting for the first successful sync.'}{data.stale && ' · Data may be out of date.'}</p></div>
-        </div>
-        <div className="football-tabs rf-tabs" role="group" aria-label="Football views">
-          <button className="btn btn-secondary" aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>Upcoming</button>
-          <button className="btn btn-secondary" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>Results</button>
-          <button className="btn btn-secondary" aria-pressed={tab === 'combinations'} onClick={() => setTab('combinations')}>Combination History</button>
-        </div>
-      </div>
-      {tab === 'upcoming' ? <>
-        <FootballMatchStage key={league} matches={data.upcoming} stale={data.stale || !!data.error} leagueName={leagueName} />
-        {league === 'CL' && <p className="resource-note">Champions League picks need a few completed matches per team in this competition. Some fixtures may have no pick.</p>}
-        <FootballCombinations data={data.combinations} isOwner={isOwner} compact />
-      </> : tab === 'history' ? <FootballResults history={data.history} /> : <FootballCombinationHistory />}
-      <p className="resource-note">Fixtures, results and club crests supplied by <a href="https://www.football-data.org/" target="_blank" rel="noreferrer">football-data.org</a>. Free-plan results may be delayed. Each league refreshes about every 30 minutes. Initial league loading may take a couple of minutes. Schedule changes, postponements, cancellations and suspensions void existing picks.</p>
-    </>}
+    {data && !data.configured && <p className="content-card rf-message">Football predictions are being prepared. Please check back later.</p>}
+    {data?.error && <p className="content-card rf-message" role="alert">{data.accessDenied ? 'This competition is unavailable with the current data subscription. Choose another league.' : data.error}</p>}
+  </>;
+  const plainBand = body => <>
+    <section className="fb-band fb-band-plain"><div className="page-container">{head}</div></section>
+    <div className="page-wrap fb-body" id="real-football-matches">{messages}{body}</div>
+  </>;
+  return <main className="football-page real-football-page">
+    {data && tab === 'upcoming'
+      ? <FootballMatchStage key={league} matches={data.upcoming} stale={data.stale || !!data.error} leagueName={leagueName} head={head}
+          after={<>{league === 'CL' && <p className="resource-note">Champions League picks need a few completed matches per team in this competition. Some fixtures may have no pick.</p>}
+            <FootballCombinations data={data.combinations} isOwner={isOwner} compact />{note}</>}>{messages}</FootballMatchStage>
+      : plainBand(data && <>{tab === 'history' ? <FootballResults history={data.history} /> : <FootballCombinationHistory />}{note}</>)}
   </main>;
 }

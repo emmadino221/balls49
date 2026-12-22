@@ -45,7 +45,13 @@ function NextDraw() {
 
 export default function HomeHero({ draws }) {
   const latest = draws?.[0];
+  const lit = new Set((latest?.result.balls || []).map(Number));
   return <section className="home-hero" aria-label="Introduction">
+    {/* A 49ja number board behind the hero, the latest draw's numbers lit. Repeats to fill wide screens. */}
+    <div className="hero-board" aria-hidden="true">{Array.from({ length: 98 }, (_, index) => {
+      const number = index % 49 + 1;
+      return <span key={index} className={lit.has(number) ? 'is-lit' : ''}>{number}</span>;
+    })}</div>
     <div className="home-hero-row">
       <div className="home-hero-copy">
         <h1>49ja and football predictions, with every result on record</h1>

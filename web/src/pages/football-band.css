@@ -1,0 +1,84 @@
+/* Football: the green band with the competitions, one match in the spotlight and the week's fixtures. */
+.fb-band { padding-block: 32px 36px; color: #fff; background: var(--bar); }
+.fb-band-plain { padding-bottom: 0; }
+.site.site.site.site.cinematic-site .app-main-content .fb-band h1 { margin: 0 0 8px; color: #fff; font-size: clamp(28px, 3.8vw, 44px); line-height: 1.1; letter-spacing: -.01em; }
+.fb-views { display: flex; flex: 0 0 auto; gap: 4px; padding: 4px; border-radius: 6px; background: var(--bar-deep); }
+.site .fb-views button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 4px; color: #dcebe2; background: transparent; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.site .fb-views button:hover { color: #fff; }
+.site .fb-views button[aria-pressed='true'] { color: #1d1a05; background: var(--bar-accent); }
+.fb-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fb-band-plain .fb-leagues button.is-active { border-radius: 6px 6px 0 0; }
+
+.fb-spotlight { padding: 22px clamp(18px, 4vw, 44px) 26px; border-radius: 0 0 6px 6px; color: var(--ink); background: var(--surface); }
+.fb-spotlight-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; color: var(--text-secondary); font-size: 15px; }
+.fb-matchup { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px; margin: 26px 0 28px; }
+.fb-team { display: grid; justify-items: center; gap: 10px; min-width: 0; text-align: center; }
+.site.site.cinematic-site .app-main-content .fb-team h2 { margin: 0; font-size: clamp(20px, 2.8vw, 32px); line-height: 1.1; overflow-wrap: anywhere; }
+.fb-team .rfx-form { margin: 0; }
+.rfx-crest-xl { width: clamp(72px, 9vw, 112px); }
+.rfx-crest-xl b { font-size: 30px; }
+.fb-center { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+.fb-center strong { color: var(--ink); font-size: clamp(22px, 3vw, 34px); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.fb-chances { margin-bottom: 26px; }
+.fb-chance-bar { display: flex; height: 14px; gap: 3px; }
+.fb-chance-bar i { flex: 1 1 0; border-radius: 3px; background: var(--surface-soft); }
+.fb-chance-bar i.is-pick { background: var(--green); }
+.site.dark-theme .fb-chance-bar i:not(.is-pick) { background: #3a3f41; }
+.site.dark-theme .fb-chance-bar i.is-pick { background: var(--bar-accent); }
+.fb-chances ul { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: 15px; }
+.fb-chances li { display: grid; gap: 1px; }
+.fb-chances li:nth-child(2) { text-align: center; }
+.fb-chances li:last-child { text-align: right; }
+.fb-chances b { color: var(--ink); font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.fb-chances li.is-pick b { color: var(--green); }
+.site.dark-theme .fb-chances li.is-pick b { color: var(--bar-accent); }
+
+.fb-pick { padding-top: 20px; border-top: 1px solid var(--line); }
+.fb-markets { display: flex; flex-wrap: wrap; gap: 6px; }
+.site .fb-markets button { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; color: var(--text-secondary); background: var(--surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.site .fb-markets button:hover { border-color: var(--muted); color: var(--ink); }
+.site .fb-markets button[aria-pressed='true'] { border-color: var(--green); color: #fff; background: var(--green); }
+.fb-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 18px; }
+.fb-pick-row > div { display: grid; gap: 4px; min-width: 0; }
+.fb-pick-row small { color: var(--muted); font-size: 14px; }
+.fb-pick-row strong { font-size: clamp(22px, 2.8vw, 30px); line-height: 1.15; }
+.fb-pick-row span { max-width: 620px; color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+.fb-pick-row em { flex: 0 0 auto; color: var(--green); font-size: clamp(40px, 5.4vw, 64px); font-style: normal; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.site.dark-theme .fb-pick-row em { color: var(--bar-accent); }
+
+.fb-strip { display: grid; grid-auto-columns: minmax(196px, 1fr); grid-auto-flow: column; gap: 10px; margin-top: 16px; padding-bottom: 6px; overflow-x: auto; scrollbar-color: rgba(255, 255, 255, .4) transparent; }
+.site .fb-strip button { display: grid; gap: 5px; min-width: 0; padding: 12px 14px; border: 3px solid transparent; border-radius: 6px; color: #fff; background: var(--bar-deep); font: inherit; text-align: left; cursor: pointer; }
+.site .fb-strip button:hover { background: #063c23; }
+.site .fb-strip button[aria-pressed='true'] { border-color: var(--bar-accent); }
+.site .fb-strip button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.fb-strip-time { color: #c9dcd0; font-size: 13px; }
+.fb-strip-team { display: flex; align-items: center; gap: 8px; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.fb-strip-pick { margin-top: 3px; color: #dcebe2; font-size: 14px; }
+.fb-strip-pick b { color: var(--bar-accent); }
+.fb-body { padding-top: 28px; }
+
+@media (max-width: 900px) {
+  .fb-leagues { display: flex; }
+}
+@media (max-width: 767px) {
+  .fb-band { padding-block: 22px 26px; }
+  .fb-band .pick-hero-head { flex-wrap: wrap; }
+  .fb-views { width: 100%; }
+  .site .fb-views button { flex: 1 1 0; padding: 0 6px; }
+  .fb-spotlight { padding: 16px 14px 20px; }
+  .fb-matchup { gap: 8px; margin-block: 18px 22px; }
+  .fb-center strong { font-size: 18px; }
+  .fb-chances b { font-size: 20px; }
+  .fb-chances ul { font-size: 13px; }
+  .fb-pick-row { align-items: flex-start; }
+  .fb-strip { grid-auto-columns: 172px; margin-inline: -16px; padding-inline: 16px; }
+}
+/* The band spans the page; the content under it keeps the normal page width. */
+.site.site .app-main-content main.football-page.real-football-page { width: 100%; max-width: none; margin: 0; padding: 0; }
+.site.dark-theme .fb-markets button[aria-pressed='true'] { color: #1d1a05; }
+@media (max-width: 767px) {
+  .fb-matchup { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px 12px; }
+  .fb-center { grid-column: 1 / -1; grid-row: 1; }
+  .fb-center strong { font-size: 26px; }
+}

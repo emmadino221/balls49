@@ -82,12 +82,17 @@ function pickSummary(prediction) {
   return chips;
 }
 
-export default function FootballMatchStage({ matches, stale, leagueName }) {
+// head: the page title and competition tabs, shown at the top of the green band.
+// children come before the analysis, after after it.
+export default function FootballMatchStage({ matches, stale, leagueName, head, children, after }) {
   const [selected, setSelected] = useState(null), [market, setMarket] = useState('match'), [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const index = Math.max(0, matches.findIndex(m => m.id === selected));
   const match = matches[index];
-  if (!match) return <section className="football-stage-empty"><h2>No upcoming fixtures</h2><p>There are no loaded matches for this league in the next seven days. Choose another league or check again later.</p></section>;
+  if (!match) return <>
+    <section className="fb-band"><div className="page-container">{head}</div></section>
+    <div className="page-wrap fb-body"><section className="football-stage-empty"><h2>No upcoming fixtures</h2><p>There are no loaded matches for this league in the next seven days. Choose another league or check again later.</p></section>{children}{after}</div>
+  </>;
   const prediction = match.prediction;
   const started = Date.parse(match.kickoff) <= now;
   const active = prediction && prediction.outcome === 'PENDING' && !started && ['SCHEDULED', 'TIMED'].includes(match.status);
@@ -119,60 +124,54 @@ export default function FootballMatchStage({ matches, stale, leagueName }) {
   const hasForm = !!(homeForm || awayForm);
   const oneDecimal = value => value.toFixed(1), whole = value => `${Math.round(value)}%`;
 
+  const chances = prediction?.probabilities;
+  const sides = [['HOME', match.home], ['DRAW', 'Draw'], ['AWAY', match.away]];
+  const hasChances = active && sides.every(([side]) => Number.isFinite(chances?.[side]));
+
   return <>
-    <section className="rfx-stage" aria-label="Football match prediction">
-      <header className="rfx-stage-top">
-        <div><span className="rfx-kicker">Fixture spotlight · {leagueName}</span><p>{kickoffText(match.kickoff)} · your time</p></div>
-        <span className={`rfx-state${started ? ' is-started' : ''}`}><i aria-hidden="true" />{started ? 'In progress' : 'Pre-match'}</span>
-      </header>
-      {stale && <p className="rfx-notice" role="status">Data may be out of date. The countdown uses the last known kickoff.</p>}
-
-      {matches.length > 1 && <nav className="rfx-fixture-nav" aria-label="Browse league fixtures">
-        <div className="rfx-fixture-nav-buttons">
-          <button type="button" disabled={index === 0} onClick={() => setSelected(matches[index - 1].id)}>Previous</button>
-          <span role="status" aria-live="polite" aria-atomic="true">Fixture {index + 1} of {matches.length}</span>
-          <button type="button" disabled={index === matches.length - 1} onClick={() => setSelected(matches[index + 1].id)}>Next</button>
-        </div>
-        <label className="rfx-fixture-select">
-          <span>Choose a fixture</span>
-          <select value={index} onChange={event => setSelected(matches[Number(event.target.value)].id)}>
-            {matches.map((fixture, fixtureIndex) => <option key={fixture.id} value={fixtureIndex}>
-              {fixtureIndex + 1}. {fixture.home} vs {fixture.away} — {kickoffText(fixture.kickoff)}
-            </option>)}
-          </select>
-        </label>
-      </nav>}
-
-      <div className="rfx-matchup">
-        <div className="rfx-team">
-          <TeamCrest id={match.homeId} name={match.home} size="lg" />
-          <h2>{match.home}</h2><span className="rfx-team-role">Home</span>
-          <FormChips games={match.form?.home} />
-        </div>
-        <div className="rfx-center">
-          <span>{started ? 'Match status' : 'Kickoff in'}</span>
-          <strong>{started ? 'Started' : clock(Date.parse(match.kickoff) - now)}</strong>
-        </div>
-        <div className="rfx-team">
-          <TeamCrest id={match.awayId} name={match.away} size="lg" />
-          <h2>{match.away}</h2><span className="rfx-team-role">Away</span>
-          <FormChips games={match.form?.away} />
-        </div>
+    <section className="fb-band" aria-label="Football match prediction">
+      <div className="page-container">
+        {head}
+        <article className="fb-spotlight">
+          <header className="fb-spotlight-top">
+            <span>{kickoffText(match.kickoff)} · {leagueName}</span>
+            <span className={`rfx-state${started ? ' is-started' : ''}`}><i aria-hidden="true" />{started ? 'In progress' : 'Pre-match'}</span>
+          </header>
+          {stale && <p className="rfx-notice" role="status">Data may be out of date. The countdown uses the last known kickoff.</p>}
+          <div className="fb-matchup">
+            <div className="fb-team"><TeamCrest id={match.homeId} name={match.home} size="xl" /><h2>{match.home}</h2><FormChips games={match.form?.home} /></div>
+            <div className="fb-center"><span>{started ? 'Match status' : 'Kick-off in'}</span><strong>{started ? 'Started' : clock(Date.parse(match.kickoff) - now)}</strong></div>
+            <div className="fb-team"><TeamCrest id={match.awayId} name={match.away} size="xl" /><h2>{match.away}</h2><FormChips games={match.form?.away} /></div>
+          </div>
+          {hasChances && <div className="fb-chances">
+            <div className="fb-chance-bar" aria-hidden="true">{sides.map(([side]) => <i key={side} className={`is-${side.toLowerCase()}${side === prediction.pick ? ' is-pick' : ''}`} style={{ flexGrow: chances[side] }} />)}</div>
+            <ul>{sides.map(([side, name]) => <li key={side} className={side === prediction.pick ? 'is-pick' : ''}><b>{Math.round(chances[side])}%</b>{side === 'DRAW' ? name : `${name} win`}</li>)}</ul>
+          </div>}
+          <div className="fb-pick">
+            <div className="fb-markets" role="group" aria-label="Prediction market">{MARKETS.map(([id, name]) => <button type="button" key={id} aria-pressed={market === id} onClick={() => setMarket(id)}>{name}</button>)}</div>
+            {available
+              ? <div className="fb-pick-row"><div><small>{strongest ? 'Our pick' : 'Estimate for this outcome'}</small><strong>{label}</strong>
+                  <span>{tested || (strongest ? 'The highest estimate in this market.' : 'Not our pick: the other outcome has the higher estimate.')}</span></div>
+                  <em aria-label={`Model estimate ${probability} percent`}>{Math.round(probability)}%</em></div>
+              : <div className="fb-pick-row"><div><small>{started ? 'Started' : 'No pick'}</small><span>{noPick}</span></div></div>}
+          </div>
+        </article>
+        {matches.length > 1 && <div className="fb-strip" role="group" aria-label={`Upcoming fixtures, ${matches.length} matches`}>
+          {matches.map(m => {
+            const chips = pickSummary(m.prediction);
+            return <button type="button" key={m.id} aria-pressed={m.id === match.id} onClick={() => setSelected(m.id)}>
+              <span className="fb-strip-time">{kickoffText(m.kickoff)}</span>
+              <span className="fb-strip-team"><TeamCrest id={m.homeId} name={m.home} size="sm" />{m.home}</span>
+              <span className="fb-strip-team"><TeamCrest id={m.awayId} name={m.away} size="sm" />{m.away}</span>
+              <span className="fb-strip-pick">{chips.length ? <>{chips[0][0] === '1' ? m.home : chips[0][0] === '2' ? m.away : 'Draw'} <b>{Math.round(chips[0][1])}%</b></> : 'No pick'}</span>
+            </button>;
+          })}
+        </div>}
       </div>
+    </section>
 
-      <div className="rfx-pick">
-        <div className="rfx-tabs" role="group" aria-label="Prediction market">{MARKETS.map(([id, name]) => <button type="button" key={id} aria-pressed={market === id} onClick={() => setMarket(id)}>{name}</button>)}</div>
-        <div className="rfx-pick-panel">
-          {available
-            ? <>
-                <div className="rfx-pick-copy"><small>{strongest ? 'Model pick for this market' : 'Estimate for this outcome'}</small><strong>{label}</strong>
-                  <span>{tested || (strongest ? 'The highest estimate in this market.' : 'Not the model’s pick: the other outcome has the higher estimate.')}</span></div>
-                <div className="rfx-ring" style={{ '--estimate': Math.max(0, Math.min(100, probability)) }} role="img" aria-label={`Model estimate ${probability} percent`}><strong>{Math.round(probability)}<i>%</i></strong></div>
-              </>
-            : <div className="rfx-pick-copy"><small>{started ? 'Started' : 'No pick'}</small><span>{noPick}</span></div>}
-        </div>
-      </div>
-
+    <div className="page-wrap fb-body">
+      {children}
       {(active || hasForm) && <div className="rfx-analysis">
         {active && <section className="rfx-block">
           <h3>Model estimates</h3>
@@ -194,27 +193,8 @@ export default function FootballMatchStage({ matches, stale, leagueName }) {
           <FormList id={match.awayId} name={match.away} games={match.form?.away} />
         </section>}
       </div>}
-
       <p className="rfx-caption">{active && <>{prediction.explanation} Saved {new Date(prediction.generatedAt).toLocaleString()} and not changed afterwards. </>}90 minutes plus stoppage time. Estimates are experimental, not bookmaker odds or guarantees.</p>
-    </section>
-
-    {matches.length > 1 && <section className="rfx-fixtures" aria-labelledby="rfx-fixtures-title">
-      <div className="rfx-section-head"><div><span className="rfx-kicker">Next seven days</span><h2 id="rfx-fixtures-title">Upcoming fixtures</h2></div><span className="rfx-count">{matches.length} fixtures</span></div>
-      <div className="rfx-fixture-list">
-        {matches.map(m => {
-          const chips = pickSummary(m.prediction);
-          return <button type="button" key={m.id} className="rfx-fixture" aria-pressed={m.id === match.id} onClick={() => setSelected(m.id)}>
-            <span className="rfx-fixture-time">{kickoffText(m.kickoff)}</span>
-            <span className="rfx-fixture-teams">
-              <span><TeamCrest id={m.homeId} name={m.home} size="sm" />{m.home}</span>
-              <span><TeamCrest id={m.awayId} name={m.away} size="sm" />{m.away}</span>
-            </span>
-            <span className="rfx-chips">{chips.length
-              ? chips.map(([name, value]) => <span className="rfx-chip" key={name}>{name} <b>{Math.round(value)}%</b></span>)
-              : <span className="rfx-chip is-muted">No pick</span>}</span>
-          </button>;
-        })}
-      </div>
-    </section>}
+      {after}
+    </div>
   </>;
 }
