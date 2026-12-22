@@ -1,0 +1,108 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { API_BASE, apiRequest } from '../auth.js';
+import { bestPick } from '../football-picks.js';
+import { createVideoFile, drawFrame, FORMATS, prepareVideo, videoLength } from '../pick-video.js';
+import './pick-videos.css';
+
+// Owner only: turns the football picks into videos to post. Made in the browser; nothing is uploaded.
+const LEAGUES = ['PL', 'PD', 'BL1', 'SA', 'FL1', 'CL'];
+const COUNTS = { vertical: 5, horizontal: 10 };
+const site = /^(localhost|127\.|\[)/.test(window.location.hostname) ? 'predictions.emmyfxchart.com' : window.location.hostname;
+const dayKey = date => date.toLocaleDateString('en-CA');
+const dayText = date => date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const kickoffText = value => new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+async function loadPicks() {
+  const answers = await Promise.all(LEAGUES.map(code => apiRequest(`/public-football?league=${code}`)));
+  const now = Date.now();
+  const matches = answers.flatMap(answer => (answer.upcoming || []).map(m => {
+    const pick = bestPick(m.prediction, m.home, m.away);
+    return pick && Date.parse(m.kickoff) > now ? { id: m.id, home: m.home, away: m.away, homeId: m.homeId, awayId: m.awayId, kickoff: m.kickoff,
+      league: answer.leagues.find(l => l.code === answer.league)?.name, pick: pick.label, probability: pick.probability } : null;
+  }).filter(Boolean));
+  const today = dayKey(new Date()), tomorrow = dayKey(new Date(now + 86400000));
+  const days = [...new Set(matches.map(m => dayKey(new Date(m.kickoff))))].sort().map(key => {
+    const list = matches.filter(m => dayKey(new Date(m.kickoff)) === key).sort((a, b) => b.probability - a.probability), date = new Date(list[0].kickoff);
+    const day = key === today ? "Today's" : key === tomorrow ? "Tomorrow's" : `${date.toLocaleDateString('en-GB', { weekday: 'long' })}'s`;
+    return { id: key, name: `${dayText(date)} (${list.length} ${list.length === 1 ? 'match' : 'matches'})`, title: `${day} best picks`, subtitle: dayText(date), matches: list };
+  });
+  const combinations = (answers[0].combinations || []).filter(list => list.size <= 10 && list.selections.length === list.size
+    && list.selections.every(p => p.result === 'PENDING' && Date.parse(p.kickoff) > now)).map(list => ({
+    id: `combination-${list.size}`, name: `${list.size}-match combination`, title: `${list.size}-match combination`, subtitle: 'Our surest football picks', all: true,
+    matches: list.selections.map(p => ({ ...p, pick: p.label }))
+  }));
+  return [...days, ...combinations];
+}
+
+export default function PickVideosPage() {
+  const [state, setState] = useState({ loading: true });
+  const [chosen, setChosen] = useState(''), [format, setFormat] = useState('vertical');
+  const [prepared, setPrepared] = useState(null), [progress, setProgress] = useState(null), [file, setFile] = useState(null), [error, setError] = useState('');
+  const canvas = useRef(null), cancelled = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/admin/preview').then(loadPicks)
+      .then(sets => { if (active) { setState({ sets }); setChosen(sets[0]?.id || ''); } })
+      .catch(e => { if (active) setState(e.status === 401 ? { signedOut: true } : { error: e.message }); });
+    return () => { active = false; cancelled.current = true; };
+  }, []);
+
+  const set = state.sets?.find(item => item.id === chosen);
+  const video = useMemo(() => set && { title: set.title, subtitle: set.subtitle, site,
+    matches: (set.all ? set.matches : set.matches.slice(0, COUNTS[format])).map(m => ({ ...m, when: kickoffText(m.kickoff) })) }, [set, format]);
+
+  useEffect(() => {
+    if (!video) return undefined;
+    let active = true;
+    setPrepared(null); setFile(null); setError('');
+    prepareVideo(video, API_BASE).then(ready => { if (active) setPrepared(ready); });
+    return () => { active = false; };
+  }, [video]);
+  useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
+
+  // The preview plays on a loop until the video is being made.
+  const making = progress !== null;
+  useEffect(() => {
+    if (!prepared || making || !canvas.current) return undefined;
+    const ctx = canvas.current.getContext('2d'), length = videoLength(format, prepared.matches.length), start = performance.now();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { drawFrame(ctx, format, 4.5, prepared); return undefined; }
+    let frame;
+    const draw = now => { drawFrame(ctx, format, Math.max(0, now - start) / 1000 % length, prepared); frame = requestAnimationFrame(draw); };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [prepared, making, format]);
+
+  async function make() {
+    cancelled.current = false; setError(''); setProgress(0); setFile(null);
+    try {
+      const blob = await createVideoFile(format, prepared, setProgress, () => cancelled.current);
+      if (blob) setFile({ url: URL.createObjectURL(blob), name: `emmy-bet-${chosen}-${format}.mp4`, size: blob.size });
+    } catch (e) { setError(e.message || 'The video could not be made. Try again.'); }
+    finally { setProgress(null); }
+  }
+
+  return <main className="page-wrap pick-videos">
+    <section className="page-intro"><h1>Pick videos</h1><p>Turn the football picks into videos for your channels. Only you can see this page.</p></section>
+    {state.loading && <section className="content-card" role="status">Loading the picks…</section>}
+    {state.signedOut && <section className="content-card"><h2>Owner sign-in required</h2><p>Sign in with the owner key to make videos.</p><a className="btn btn-primary" href="predictions.html">Open owner sign-in</a></section>}
+    {state.error && <section className="content-card" role="alert"><h2>The picks could not be loaded</h2><p>{state.error}</p></section>}
+    {state.sets && !state.sets.length && <section className="content-card"><h2>No picks to show yet</h2><p>Videos can be made once there are upcoming football matches with a pick.</p></section>}
+    {video && <div className="pick-videos-layout">
+      <section className="content-card pick-videos-controls">
+        <label htmlFor="video-picks">Picks</label>
+        <select id="video-picks" value={chosen} disabled={making} onChange={event => setChosen(event.target.value)}>{state.sets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        <span id="video-shape">Shape</span>
+        <div className="pick-videos-shapes" role="group" aria-labelledby="video-shape">{Object.entries(FORMATS).map(([id, item]) => <button type="button" key={id} aria-pressed={format === id} disabled={making} onClick={() => setFormat(id)}><strong>{item.label}</strong><small>{item.use}</small></button>)}</div>
+        <p>{video.matches.length} {video.matches.length === 1 ? 'match' : 'matches'}, {Math.round(videoLength(format, video.matches.length))} seconds{!set.all && set.matches.length > video.matches.length ? `. The surest ${video.matches.length} of ${set.matches.length} that day` : ''}.</p>
+        {making ? <div className="pick-videos-progress"><progress value={progress} max="1" aria-label="Making the video" /><span role="status">Making the video, {Math.round(progress * 100)}%</span>
+            <button type="button" className="btn btn-secondary" onClick={() => { cancelled.current = true; }}>Cancel</button></div>
+          : <button type="button" className={`btn ${file ? 'btn-secondary' : 'btn-primary'}`} disabled={!prepared} onClick={make}>{file ? 'Make it again' : 'Make video'}</button>}
+        {file && <a className="btn btn-primary" href={file.url} download={file.name}>Download video ({(file.size / 1048576).toFixed(1)} MB)</a>}
+        {error && <p role="alert">{error}</p>}
+        <p className="resource-note">The video has no sound. Add music in TikTok, Instagram or YouTube when you post it.</p>
+      </section>
+      <div className={`pick-videos-preview is-${format}`}><canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} /></div>
+    </div>}
+  </main>;
+}

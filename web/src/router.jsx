@@ -27,6 +27,7 @@ import JournalPage from './pages/JournalPage.jsx';
 import AutomationMonitorPage from './pages/AutomationMonitorPage.jsx';
 import VirtualMonitorPage from './pages/VirtualMonitorPage.jsx';
 import RecordPage from './pages/RecordPage.jsx';
+const PickVideosPage = React.lazy(() => import('./pages/PickVideosPage.jsx'));
 const StatisticsAnalysisPage = React.lazy(() => import('./pages/StatisticsAnalysisPage.jsx'));
 
 export function getPageName() {
@@ -59,6 +60,7 @@ export function getPageName() {
   if (route === 'journal.html') return 'journal';
   if (route === 'automation-monitor.html') return 'automation-monitor';
   if (route === 'virtual-monitor.html') return 'virtual-monitor';
+  if (route === 'pick-videos.html') return 'pick-videos';
   if (route === 'record.html') return 'record';
   if (route === 'statistics-analysis.html') return 'statistics-analysis';
   return 'home';
@@ -78,6 +80,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'journal') return <JournalPage />;
   if (page === 'automation-monitor') return <AutomationMonitorPage />;
   if (page === 'virtual-monitor') return <VirtualMonitorPage />;
+  if (page === 'pick-videos') return <React.Suspense fallback={<main className="page-wrap"><section className="content-card" role="status">Loading…</section></main>}><PickVideosPage /></React.Suspense>;
   if (page === 'record') return <RecordPage />;
   if (page === 'about') return <AboutPage />;
   if (page === 'pricing') return <PricingPage />;

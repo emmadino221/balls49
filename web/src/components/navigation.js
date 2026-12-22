@@ -30,6 +30,7 @@ export const moreNavigation = [
 export const adminNavigation = [
   { path: 'automation-monitor.html', page: 'automation-monitor', label: 'Automation monitor', icon: 'monitor' },
   { path: 'virtual-monitor.html', page: 'virtual-monitor', label: 'Virtual football monitor', icon: 'virtual' },
+  { path: 'pick-videos.html', page: 'pick-videos', label: 'Pick videos', icon: 'football' },
   { path: 'statistics-analysis.html', page: 'statistics-analysis', label: 'Statistics analysis', icon: 'analytics' },
 ];
 
@@ -40,6 +41,7 @@ const pageTitles = {
   automation: 'Automation & Settings',
   'automation-monitor': 'Automation Monitor',
   'virtual-monitor': 'Virtual Football Monitor',
+  'pick-videos': 'Pick Videos',
   'statistics-analysis': 'Statistics Analysis',
   calculator: 'Martingale Calculator',
   contact: 'Contact',

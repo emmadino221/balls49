@@ -144,6 +144,36 @@ function thresholds(rows, name) {
     }
 }
 
+// The safer picks the site publishes: win or draw, over 1.5 or under 3.5, taken from the model's own side.
+function saferPicks(rows, name) {
+    console.log(`\n  ${name}: original pick against the safer version`);
+    const kept = rows.filter(row => row.predictions[name]).map(({ predictions, match }) => {
+        const p = predictions[name], goals = match.homeGoals + match.awayGoals, home = p.home >= p.away;
+        const straight = p.home >= p.draw && p.home >= p.away ? 'H' : p.away >= p.draw ? 'A' : 'D';
+        const result = match.homeGoals > match.awayGoals ? 'H' : match.homeGoals === match.awayGoals ? 'D' : 'A';
+        const over = p.over25 >= 0.5;
+        const picks = [{ chance: (home ? p.home : p.away) + p.draw, won: result === 'D' || result === (home ? 'H' : 'A') },
+            { chance: over ? p.over15 : 1 - p.over35, won: over ? goals >= 2 : goals <= 3, over }];
+        return { straightWon: straight === result, goalsWon: over === (goals >= 3), picks, best: picks[0].chance >= picks[1].chance ? picks[0] : picks[1], week: Math.floor(match.time / DAY / 7) };
+    });
+    const line = (label, list, stated) => console.log(`  ${label.padEnd(38)} ${String(list.length).padStart(6)}  won ${percent(list.filter(Boolean).length / Math.max(1, list.length))}${stated == null ? '' : `  said ${percent(stated)}`}`);
+    const mean = list => list.reduce((sum, value) => sum + value, 0) / Math.max(1, list.length);
+    line('straight result', kept.map(k => k.straightWon));
+    line('win or draw', kept.map(k => k.picks[0].won), mean(kept.map(k => k.picks[0].chance)));
+    line('over/under 2.5', kept.map(k => k.goalsWon));
+    line('over 1.5 / under 3.5', kept.map(k => k.picks[1].won), mean(kept.map(k => k.picks[1].chance)));
+    for (const over of [true, false]) line(over ? '   over 1.5 only' : '   under 3.5 only', kept.filter(k => k.picks[1].over === over).map(k => k.picks[1].won));
+    for (const [index, label] of [[0, 'win or draw'], [1, 'goals']]) for (const [low, high] of [[0, 0.7], [0.7, 0.8], [0.8, 1.01]]) {
+        const band = kept.map(k => k.picks[index]).filter(p => p.chance >= low && p.chance < high);
+        line(`   ${label}, ${low * 100}% to ${Math.min(100, high * 100)}%`, band.map(p => p.won), mean(band.map(p => p.chance)));
+    }
+    // One combination of each size a week, from that week's surest picks.
+    const weeks = new Map();
+    for (const k of kept) weeks.set(k.week, [...(weeks.get(k.week) || []), k.best]);
+    for (const size of [3, 5, 10, 20]) line(`${size}-match combination, all won`, [...weeks.values()].filter(w => w.length >= size)
+        .map(w => [...w].sort((a, b) => b.chance - a.chance).slice(0, size).every(p => p.won)));
+}
+
 function calibration(rows, name) {
     console.log(`\n  ${name}: does a stated chance come true that often? (all three match-result outcomes)`);
     const buckets = new Map();
@@ -204,5 +234,7 @@ function tune(matches) {
     for (const name of [names.old, names.full, names.odds]) thresholds(common, name);
     console.log('\nD. Calibration (matches from B)');
     for (const name of [names.old, names.full]) calibration(common, name);
+    console.log('\nE. Safer picks (every match of the test seasons)');
+    saferPicks(rows, names.full);
     console.log('\nDone. Nothing was changed.');
 })();

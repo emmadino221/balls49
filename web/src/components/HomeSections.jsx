@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import TeamCrest from './TeamCrest.jsx';
+import { bestPick } from '../football-picks.js';
 import './home-sections.css';
 
 const ballColor = number => (number === 49 ? 'yellow' : ['green', 'red', 'blue'][number % 3]);
@@ -48,7 +49,7 @@ export function NextMatch({ match }) {
   const [ref, seen] = useSeen();
   const chance = match?.prediction?.probabilities;
   if (!match || !['HOME', 'DRAW', 'AWAY'].every(side => Number.isFinite(chance?.[side]))) return null;
-  const sides = [['HOME', match.home], ['DRAW', 'Draw'], ['AWAY', match.away]];
+  const sides = [['HOME', match.home], ['DRAW', 'Draw'], ['AWAY', match.away]], pick = bestPick(match.prediction, match.home, match.away);
   return <section className="match-band" ref={ref} aria-labelledby="home-match">
     <div className="page-container">
       <div className="match-head"><h2 id="home-match">Next Premier League match</h2>
@@ -59,6 +60,7 @@ export function NextMatch({ match }) {
       </div>
       <div className={`match-bar${seen ? ' is-seen' : ''}`} aria-hidden="true">{sides.map(([side]) => <i key={side} className={`is-${side.toLowerCase()}`} style={{ flexGrow: chance[side] }} />)}</div>
       <ul className="match-chances">{sides.map(([side, name]) => <li key={side}><b>{Math.round(chance[side])}%</b>{side === 'DRAW' ? name : `${name} win`}</li>)}</ul>
+      {pick && <p className="match-pick">Our pick: <strong>{pick.label}</strong> ({Math.round(pick.probability)}%)</p>}
       <a className="btn hero-btn-main" href="football.html">See all match predictions</a>
     </div>
   </section>;

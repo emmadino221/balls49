@@ -70,3 +70,5 @@
 .number-band, .match-band { scroll-margin-top: 100px; }
 .home-block .home-table :is(th, td):last-child:has(.home-rate), .home-rate { width: 130px; }
 .home-rate { max-width: none; }
+
+.match-pick { margin: 0 0 20px; font-size: 18px; }

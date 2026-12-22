@@ -4,6 +4,7 @@ import FootballCombinations from '../components/FootballCombinations';
 import TeamCrest from '../components/TeamCrest';
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth';
+import { publishedPicks } from '../football-picks';
 import './football-page.css';
 import './football-analysis.css';
 import './pick-stage.css';
@@ -21,33 +22,41 @@ function leagueFromAddress() {
   return LEAGUES.some(([code]) => code === requested) ? requested : 'PL';
 }
 
+// Predictions saved before the safer picks existed keep the pick that was published at the time.
 function marketRows(p) {
-  const rows = [{ key: 'match', name: 'Match result', pick: p.pick === 'HOME' ? `${p.home} win` : p.pick === 'AWAY' ? `${p.away} win` : 'Draw', percentage: p.probabilities?.[p.pick], outcome: p.outcome }];
-  const goals = p.markets?.goals25, both = p.markets?.btts;
-  rows.push(goals ? { key: 'goals', name: 'Goals 2.5', pick: goals.pick === 'OVER' ? 'Over 2.5' : 'Under 2.5', percentage: goals.probabilities?.[goals.pick], outcome: goals.outcome } : { key: 'goals', name: 'Goals 2.5' });
-  rows.push(both ? { key: 'btts', name: 'Both teams score', pick: both.pick === 'YES' ? 'Yes' : 'No', percentage: both.probabilities?.[both.pick], outcome: both.outcome } : { key: 'btts', name: 'Both teams score' });
-  return rows;
+  const rows = Object.fromEntries(publishedPicks(p, p.home, p.away).map(row => [row.key, { ...row, safer: row.key !== 'btts' }]));
+  const goals = p.markets?.goals25;
+  return [
+    rows.result || { label: p.pick === 'HOME' ? `${p.home} win` : p.pick === 'AWAY' ? `${p.away} win` : 'Draw', probability: p.probabilities?.[p.pick], outcome: p.outcome },
+    rows.goals || (goals ? { label: goals.pick === 'OVER' ? 'Over 2.5 goals' : 'Under 2.5 goals', probability: goals.probabilities?.[goals.pick], outcome: goals.outcome } : {}),
+    rows.btts || {}
+  ];
 }
+const COLUMNS = ['Win or draw', 'Goals', 'Both teams score'];
 
 function FootballResults({ history }) {
   if (!history.length) return <p className="rf-empty-state">No recorded prediction results yet. Picks are never created for matches that already started.</p>;
   const rows = history.map(p => ({ p, markets: marketRows(p) }));
-  const summary = ['Match result', 'Goals 2.5', 'Both teams score'].map((name, index) => {
-    const outcomes = rows.map(row => row.markets[index].outcome);
-    const won = outcomes.filter(outcome => outcome === 'WIN').length, lost = outcomes.filter(outcome => outcome === 'LOSS').length;
-    return { name, won, lost, rate: won + lost ? Math.round(won / (won + lost) * 100) : null };
+  const count = list => {
+    const won = list.filter(market => market.outcome === 'WIN').length, lost = list.filter(market => market.outcome === 'LOSS').length;
+    return { won, lost, rate: won + lost ? Math.round(won / (won + lost) * 100) : null };
+  };
+  const summary = COLUMNS.map((name, index) => {
+    const markets = rows.map(row => row.markets[index]);
+    return { name, ...count(index < 2 ? markets.filter(market => market.safer) : markets), older: index < 2 ? count(markets.filter(market => !market.safer)) : null, olderName: ['straight results', 'over/under 2.5'][index] };
   });
   return <section className="rfx-results" aria-label="Recorded prediction results">
     <div className="rfx-record">
       {summary.map(item => <article key={item.name}>
         <span>{item.name}</span>
         <strong>{item.rate === null ? '—' : `${item.rate}%`}</strong>
-        <small>{item.won} won · {item.lost} lost{item.rate === null ? '' : ' · settled picks shown below'}</small>
+        <small>{item.rate === null ? 'No finished picks yet' : `${item.won} won, ${item.lost} lost`}</small>
+        {item.older?.rate != null && <small>Earlier picks on {item.olderName}: {item.older.won} won, {item.older.lost} lost</small>}
       </article>)}
     </div>
     <div className="rfx-table-scroll">
       <table className="rfx-table">
-        <thead><tr><th scope="col">Match</th><th scope="col">Score</th><th scope="col">Match result</th><th scope="col">Goals 2.5</th><th scope="col">Both teams score</th></tr></thead>
+        <thead><tr><th scope="col">Match</th><th scope="col">Score</th>{COLUMNS.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
         <tbody>{rows.map(({ p, markets }) => <tr key={p.id}>
           <th scope="row">
             <span className="rfx-table-team"><TeamCrest id={p.homeId} name={p.home} size="sm" />{p.home}</span>
@@ -55,8 +64,8 @@ function FootballResults({ history }) {
             <small>{new Date(p.kickoff).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</small>
           </th>
           <td className="rfx-table-score">{p.score ? p.score.replace(' - ', ' – ') : '—'}</td>
-          {markets.map(market => <td key={market.key}>{market.pick
-            ? <><span className="rfx-table-pick">{market.pick}{Number.isFinite(market.percentage) && <small>{market.percentage}%</small>}</span>
+          {markets.map((market, index) => <td key={COLUMNS[index]}>{market.label
+            ? <><span className="rfx-table-pick">{market.label}{Number.isFinite(market.probability) && <small>{market.probability}%</small>}</span>
                 <span className={`rfx-outcome rfx-outcome-${String(market.outcome || 'PENDING').toLowerCase()}`}>{OUTCOME_LABEL[market.outcome] || 'Pending'}</span></>
             : <span className="rfx-table-none">Not predicted</span>}</td>)}
         </tr>)}</tbody>
@@ -117,7 +126,7 @@ export default function FootballPage() {
     {data && tab === 'upcoming'
       ? <FootballMatchStage key={league} matches={data.upcoming} stale={data.stale || !!data.error} leagueName={leagueName} head={head}
           after={<>{league === 'CL' && <p className="resource-note">Champions League picks need a few completed matches per team in this competition. Some fixtures may have no pick.</p>}
-            <FootballCombinations data={data.combinations} isOwner={isOwner} compact />{note}</>}>{messages}</FootballMatchStage>
-      : plainBand(data && <>{tab === 'history' ? <FootballResults history={data.history} /> : <FootballCombinationHistory />}{note}</>)}
+            <FootballCombinations data={data.combinations} />{note}</>}>{messages}</FootballMatchStage>
+      : plainBand(data && <>{tab === 'history' ? <FootballResults history={data.history} /> : <FootballCombinationHistory isOwner={isOwner} />}{note}</>)}
   </main>;
 }

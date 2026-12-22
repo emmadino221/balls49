@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import TeamCrest from './TeamCrest';
+import { bestPick, publishedPicks } from '../football-picks';
 
-const MARKETS = [['match', 'Match result'], ['over', 'Over 2.5'], ['under', 'Under 2.5'], ['yes', 'BTTS Yes'], ['no', 'BTTS No']];
+const MARKETS = [['result', 'Win or draw'], ['goals', 'Goals'], ['btts', 'Both teams score']];
 const kickoffText = value => new Date(value).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function clock(milliseconds) {
@@ -73,19 +74,10 @@ function FormList({ id, name, games }) {
   </div>;
 }
 
-function pickSummary(prediction) {
-  if (!prediction || prediction.outcome !== 'PENDING') return [];
-  const chips = [[prediction.pick === 'HOME' ? '1' : prediction.pick === 'AWAY' ? '2' : 'X', prediction.probabilities[prediction.pick]]];
-  const goals = prediction.markets?.goals25, both = prediction.markets?.btts;
-  if (goals) chips.push([goals.pick === 'OVER' ? 'Over 2.5' : 'Under 2.5', goals.probabilities[goals.pick]]);
-  if (both) chips.push([both.pick === 'YES' ? 'BTTS Yes' : 'BTTS No', both.probabilities[both.pick]]);
-  return chips;
-}
-
 // head: the page title and competition tabs, shown at the top of the green band.
 // children come before the analysis, after after it.
 export default function FootballMatchStage({ matches, stale, leagueName, head, children, after }) {
-  const [selected, setSelected] = useState(null), [market, setMarket] = useState('match'), [now, setNow] = useState(Date.now());
+  const [selected, setSelected] = useState(null), [market, setMarket] = useState('result'), [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const index = Math.max(0, matches.findIndex(m => m.id === selected));
   const match = matches[index];
@@ -96,26 +88,15 @@ export default function FootballMatchStage({ matches, stale, leagueName, head, c
   const prediction = match.prediction;
   const started = Date.parse(match.kickoff) <= now;
   const active = prediction && prediction.outcome === 'PENDING' && !started && ['SCHEDULED', 'TIMED'].includes(match.status);
-  let label = 'No pick', probability = null, strongest = false;
-  if (active) {
-    if (market === 'match') {
-      label = prediction.pick === 'HOME' ? `${match.home} to win` : prediction.pick === 'AWAY' ? `${match.away} to win` : 'Draw';
-      probability = prediction.probabilities[prediction.pick]; strongest = true;
-    } else {
-      const key = market === 'over' || market === 'under' ? 'goals25' : 'btts';
-      const choice = { over: 'OVER', under: 'UNDER', yes: 'YES', no: 'NO' }[market];
-      const saved = prediction.markets?.[key];
-      label = { over: 'Over 2.5 goals', under: 'Under 2.5 goals', yes: 'Both teams to score', no: 'Not both teams to score' }[market];
-      probability = saved?.probabilities?.[choice] ?? null;
-      strongest = saved?.pick === choice;
-    }
-  }
-  const available = typeof probability === 'number' && Number.isFinite(probability);
-  // How match-result picks at each level did in scripts/football-backtest.js (two held-out seasons).
-  const tested = market === 'match' && active && prediction.model === 'team-strength-v1' && available
-    ? (probability >= 60 ? 'Strong pick: in our test on past seasons, picks this sure were right about 3 times in 4.'
-      : probability >= 50 ? 'Fair pick: in our test on past seasons, picks at this level were right a little under 6 times in 10.'
-        : 'Close match: in our test on past seasons, picks this unsure were right less than half the time.') : null;
+  const pick = active ? publishedPicks(prediction, match.home, match.away).find(row => row.key === market) : null;
+  const probability = pick?.probability, available = Number.isFinite(probability);
+  // How picks at each level did in scripts/football-backtest.js (two past seasons the model was not tuned on).
+  const tested = !available || prediction.model !== 'team-strength-v1' ? null
+    : market === 'result' ? (probability >= 80 ? 'Strong pick: in our test on past seasons, picks this sure came in about 87 times in 100.'
+      : 'In our test on past seasons, win-or-draw picks at this level came in about 3 times in 4.')
+      : market === 'goals' ? (probability >= 80 ? 'Strong pick: in our test on past seasons, picks this sure came in about 82 times in 100.'
+        : 'In our test on past seasons, goals picks at this level came in about 3 times in 4.')
+        : 'The likelier side of this market. In our test on past seasons, these picks were right a little over half the time.';
   const noPick = started ? 'Kickoff reached. Check Results for settlement.' : prediction?.outcome === 'VOID'
     ? 'Saved pick voided after a fixture change.' : !['SCHEDULED', 'TIMED'].includes(match.status)
       ? 'This fixture is not currently scheduled for play.' : active
@@ -126,6 +107,7 @@ export default function FootballMatchStage({ matches, stale, leagueName, head, c
 
   const chances = prediction?.probabilities;
   const sides = [['HOME', match.home], ['DRAW', 'Draw'], ['AWAY', match.away]];
+  const covered = { '1X': ['HOME', 'DRAW'], X2: ['DRAW', 'AWAY'] }[prediction?.safe?.result?.pick] || [prediction?.pick];
   const hasChances = active && sides.every(([side]) => Number.isFinite(chances?.[side]));
 
   return <>
@@ -144,26 +126,26 @@ export default function FootballMatchStage({ matches, stale, leagueName, head, c
             <div className="fb-team"><TeamCrest id={match.awayId} name={match.away} size="xl" /><h2>{match.away}</h2><FormChips games={match.form?.away} /></div>
           </div>
           {hasChances && <div className="fb-chances">
-            <div className="fb-chance-bar" aria-hidden="true">{sides.map(([side]) => <i key={side} className={`is-${side.toLowerCase()}${side === prediction.pick ? ' is-pick' : ''}`} style={{ flexGrow: chances[side] }} />)}</div>
-            <ul>{sides.map(([side, name]) => <li key={side} className={side === prediction.pick ? 'is-pick' : ''}><b>{Math.round(chances[side])}%</b>{side === 'DRAW' ? name : `${name} win`}</li>)}</ul>
+            <div className="fb-chance-bar" aria-hidden="true">{sides.map(([side]) => <i key={side} className={`is-${side.toLowerCase()}${covered.includes(side) ? ' is-pick' : ''}`} style={{ flexGrow: chances[side] }} />)}</div>
+            <ul>{sides.map(([side, name]) => <li key={side} className={covered.includes(side) ? 'is-pick' : ''}><b>{Math.round(chances[side])}%</b>{side === 'DRAW' ? name : `${name} win`}</li>)}</ul>
           </div>}
           <div className="fb-pick">
             <div className="fb-markets" role="group" aria-label="Prediction market">{MARKETS.map(([id, name]) => <button type="button" key={id} aria-pressed={market === id} onClick={() => setMarket(id)}>{name}</button>)}</div>
             {available
-              ? <div className="fb-pick-row"><div><small>{strongest ? 'Our pick' : 'Estimate for this outcome'}</small><strong>{label}</strong>
-                  <span>{tested || (strongest ? 'The highest estimate in this market.' : 'Not our pick: the other outcome has the higher estimate.')}</span></div>
+              ? <div className="fb-pick-row"><div><small>Our pick</small><strong>{pick.label}</strong>
+                  {tested && <span>{tested}</span>}</div>
                   <em aria-label={`Model estimate ${probability} percent`}>{Math.round(probability)}%</em></div>
               : <div className="fb-pick-row"><div><small>{started ? 'Started' : 'No pick'}</small><span>{noPick}</span></div></div>}
           </div>
         </article>
         {matches.length > 1 && <div className="fb-strip" role="group" aria-label={`Upcoming fixtures, ${matches.length} matches`}>
           {matches.map(m => {
-            const chips = pickSummary(m.prediction);
+            const best = bestPick(m.prediction, m.home, m.away);
             return <button type="button" key={m.id} aria-pressed={m.id === match.id} onClick={() => setSelected(m.id)}>
               <span className="fb-strip-time">{kickoffText(m.kickoff)}</span>
               <span className="fb-strip-team"><TeamCrest id={m.homeId} name={m.home} size="sm" />{m.home}</span>
               <span className="fb-strip-team"><TeamCrest id={m.awayId} name={m.away} size="sm" />{m.away}</span>
-              <span className="fb-strip-pick">{chips.length ? <>{chips[0][0] === '1' ? m.home : chips[0][0] === '2' ? m.away : 'Draw'} <b>{Math.round(chips[0][1])}%</b></> : 'No pick'}</span>
+              <span className="fb-strip-pick">{best ? <>{best.label} <b>{Math.round(best.probability)}%</b></> : 'No pick'}</span>
             </button>;
           })}
         </div>}

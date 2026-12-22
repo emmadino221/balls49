@@ -1,7 +1,7 @@
 'use strict';
 const { createFootballTickets } = require('./football-tickets');
-const { buildFootballCombinations } = require('./football-combinations');
-const { fitRatings, estimateStrength } = require('./football-model');
+const { buildFootballCombinations, SIZES } = require('./football-combinations');
+const { fitRatings, estimateStrength, saferPicks, pickWon } = require('./football-model');
 const LEAGUES = [
     { code: 'PL', name: 'Premier League' }, { code: 'PD', name: 'La Liga' },
     { code: 'BL1', name: 'Bundesliga' }, { code: 'SA', name: 'Serie A' },
@@ -102,6 +102,28 @@ function createFootballService(db) {
             return;
         }
     }
+    // Picks saved before the safer markets existed get them from the expected goals stored with the
+    // pick, so nothing learned since is used. Matches about to start are left as they were published.
+    function addSaferPicks() {
+        const now = Date.now();
+        for (const pick of allPicks()) {
+            const means = /Expected goals: ([\d.]+) to ([\d.]+)\./.exec(pick.explanation || '');
+            if (pick.safe || pick.outcome !== 'PENDING' || !means || !pick.markets?.goals25 || Date.parse(pick.kickoff) <= now + 15 * 60000) continue;
+            savePick({ ...pick, safe: saferPicks(pick.probabilities, pick.markets.goals25.pick, Number(means[1]), Number(means[2])) });
+        }
+    }
+    // Publishes a combination of each size without anyone approving it. The next one of a size comes
+    // once every match of the last one has started, so a size never has two lists open.
+    function publishCombinations() {
+        const now = Date.now(), leagues = LEAGUES.map(l => ({ ...l, state: getState(l.code) }));
+        // After a restart, wait until every league has answered: a list from one league would be weaker.
+        if (leagues.some(({ state }) => !state.error && !state.accessDenied && !(now - state.updatedAt < 3600000))) return;
+        for (const list of buildFootballCombinations(allPicks(), leagues, now)) {
+            if (list.selections.length !== list.size || tickets.open(list.size, now)) continue;
+            tickets.save(list);
+            console.log(`[Football] Published the ${list.size}-match combination.`);
+        }
+    }
     async function refresh() {
         if (!apiKey || busy) return;
         const now = Date.now();
@@ -150,16 +172,13 @@ function createFootballService(db) {
                         if (saved.outcome !== 'VOID') {
                             if (['POSTPONED', 'CANCELLED', 'SUSPENDED'].includes(m.status) || m.kickoff !== saved.kickoff) {
                                 saved.outcome = 'VOID';
-                                for (const market of Object.values(saved.markets || {})) market.outcome = 'VOID';
+                                for (const market of [...Object.values(saved.markets || {}), ...Object.values(saved.safe || {})]) market.outcome = 'VOID';
                             }
                             else if (m.status === 'FINISHED' && m.homeGoals !== null && m.awayGoals !== null) {
-                                const result = m.homeGoals > m.awayGoals ? 'HOME' : m.homeGoals === m.awayGoals ? 'DRAW' : 'AWAY';
-                                saved.outcome = result === saved.pick ? 'WIN' : 'LOSS';
+                                const settle = pick => pickWon(pick, m.homeGoals, m.awayGoals) ? 'WIN' : 'LOSS';
+                                saved.outcome = settle(saved.pick);
                                 saved.score = `${m.homeGoals} - ${m.awayGoals}`;
-                                const actual = { goals25: m.homeGoals + m.awayGoals >= 3 ? 'OVER' : 'UNDER', btts: m.homeGoals > 0 && m.awayGoals > 0 ? 'YES' : 'NO' };
-                                for (const [key, result] of Object.entries(actual)) {
-                                    if (saved.markets?.[key]) saved.markets[key].outcome = saved.markets[key].pick === result ? 'WIN' : 'LOSS';
-                                }
+                                for (const market of [...Object.values(saved.markets || {}), ...Object.values(saved.safe || {})]) market.outcome = settle(market.pick);
                             }
                             savePick(saved);
                         }
@@ -174,27 +193,35 @@ function createFootballService(db) {
                 saveState(code, { attemptAt: now, updatedAt: now, error: null, matches });
                 db.exec('COMMIT');
             } catch (e) { db.exec('ROLLBACK'); throw e; }
+            try { publishCombinations(); } catch (e) { console.error('[Football] Could not publish combinations:', e.message); }
         } catch (error) {
             saveState(code, { ...getState(code), retryAt: error.retryAt || 0, globalRetryAt: error.status === 429 ? error.retryAt : 0, accessDenied: error.status === 403, error: /^Provider returned/.test(error.message) ? error.message : 'Football update failed. Saved data is retained; the next scheduled refresh will retry.' });
         } finally { busy = false; }
     }
+    // Club badges for the pick videos, passed on from our own address because a browser may not copy
+    // another site's picture into a video. Only teams in the loaded fixtures are fetched.
+    const crests = new Map();
+    async function crest(id) {
+        if (!LEAGUES.some(l => getState(l.code).matches?.some(m => m.homeId === id || m.awayId === id))) return null;
+        if (!crests.has(id)) {
+            const response = await fetch(`https://crests.football-data.org/${id}.png`, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+            if (!response.ok || response.headers.get('content-type') !== 'image/png') return null;
+            const image = Buffer.from(await response.arrayBuffer());
+            if (image.length > 1000000) return null;
+            crests.set(id, image);
+        }
+        return crests.get(id);
+    }
     return {
-        saveCombination(size, fingerprint) {
-            if (![3, 5, 10, 20].includes(size) || !/^[a-f0-9]{64}$/.test(fingerprint || '')) throw new Error('Invalid combination.');
-            if (tickets.exists(fingerprint)) return { id: fingerprint, alreadySaved: true };
-            const current = buildFootballCombinations(allPicks(), LEAGUES.map(l => ({ ...l, state: getState(l.code) })));
-            const list = current.lists.find(l => l.size === size);
-            if (list.selections.length !== size) throw new Error('Not enough eligible matches to save this combination.');
-            if (list.fingerprint !== fingerprint) throw new Error('Selections have changed. Refresh and review the list before saving.');
-            return { id: tickets.save(list), alreadySaved: false };
-        },
+        crest,
         combinationHistory(offset) { return tickets.history(offset); },
-        start() { if (apiKey) { refresh(); setInterval(refresh, 10000).unref(); } },
+        deleteCombination(id) { return tickets.hide(id); },
+        start() { if (apiKey) { addSaferPicks(); refresh(); setInterval(refresh, 10000).unref(); } },
         read(requested = 'PL') {
             const code = LEAGUES.some(l => l.code === requested) ? requested : 'PL';
             const state = getState(code), now = Date.now();
             const storedPicks = allPicks();
-            const combinations = buildFootballCombinations(storedPicks, LEAGUES.map(l => ({ ...l, state: getState(l.code) })), now);
+            const combinations = SIZES.map(size => tickets.latest(size, now) || { size, selections: [] });
             const picks = storedPicks.filter(p => (p.league || 'PL') === code).sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff));
             const next = (state.matches || []).filter(m => Date.parse(m.kickoff) > now && Date.parse(m.kickoff) <= now + 7 * 86400000);
             // Each team's last ten finished matches in this competition, newest first, for the match analysis.

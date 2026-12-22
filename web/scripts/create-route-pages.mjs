@@ -10,7 +10,7 @@ const pageFiles = [
   'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html', 'record.html',
   'account.html', 'journal.html',
   'analysis.html',
-  'statistics-analysis.html', 'automation-monitor.html', 'virtual-monitor.html',
+  'statistics-analysis.html', 'automation-monitor.html', 'virtual-monitor.html', 'pick-videos.html',
   'about.html',
   'pricing.html',
   'predictions.html',

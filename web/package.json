@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
+    "mediabunny": "1.66.8",
     "qrcode": "1.5.4",
     "react": "latest",
     "react-dom": "latest",

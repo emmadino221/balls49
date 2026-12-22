@@ -328,7 +328,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
     'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /account/loss-runs', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
-    'GET /public-football-combinations', 'POST /admin/football-combinations', 'GET /public-football', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/rule-periods', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
+    'GET /public-football-combinations', 'POST /admin/football-combinations/delete', 'GET /public-football', 'GET /public-crest', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/rule-periods', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
 
 function isAllowedApiOrigin(origin) {
@@ -5022,15 +5022,12 @@ async function handleHttpRequest(req, res) {
         } catch { return sendJson(res, 400, { error: 'Invalid preview request.' }); }
     }
 
-    if (parsedUrl.pathname === '/admin/football-combinations' && req.method === 'POST') {
+    if (parsedUrl.pathname === '/admin/football-combinations/delete' && req.method === 'POST') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Owner sign-in required.' });
-        try {
-            const body = await readRequestJson(req);
-            return sendJson(res, 200, { ok: true, ...footballService.saveCombination(body.size, body.fingerprint) });
-        } catch (error) {
-            const messages = ['Invalid combination.', 'Not enough eligible matches to save this combination.', 'Selections have changed. Refresh and review the list before saving.'];
-            return sendJson(res, 400, { error: messages.includes(error.message) ? error.message : 'Could not save this combination.' });
-        }
+        let id;
+        try { id = String((await readRequestJson(req)).id || ''); } catch { return sendJson(res, 400, { error: 'Invalid request.' }); }
+        if (!footballService.deleteCombination(id)) return sendJson(res, 404, { error: 'This combination was already deleted.' });
+        return sendJson(res, 200, { ok: true });
     }
     if (parsedUrl.pathname === '/public-football-combinations' && req.method === 'GET') {
         const offset = Number(parsedUrl.searchParams.get('offset') || 0);
@@ -5041,6 +5038,14 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/public-football' && req.method === 'GET') {
         const football = footballService.read(parsedUrl.searchParams.get('league') || 'PL');
         return sendJson(res, 200, { ...football, error: football.error ? 'Football updates are temporarily unavailable. Saved data may be out of date.' : null });
+    }
+
+    if (parsedUrl.pathname === '/public-crest' && req.method === 'GET') {
+        let image = null;
+        try { image = await footballService.crest(Number(parsedUrl.searchParams.get('id'))); } catch { /* the video shows initials instead */ }
+        if (!image) return sendJson(res, 404, { error: 'No badge for this team.' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': image.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(image);
     }
 
     if (parsedUrl.pathname === '/public-virtual-football' && req.method === 'GET') {

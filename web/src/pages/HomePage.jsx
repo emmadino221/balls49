@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import HomeHero, { DrawTicker } from '../components/HomeHero.jsx';
 import { NextMatch, NumberChart, TrialBand, useSeen } from '../components/HomeSections.jsx';
+import { bestPick } from '../football-picks';
 import TeamCrest from '../components/TeamCrest.jsx';
 import './home-page.css';
 
@@ -96,15 +97,15 @@ function Fixtures({ fixtures }) {
   return <section className="home-block" aria-labelledby="home-fixtures">
     <div className="home-block-head"><h2 id="home-fixtures">Premier League predictions</h2><a href="football.html">All leagues</a></div>
     <table className="home-table home-fixtures">
-      <thead><tr><th scope="col">Kick-off</th><th scope="col">Match</th><th scope="col" className="is-number">Home</th><th scope="col" className="is-number">Draw</th><th scope="col" className="is-number">Away</th></tr></thead>
+      <thead><tr><th scope="col">Kick-off</th><th scope="col">Match</th><th scope="col">Our pick</th><th scope="col" className="is-number">Chance</th></tr></thead>
       <tbody>{fixtures ? fixtures.map(match => {
-        const chance = match.prediction?.probabilities, pick = match.prediction?.pick;
+        const pick = bestPick(match.prediction, match.home, match.away);
         return <tr key={match.id}>
           <td className="home-kickoff">{new Date(match.kickoff).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
           <th scope="row"><span><TeamCrest id={match.homeId} name={match.home} size="sm" />{match.home}</span><span><TeamCrest id={match.awayId} name={match.away} size="sm" />{match.away}</span></th>
-          {['HOME', 'DRAW', 'AWAY'].map(side => <td key={side} className={`is-number${side === pick ? ' is-pick' : ''}`}>{Number.isFinite(chance?.[side]) ? `${Math.round(chance[side])}%` : '–'}</td>)}
+          <td>{pick ? pick.label : 'No pick yet'}</td><td className={`is-number${pick ? ' is-pick' : ''}`}>{pick ? `${Math.round(pick.probability)}%` : '–'}</td>
         </tr>;
-      }) : <tr className="is-loading"><td colSpan="5">Loading fixtures…</td></tr>}</tbody>
+      }) : <tr className="is-loading"><td colSpan="4">Loading fixtures…</td></tr>}</tbody>
     </table>
   </section>;
 }

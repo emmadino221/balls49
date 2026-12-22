@@ -82,3 +82,8 @@
   .fb-center { grid-column: 1 / -1; grid-row: 1; }
   .fb-center strong { font-size: 26px; }
 }
+.fb-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.fb-delete span { flex: 1 1 100%; font-weight: 600; }
+.site .fb-delete-ask { margin-top: 12px; }
+.fb-combination > header span { font-size: 14px; }
+.site .fb-delete .btn-danger { border-color: #b9352d; color: #fff; background: #b9352d; }
