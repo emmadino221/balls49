@@ -1,47 +1,57 @@
-.record-page { display: grid; gap: 20px; }
-.record-section { display: grid; gap: 14px; }
-.record-section-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-.record-section-head > div:first-child { max-width: 68ch; }
-.record-section h2 { margin: 0 0 6px; }
-.record-section-head p { margin: 0; color: var(--text-secondary, var(--muted)); line-height: 1.55; }
-.record-meta { margin: 0; color: var(--muted); font-size: 14px; }
-.record-empty { margin: 0; color: var(--muted); }
-
-.record-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
-.record-switch button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 4px; cursor: pointer; min-height: 36px; }
-.record-switch button[aria-pressed='true'] { background: var(--gold-soft, rgba(0, 0, 0, .06)); color: var(--ink); font-weight: 600; }
-.record-switch button:focus-visible { outline: 2px solid var(--gold, currentColor); outline-offset: 2px; }
-
-.record-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.record-row { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
-.record-row-head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
-.record-row h3 { margin: 0; font-size: 17px; }
-.record-row h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
-
-.record-verdict { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
-.record-verdict.is-above { color: var(--win); }
-.record-verdict.is-below { color: var(--loss); }
-
-.record-bars { display: grid; gap: 8px; }
-.record-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(128px, auto); gap: 12px; align-items: center; }
-.record-bar-label { font-size: 13px; font-weight: 700; color: var(--muted); }
-.record-bar.is-play .record-bar-label { color: var(--ink); }
-.record-bar-track { position: relative; height: 12px; border-radius: 4px; background: var(--surface-soft, rgba(0, 0, 0, .06)); }
-.record-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--muted); opacity: .45; }
-.record-bar.is-play .record-bar-fill { background: var(--gold, #b98a2e); opacity: 1; }
-.record-bar-luck { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
-.record-bar-value { font-size: 14px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.record-bar-value strong { color: var(--ink); font-weight: 700; margin-right: 4px; }
-
-.record-luck-note, .record-money { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.record-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; color: var(--text-secondary); font-size: 14px; }
+.record-key i { display: inline-block; width: 3px; height: 16px; margin-right: 9px; border-radius: 1px; background: var(--ink); vertical-align: -3px; }
+.record-columns, .record-row { display: grid; grid-template-columns: 250px minmax(0, 1fr) 150px; gap: 8px 40px; }
+.record-columns { margin-top: 22px; padding-bottom: 10px; color: var(--muted); font-size: 14px; }
+.record-key + .record-columns { margin-top: 20px; }
+.cp-panel > .record-columns:first-child { margin-top: 0; }
+.record-list { margin: 0; padding: 0; list-style: none; }
+.record-row { align-items: center; padding: 20px 0; border-top: 1px solid var(--line); }
+.record-row:last-child { padding-bottom: 0; }
+.site.site.cinematic-site .app-main-content .record-row h3 { margin: 0; font-size: 18px; }
+.record-verdict { margin: 3px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.4; }
+.record-verdict.is-above { color: var(--win); font-weight: 600; }
+.record-verdict.is-below { color: var(--loss); font-weight: 600; }
+.record-small { margin: 3px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.record-new { grid-column: 2 / -1; margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+.record-money { margin: 10px 0 0; color: var(--text-secondary); font-size: 14px; }
 .record-money strong { color: var(--ink); }
-.record-howto ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-secondary, var(--muted)); line-height: 1.55; max-width: 72ch; }
-.record-howto h2 { margin-top: 0; }
 
+.record-bars { display: grid; gap: 10px; }
+.record-bar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 178px; align-items: center; gap: 12px; }
+.record-bar-label { color: var(--muted); font-size: 14px; font-weight: 700; }
+.record-bar.is-play .record-bar-label { color: var(--ink); }
+.record-bar-track { position: relative; height: 18px; border-radius: 4px; background: var(--surface-soft); }
+.record-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--muted); opacity: .5; }
+.record-bar.is-play .record-bar-fill { background: #ffd23f; opacity: 1; }
+.site:not(.dark-theme) .record-bar.is-play .record-bar-fill { background: #e9b400; }
+.record-bar-luck { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.record-bar-value { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.record-bar-value strong { display: inline-block; min-width: 54px; color: var(--ink); font-size: 17px; }
+
+.record-runs { display: flex; flex-wrap: wrap; gap: 2px 26px; margin: 0; }
+.record-runs dt { color: var(--muted); font-size: 13px; }
+.record-runs dd { margin: 0; color: var(--ink); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.record-runs p { flex: 1 1 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.record-test { grid-column: 1 / -1; color: var(--text-secondary); font-size: 14px; }
+.record-test summary { width: fit-content; padding: 4px 0; color: var(--muted); cursor: pointer; }
+.record-test p { margin: 4px 0 0; }
+
+.record-howto dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: 14px 0 0; }
+.record-howto dt { color: var(--ink); font-size: 16px; font-weight: 700; }
+.record-howto dd { margin: 4px 0 0; color: var(--text-secondary); font-size: 15px; line-height: 1.55; }
+
+@media (max-width: 960px) {
+  .record-columns { display: none; }
+  .record-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .record-key + .record-columns + .record-list, .record-key { margin-bottom: 14px; }
+  .record-list > .record-row:first-child { border-top: 0; padding-top: 0; }
+  .record-runs::before { flex: 0 0 auto; align-self: center; color: var(--muted); content: 'Worst losing run'; font-size: 14px; }
+  .record-runs > div { display: flex; align-items: baseline; gap: 7px; }
+  .record-runs dd { font-size: 18px; }
+  .record-new { grid-column: 1; }
+  .record-howto dl { grid-template-columns: 1fr; gap: 16px; }
+}
 @media (max-width: 560px) {
-  .record-bar { grid-template-columns: 42px minmax(0, 1fr); }
+  .record-bar { grid-template-columns: 44px minmax(0, 1fr); gap: 4px 10px; }
   .record-bar-value { grid-column: 2; }
 }
-.record-page .record-section a, .record-howto a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.record-streak { margin: 0; font-size: 14px; color: var(--text-secondary, var(--muted)); }
-.record-streak strong { color: var(--loss); font-weight: 700; }

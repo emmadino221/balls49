@@ -1,22 +1,24 @@
 import HistorySimulator from '../components/HistorySimulator.jsx';
 import DailyStreakHistory from '../components/DailyStreakHistory';
-import Bet49Pick, { bet49Numbers } from '../components/Bet49Pick';
+import Bet49Pick from '../components/Bet49Pick';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import { apiRequest } from '../auth.js';
+import PageBand, { GameTabs } from '../components/PageBand.jsx';
 import './history-page.css';
 
 const PAGE_SIZE = 200;
+const DRAWS_AT_ONCE = 25;
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 
 const markets = [
-  { id: 'betzero', label: 'BetZero', resultKey: 'betzero' },
-  { id: 'bet49', label: 'Bet49', resultKey: 'bet49' },
-  { id: 'betzeroSingle', label: 'BetZero Single', resultKey: 'betzeroSingle' },
-  { id: 'rainbow', label: 'Rainbow', resultKey: 'rainbow' },
-  { id: 'totalColor', label: 'Total Color 3-way', resultKey: 'totalColor' },
-  { id: 'totalColor1', label: 'Winning Color', resultKey: 'totalColor1' },
-  { id: 'hilo', label: 'High / Low', resultKey: 'hilo' },
+  { id: 'betzero', label: 'BetZero', short: 'Zero', resultKey: 'betzero' },
+  { id: 'bet49', label: 'Bet49', short: 'Bet49', resultKey: 'bet49' },
+  { id: 'betzeroSingle', label: 'BetZero Single', short: 'Single', resultKey: 'betzeroSingle' },
+  { id: 'rainbow', label: 'Rainbow', short: 'Rainbow', resultKey: 'rainbow' },
+  { id: 'totalColor', label: 'Total Color 3-way', short: '3-way', resultKey: 'totalColor' },
+  { id: 'totalColor1', label: 'Winning Color', short: 'Color', resultKey: 'totalColor1' },
+  { id: 'hilo', label: 'High / Low', short: 'Hi / Lo', resultKey: 'hilo' },
 ];
 
 function getBallColor(number) {
@@ -84,9 +86,47 @@ function getOutcome(record, market) {
   return record.result?.[market.resultKey] || (record.status === 'PENDING' ? 'PENDING' : 'SKIP');
 }
 
+const OUTCOME_MARK = { WIN: 'W', LOSS: 'L', SKIP: '–', PENDING: '…' };
+const OUTCOME_WORD = { WIN: 'won', LOSS: 'lost', SKIP: 'no pick', PENDING: 'waiting' };
+
 function getSummaryLabel(record, marketId) {
   const label = record.summaryModel?.[marketId];
   return ['ENTER', 'HOLD', 'LEARNING'].includes(label) ? label : null;
+}
+
+function SummaryTag({ record, market }) {
+  const label = getSummaryLabel(record, market.id);
+  return label && <span className={`summary-model-badge summary-model-${label.toLowerCase()}`}>Summary · {label}</span>;
+}
+
+function DrawFacts({ record }) {
+  const balls = record.result?.balls || [];
+  return <>
+    <span className="draw-id"><strong>#{record.drawId}</strong><time dateTime={record.drawDate || undefined}>{formatDate(record.drawDate)}</time></span>
+    <span className="draw-balls" role="img" aria-label={balls.length ? `Drawn balls: ${balls.join(', ')}` : 'No numbers yet'}>
+      {balls.map((ball, index) => <BallChip key={`${ball}-${index}`} number={ball} />)}
+      {!balls.length && <em>{record.status === 'PENDING' ? 'Waiting for the draw' : 'Numbers unavailable'}</em>}
+    </span>
+    <span className="draw-total">{balls.length ? <><b>{record.result?.total ?? '–'}</b> {record.result?.range === 'HIGH' ? 'High' : record.result?.range === 'LOW' ? 'Low' : record.result?.range || ''}</> : ''}</span>
+  </>;
+}
+
+// One draw on one line. With every game shown, the line opens to the picks; with one game, the pick is on the line.
+function DrawRow({ record, visibleMarkets }) {
+  if (visibleMarkets.length === 1) {
+    const [market] = visibleMarkets, outcome = getOutcome(record, market);
+    return <li className="draw-line is-single"><DrawFacts record={record} />
+      <span className="draw-pick"><MarketPick record={record} market={market} /><SummaryTag record={record} market={market} /></span>
+      <span className={`outcome-badge ${outcome.toLowerCase()}`}>{outcome}</span></li>;
+  }
+  return <li><details className="draw-details">
+    <summary className="draw-line"><DrawFacts record={record} />
+      <span className="draw-marks">{visibleMarkets.map(market => { const outcome = getOutcome(record, market);
+        return <span key={market.id} className={`draw-mark is-${outcome.toLowerCase()}`}><small aria-hidden="true">{market.short}</small><b aria-hidden="true">{OUTCOME_MARK[outcome] || outcome}</b><span className="sr-only">{market.label} {OUTCOME_WORD[outcome] || outcome}. </span></span>; })}</span>
+    </summary>
+    <dl className="draw-picks">{visibleMarkets.map(market => { const outcome = getOutcome(record, market);
+      return <div key={market.id}><dt>{market.label}</dt><dd><MarketPick record={record} market={market} /><SummaryTag record={record} market={market} /></dd><span className={`outcome-badge ${outcome.toLowerCase()}`}>{outcome}</span></div>; })}</dl>
+  </details></li>;
 }
 
 export default function HistoryPage() {
@@ -107,6 +147,7 @@ export default function HistoryPage() {
   const [marketFilter, setMarketFilter] = useState('all');
   const [drawRange, setDrawRange] = useState('100');
   const [query, setQuery] = useState('');
+  const [shownDraws, setShownDraws] = useState(DRAWS_AT_ONCE);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
@@ -197,6 +238,10 @@ export default function HistoryPage() {
     };
   }), [visiblePredictions, visibleMarkets]);
 
+  useEffect(() => { setShownDraws(DRAWS_AT_ONCE); }, [drawRange, marketFilter, query]);
+  const listed = visiblePredictions.slice(0, shownDraws);
+  const latest = predictions.find(record => record.result?.balls?.length);
+
   async function resetHistoryStreaks() {
     if (!window.confirm('Restart only the history worst losing streak from the next validated draw? Saved results, global steps and extension progression will be kept.')) return;
     setResettingStreaks(true);
@@ -213,37 +258,18 @@ export default function HistoryPage() {
   }
 
   return (
-    <main className="page-wrap history-page history-dashboard">
-      {isOwner && <section className="content-card owner-tools" aria-label="Owner history controls"><div className="owner-stats-reset"><div><h2>History streak tracking</h2><p>Restart only the worst losing streak statistic. All draw records, win rates and automation progression are preserved.</p></div><button className="btn btn-secondary" type="button" disabled={resettingStreaks} onClick={resetHistoryStreaks}>{resettingStreaks ? 'Restarting...' : 'Restart history streak tracking'}</button></div>{resetNotice && <p role="status">{resetNotice}</p>}</section>}
-      <section className="history-hero">
-        <div>
-          <h1>Prediction history</h1>
-          <p>Review recorded picks beside the actual draw. Wins, losses, and skipped markets are included.</p>
-          <div className="ball-color-legend" aria-label="Ball color key">
-            <span className="legend-label">Ball colors</span>
-            <ColorTag color="Red" /><ColorTag color="Blue" /><ColorTag color="Green" />
-            <span className="legend-special">49 is yellow</span>
-          </div>
-        </div>
-        <button className="btn btn-secondary history-refresh" type="button" onClick={() => loadHistory()} disabled={loading}>
-          <span aria-hidden="true">↻</span> Refresh history
-        </button>
-      </section>
+    <main className="cp-page results-page">
+      <PageBand title="Results" text="Every 49ja draw beside the picks we made for it, won or lost." balls={latest?.result.balls}>
+        {latest && <><span>Latest draw #{latest.drawId}</span><div className="results-latest" key={latest.drawId}>{latest.result.balls.map((ball, index) => <BallChip key={index} number={ball} />)}</div></>}
+      </PageBand>
 
-      <section className="history-filter-panel" aria-label="History filters">
-        <div className="history-toolbar">
-          <div>
-            <h2>Resolved draws</h2>
-            <p>{total.toLocaleString()} resolved draws · {summary.skipped.toLocaleString()} skipped picks in loaded results</p>
-          </div>
-          <div className="history-controls">
-            <label className="history-search">
-              <span className="sr-only">Search by draw ID</span>
-              <span aria-hidden="true">⌕</span>
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search draw ID" inputMode="numeric" />
-            </label>
-            <label className="history-select-label">
-              <span className="sr-only">Filter by number of draws</span>
+      <div className="cp-wrap cp-body">
+        {isOwner && <section className="cp-panel results-owner" aria-label="Owner history controls"><div><h2>History streak tracking</h2><p>Restart only the worst losing streak statistic. All draw records, win rates and automation progression are preserved.</p>{resetNotice && <p role="status">{resetNotice}</p>}</div><button className="btn btn-secondary" type="button" disabled={resettingStreaks} onClick={resetHistoryStreaks}>{resettingStreaks ? 'Restarting...' : 'Restart history streak tracking'}</button></section>}
+
+        <section className="results-filters" aria-label="Filters">
+          <GameTabs items={[['all', 'All games'], ...markets.map(market => [market.id, market.label])]} value={marketFilter} onChange={setMarketFilter} label="Show one game" />
+          <div className="cp-controls">
+            <label className="cp-field">How many draws
               <select value={drawRange} onChange={(event) => setDrawRange(event.target.value)}>
                 <option value="10">Last 10 draws</option>
                 <option value="50">Last 50 draws</option>
@@ -254,147 +280,66 @@ export default function HistoryPage() {
                 <option value="all">All time</option>
               </select>
             </label>
-            <label className="history-select-label">
-              <span className="sr-only">Filter by market</span>
-              <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)}>
-                <option value="all">All markets</option>
-                {markets.map((market) => <option key={market.id} value={market.id}>{market.label}</option>)}
-              </select>
+            <label className="cp-field">Find a draw
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Draw number" inputMode="numeric" />
             </label>
+            <button className="btn btn-secondary" type="button" onClick={() => loadHistory()} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
           </div>
-        </div>
-        <div className="history-market-shortcuts" role="group" aria-label="Quick filter history by market">
-          <button type="button" aria-pressed={marketFilter === 'all'} className={marketFilter === 'all' ? 'is-active' : ''} onClick={() => setMarketFilter('all')}>All markets</button>
-          {markets.map(market => <button type="button" key={market.id} aria-pressed={marketFilter === market.id} className={marketFilter === market.id ? 'is-active' : ''} onClick={() => setMarketFilter(market.id)}>{market.label}</button>)}
-        </div>
-      </section>
+        </section>
 
-      <HistorySimulator />
-
-      <DailyStreakHistory markets={markets} />
-      <a className="btn btn-secondary" href="gap-analysis.html">Open visual gap analysis</a>
-
-      <section className="history-summary" aria-label="History summary">
-        <article className="summary-card"><span>Settled picks</span><strong>{summary.settled.toLocaleString()}</strong><small>Within loaded history</small></article>
-        <article className="summary-card"><span>Wins</span><strong className="summary-win">{summary.wins.toLocaleString()}</strong><small>Recorded as wins</small></article>
-        <article className="summary-card"><span>Losses</span><strong className="summary-loss">{summary.losses.toLocaleString()}</strong><small>Recorded as losses</small></article>
-        <article className="summary-card"><span>Win rate</span><strong>{summary.rate === null ? '—' : `${summary.rate}%`}</strong><small>Wins ÷ settled picks</small></article>
-      </section>
-
-      <section className="history-record-strip" aria-label="Loaded results breakdown">
-        <div className="history-record-overview"><div><h2>{summary.rate === null ? '--' : `${summary.rate}%`} <small>of settled picks won</small></h2></div>
-          <div className="history-rate-ring" role="img" aria-label={summary.rate === null ? 'Win rate unavailable: no settled picks' : `Win rate ${summary.rate} percent`} style={{ '--history-rate': `${summary.rate ?? 0}%` }}><span>{summary.rate === null ? '—' : `${summary.rate}%`}</span></div>
-        </div>
-        <p>{visiblePredictions.length.toLocaleString()} loaded draws{query.trim() ? ' matching your search' : ''} &middot; {marketFilter === 'all' ? 'All markets' : visibleMarkets[0]?.label}</p>
-        <div className="history-outcome-track" role="img" aria-label={`${summary.wins} wins, ${summary.losses} losses, ${summary.skipped} skipped`}>
-          <span style={{width: `${summary.settled ? summary.wins / summary.settled * 100 : 0}%`}} />
-          <span style={{width: `${summary.settled ? summary.losses / summary.settled * 100 : 0}%`}} />
-        </div>
-        <div className="history-record-counts"><span>{summary.wins} wins</span><span>{summary.losses} losses</span><span>{summary.skipped} skipped (excluded)</span></div>
-      </section>
-
-      <section className="market-analytics" aria-labelledby="market-analytics-title">
-        {streakResetAt && <p role="status">Worst losing streak tracking restarted {new Date(streakResetAt).toLocaleString()}. Only newer draws validated after this reset count toward streaks. Earlier results remain in history.</p>}
-        <div className="analytics-heading">
-          <div><h2 id="market-analytics-title">Market performance</h2></div>
-          <p>{drawRange === 'all' ? `All time · ${predictions.length.toLocaleString()} of ${total.toLocaleString()} loaded` : `Last ${drawRange} draws`}{query.trim() ? ' · Search applied' : ''}{marketFilter !== 'all' ? ' · Market filter applied' : ''}</p>
-        </div>
-        <div className="market-analytics-grid">
-          {marketStats.map((market) => {
-            const winWidth = market.settled ? (market.wins / market.settled) * 100 : 0;
-            return (
-              <article className="market-analytics-card" key={market.id}>
-                <div className="analytics-card-top"><strong>{market.label}</strong><span>{market.rate === null ? '—' : `${market.rate}%`}</span></div>
-                <div className="analytics-progress" role="img" aria-label={`${market.wins} wins and ${market.losses} losses`}>
-                  <span className="analytics-progress-win" style={{ width: `${winWidth}%` }} />
-                  <span className="analytics-progress-loss" style={{ width: `${market.settled ? 100 - winWidth : 0}%` }} />
-                </div>
-                <div className="analytics-counts"><span><i className="analytics-dot win" />{market.wins} wins</span><span><i className="analytics-dot loss" />{market.losses} losses</span><span>{market.skipped} skipped</span>{market.pending > 0 && <span>{market.pending} pending</span>}</div>
-                <small>{market.settled.toLocaleString()} settled picks</small>
-                <p><strong>Worst losing streak{streakResetAt ? ' since reset' : ''}: {rangeStreaks[market.id] ?? '—'}</strong></p>
-                <small>Across {streakDrawCount.toLocaleString()} draws{streakResetAt ? ' since reset' : ''} in the selected range. Skips do not reset a streak. Draw ID search does not change this statistic.</small>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="history-panel">
-
-
-        {generatedAt && <p className="history-updated">Data refreshed {formatDate(generatedAt)}</p>}
-
-        {error && (
-          <div className="history-state history-error" role="alert">
-            <span className="state-icon" aria-hidden="true">!</span>
-            <div><strong>History is temporarily unavailable</strong><p>{error}</p></div>
-            <button type="button" className="text-button" onClick={() => loadHistory()}>Try again</button>
+        <section aria-labelledby="results-games">
+          <div className="cp-head"><div><h2 id="results-games">How the picks did</h2>
+            <p className="cp-lead">{drawRange === 'all' ? `${predictions.length.toLocaleString()} of ${total.toLocaleString()} draws loaded` : `Last ${drawRange} draws`}{query.trim() ? `, showing the ${visiblePredictions.length.toLocaleString()} that match your search` : ''}. Skipped picks are left out of the win rate.</p></div></div>
+          <div className="cp-panel">
+            <div className="results-overall">
+              <p><strong>{summary.rate === null ? '–' : `${summary.rate}%`}</strong> of picks won</p>
+              <div className={`results-split${summary.settled ? "" : " is-empty"}`} role="img" aria-label={`${summary.wins} wins, ${summary.losses} losses, ${summary.skipped} skipped`}><i style={{ width: `${summary.settled ? summary.wins / summary.settled * 100 : 0}%` }} /></div>
+              <p className="results-counts"><span><b className="cp-win">{summary.wins.toLocaleString()}</b> won</span><span><b className="cp-loss">{summary.losses.toLocaleString()}</b> lost</span><span><b>{summary.skipped.toLocaleString()}</b> skipped</span>{summary.pending > 0 && <span><b>{summary.pending.toLocaleString()}</b> waiting</span>}</p>
+            </div>
+            <table className="results-table">
+              <thead><tr><th scope="col">Game</th><th scope="col" colSpan="2">Win rate</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Skipped</th><th scope="col">Worst losing streak</th></tr></thead>
+              <tbody>{marketStats.map(market => <tr key={market.id}>
+                <th scope="row">{market.label}</th>
+                <td className="results-rate">{market.rate === null ? '–' : `${market.rate}%`}</td>
+                <td className="results-bar"><div className={`results-split${market.settled ? "" : " is-empty"}`} aria-hidden="true"><i style={{ width: `${market.settled ? market.wins / market.settled * 100 : 0}%` }} /></div></td>
+                <td data-label="Won">{market.wins}</td><td data-label="Lost">{market.losses}</td><td data-label="Skipped">{market.skipped}</td>
+                <td data-label="Worst streak"><b>{rangeStreaks[market.id] ?? '–'}</b></td>
+              </tr>)}</tbody>
+            </table>
           </div>
-        )}
+          <p className="cp-note">Worst losing streak covers {streakDrawCount.toLocaleString()} draws{streakResetAt ? `, counted since tracking restarted on ${new Date(streakResetAt).toLocaleString()}` : ''}. Skips do not end a streak, and searching for a draw does not change it. <a href="gap-analysis.html">See streaks as charts</a></p>
+        </section>
 
-        {loading && !predictions.length && !error && <div className="history-loading-skeleton" role="status" aria-busy="true" aria-label="Loading prediction history">
-          <span className="sr-only">Loading prediction history…</span>
-          {[0, 1, 2].map(item => <article className="history-skeleton-card" key={item} aria-hidden="true">
-            <div className="history-skeleton-heading"><span /><span /></div>
-            <div className="history-skeleton-result"><span /><div><i /><i /><i /><i /><i /></div></div>
-            <div className="history-skeleton-markets"><span /><span /><span /><span /></div>
-          </article>)}
-        </div>}
+        <section aria-labelledby="results-draws">
+          <div className="cp-head"><div><h2 id="results-draws">Draw by draw</h2>
+            <p className="cp-lead">{visibleMarkets.length > 1 ? 'Open a draw to see every pick we made for it.' : `Our ${visibleMarkets[0]?.label} pick for each draw.`}</p></div>
+            {generatedAt && <span className="results-updated">Updated {formatDate(generatedAt)}</span>}</div>
 
-        {!loading && !error && predictions.length === 0 && (
-          <div className="history-state history-empty">
-            <span className="empty-icon" aria-hidden="true">▤</span>
-            <strong>No resolved draws yet</strong>
-            <p>Completed draw results will appear here after the bot records them.</p>
-          </div>
-        )}
+          {error && <div className="cp-message" role="alert">{error} <button type="button" className="btn btn-secondary" onClick={() => loadHistory()}>Try again</button></div>}
+          {loading && !predictions.length && !error && <p className="cp-message" role="status" aria-busy="true">Loading the draws…</p>}
+          {!loading && !error && predictions.length === 0 && <p className="cp-message">No finished draws yet. They appear here as soon as each result is recorded.</p>}
+          {query && !loading && !error && predictions.length > 0 && visiblePredictions.length === 0 && <p className="cp-message">No draws match “{query}”. Try a different draw number.</p>}
 
-        {!error && visiblePredictions.length > 0 && (
-          <div className={`history-list ${marketFilter === 'all' ? 'history-all-markets' : 'history-one-market'}`}>
-            {visiblePredictions.map((record) => (
-              <article className="history-draw" key={record.drawId}>
-                <header className="draw-heading">
-                  <div><span className="draw-id-label">DRAW</span><h3>#{record.drawId}</h3>{record.status === 'PENDING' && <span className="draw-pending-label">Pending</span>}</div>
-                  <time dateTime={record.drawDate || undefined}>{formatDate(record.drawDate)}</time>
-                </header>
-                <div className="actual-result">
-                  <div className="actual-label"><span>Actual draw</span><strong>{record.status === 'PENDING' ? 'Awaiting draw result' : `${record.result?.total ?? '—'} total · ${record.result?.range || '—'}`}</strong></div>
-                  <div className="ball-list" aria-label={`Drawn balls: ${(record.result?.balls || []).join(', ')}`}>
-                    {(record.result?.balls || []).map((ball, index) => <span key={`${ball}-${index}`} className={`ball-number ball-${getBallColor(ball)}`}>{ball}</span>)}
-                    {!record.result?.balls?.length && <span className="no-balls">{record.status === 'PENDING' ? 'Numbers appear after the draw' : 'Result numbers unavailable'}</span>}
-                  </div>
-                </div>
-                <div className="market-history-list">
-                  {visibleMarkets.map((market) => {
-                    const outcome = getOutcome(record, market);
-                    const summaryLabel = getSummaryLabel(record, market.id);
-                    return (
-                      <div className="market-history-row" key={market.id}>
-                        <div className="market-history-name"><strong>{market.label}</strong><div className="market-pick"><MarketPick record={record} market={market} /></div>{summaryLabel && <span className={`summary-model-badge summary-model-${summaryLabel.toLowerCase()}`}>Summary · {summaryLabel}</span>}</div>
-                        <span className={`outcome-badge ${outcome.toLowerCase()}`}>{outcome}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+          {!error && listed.length > 0 && <div className="cp-panel draw-panel">
+            {visibleMarkets.length > 1 && <div className="draw-line draw-columns" aria-hidden="true"><span>Draw</span><span>Numbers</span><span>Total</span><span className="draw-marks">{visibleMarkets.map(market => <span key={market.id}>{market.short}</span>)}</span></div>}
+            <ul className="draw-list">{listed.map(record => <DrawRow key={record.drawId} record={record} visibleMarkets={visibleMarkets} />)}</ul>
+          </div>}
 
-        {query && !loading && !error && predictions.length > 0 && visiblePredictions.length === 0 && (
-          <div className="history-state">No draws match “{query}”. Try a different draw ID.</div>
-        )}
+          {!error && listed.length > 0 && <div className="results-more">
+            {listed.length < visiblePredictions.length
+              ? <button className="btn btn-secondary" type="button" onClick={() => setShownDraws(count => count + DRAWS_AT_ONCE)}>Show {Math.min(DRAWS_AT_ONCE, visiblePredictions.length - listed.length)} more draws</button>
+              : drawRange === 'all' && predictions.length < total && <button className="btn btn-secondary" type="button" onClick={() => { setShownDraws(count => count + DRAWS_AT_ONCE); loadHistory({ offset: predictions.length, append: true }); }} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load older results'}</button>}
+            <span>Showing {listed.length.toLocaleString()} of {visiblePredictions.length.toLocaleString()} draws</span>
+          </div>}
+        </section>
 
-        {!error && drawRange === 'all' && predictions.length < total && (
-          <div className="history-load-more">
-            <button className="btn btn-secondary" type="button" onClick={() => loadHistory({ offset: predictions.length, append: true })} disabled={loadingMore}>
-              {loadingMore ? 'Loading…' : 'Load older results'}
-            </button>
-          </div>
-        )}
-      </section>
-
-      <p className="history-disclaimer">Historical outcomes don’t predict future results. Skipped picks are shown for transparency and excluded from the win-rate calculation.</p>
+        <section aria-labelledby="results-tools" className="results-tools">
+          <h2 id="results-tools">More tools</h2>
+          <HistorySimulator />
+          <DailyStreakHistory markets={markets} />
+          <p className="cp-note">Past results don’t predict future draws.</p>
+        </section>
+      </div>
     </main>
   );
 }

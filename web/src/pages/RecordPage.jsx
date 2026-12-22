@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PageBand from '../components/PageBand.jsx';
 import './record-page.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
@@ -23,70 +24,78 @@ function Bars({ rows, luck }) {
 
 // The longest losing streak on each side, and the PLAY streak still running.
 function Streaks({ play, wait }) {
-  if (!play.worstLosingRun && !wait.worstLosingRun) return null;
-  const times = side => (side.draws ?? side.rounds) ? `${side.worstLosingRun} in a row` : 'no results yet';
-  return <p className="record-streak">Worst losing run: <strong>PLAY {times(play)}</strong>, WAIT {times(wait)}.{play.losingRunNow > 0 && <> PLAY has lost the last {play.losingRunNow === 1 ? 'one' : play.losingRunNow}.</>}</p>;
+  const run = side => (side.draws ?? side.rounds) ? side.worstLosingRun : '–';
+  return <dl className="record-runs">
+    <div><dt>PLAY</dt><dd>{run(play)}</dd></div><div><dt>WAIT</dt><dd>{run(wait)}</dd></div>
+    {play.losingRunNow > 0 && <p>PLAY lost the last {play.losingRunNow === 1 ? 'one' : play.losingRunNow}</p>}
+  </dl>;
 }
 
 function Verdict({ verdict }) {
   return <p className={`record-verdict is-${verdict.key}`}>{verdict.text}</p>;
 }
 
+const Columns = () => <div className="record-columns" aria-hidden="true"><span>Game</span><span>Picks won</span><span>Worst losing run</span></div>;
+
 function Balls49Record({ data }) {
   const [days, setDays] = useState('month');
   const view = data[days];
   const markets = view.markets.filter(m => m.play.draws || m.wait.draws);
-  return <section className="content-card record-section" aria-labelledby="record-49ja">
-    <div className="record-section-head">
+  return <section aria-labelledby="record-49ja">
+    <div className="cp-head">
       <div>
         <h2 id="record-49ja">49ja auto tip</h2>
-        <p>Before each draw, the auto tip says PLAY or WAIT for each game, using earlier draws only. Here is how those draws ended, compared with luck: what a random pick of the same kind wins.</p>
+        <p className="cp-lead">Before each draw, the auto tip says PLAY or WAIT for each game, using earlier draws only.</p>
       </div>
-      <div className="record-switch" role="group" aria-label="Time window">
+      <div className="cp-switch" role="group" aria-label="Time window">
         <button type="button" aria-pressed={days === 'week'} onClick={() => setDays('week')}>7 days</button>
         <button type="button" aria-pressed={days === 'month'} onClick={() => setDays('month')}>30 days</button>
       </div>
     </div>
-    {!markets.length ? <p className="record-empty">No settled draws with a saved auto tip in the last {view.days} days yet.</p> : <>
-      <p className="record-meta">{view.draws.toLocaleString()} settled draws, {day(view.from)} to {day(view.to)}</p>
+    {!markets.length ? <p className="cp-message">No settled draws with a saved auto tip in the last {view.days} days yet.</p> : <div className="cp-panel">
+      <div className="record-key"><span>{view.draws.toLocaleString()} settled draws, {day(view.from)} to {day(view.to)}</span><span><i aria-hidden="true" />Luck: what a random pick of the same kind wins</span></div>
+      <Columns />
       <ul className="record-list">
-        {markets.map(m => <li key={m.market} className="record-row">
-          <div className="record-row-head"><h3>{m.name}</h3><Verdict verdict={m.verdict} /></div>
-          <Bars luck={m.play.luckRate ?? m.wait.luckRate} rows={[
+        {markets.map(m => { const luck = m.play.luckRate ?? m.wait.luckRate; return <li key={m.market} className="record-row">
+          <div><h3>{m.name}</h3><Verdict verdict={m.verdict} /><p className="record-small">Luck {pct(luck)}</p></div>
+          <Bars luck={luck} rows={[
             { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.draws) },
             { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.draws) },
           ]} />
           <Streaks play={m.play} wait={m.wait} />
-          <p className="record-luck-note">The line on each bar is luck: {pct(m.play.luckRate ?? m.wait.luckRate)}.</p>
-        </li>)}
+        </li>; })}
       </ul>
-    </>}
+    </div>}
   </section>;
 }
 
 function FootballRecord({ data }) {
-  return <section className="content-card record-section" aria-labelledby="record-football">
-    <div className="record-section-head">
-      <div>
-        <h2 id="record-football">Virtual football PLAY / WAIT</h2>
-        <p>Each market has a rule that says PLAY or WAIT. We chose every rule from past rounds. Only rounds after a rule was chosen can test it, so this page counts only those.</p>
-      </div>
+  return <section aria-labelledby="record-football">
+    <div className="cp-head"><div>
+      <h2 id="record-football">Virtual football PLAY / WAIT</h2>
+      <p className="cp-lead">Each market has a rule that says PLAY or WAIT. We chose the rules from past rounds, so only rounds after that are counted here.</p>
+    </div></div>
+    <div className="cp-panel">
+      <Columns />
+      <ul className="record-list">
+        {data.markets.map(m => { const notYet = Date.parse(m.rulesFrom) > Date.now(); return <li key={m.market} className="record-row">
+          <div><h3>{m.name}</h3>{!notYet && <Verdict verdict={m.verdict} />}
+            <p className="record-small">{m.rule === 'after a win' ? 'PLAY after an Under 1.5 round wins' : m.market === 'over' ? `PLAY when both picks are ${m.playFrom}%+` : `PLAY at ${m.playFrom}%+`}, counted from {day(m.rulesFrom)}</p></div>
+          {notYet ? <p className="record-new">This rule is new. Counting starts at midnight on {day(m.rulesFrom)}, Nigeria time. Rounds before that were used to choose the rule, so they don’t count.</p> : <>
+            <div>
+              <Bars rows={[
+                { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.rounds) },
+                { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.rounds) },
+              ]} />
+              {m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
+            </div>
+            <Streaks play={m.play} wait={m.wait} />
+          </>}
+          {m.backtest && <details className="record-test"><summary>How this rule did when we chose it</summary><p>On {day(m.backtest.date)}: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.{m.backtest.couldBeChance && ' That test could not tell this gap from chance, so treat this rule as weak.'}</p></details>}
+        </li>; })}
+      </ul>
     </div>
-    <ul className="record-list">
-      {data.markets.map(m => { const notYet = Date.parse(m.rulesFrom) > Date.now(); return <li key={m.market} className="record-row">
-        <div className="record-row-head"><h3>{m.name} <small>{m.rule === 'after a win' ? 'PLAY after an Under 1.5 round wins' : m.market === 'over' ? `PLAY when both picks are ${m.playFrom}%+` : `PLAY at ${m.playFrom}%+`}, counted from {day(m.rulesFrom)}</small></h3>{!notYet && <Verdict verdict={m.verdict} />}</div>
-        {notYet ? <p className="record-empty">This rule is new. Counting starts at midnight on {day(m.rulesFrom)}, Nigeria time. Rounds before that were used to choose the rule, so they don’t count.</p> : <>
-        <Bars rows={[
-          { kind: 'play', label: 'PLAY', rate: m.play.winRate, count: won(m.play.wins, m.play.rounds) },
-          { kind: 'wait', label: 'WAIT', rate: m.wait.winRate, count: won(m.wait.wins, m.wait.rounds) },
-        ]} />
-        <Streaks play={m.play} wait={m.wait} />
-        </>}
-        {!notYet && m.market === 'win' && m.play.returnPer100 !== null && <p className="record-money">₦100 on every PLAY pick came back as <strong>₦{m.play.returnPer100}</strong>{m.play.returnPer100 < 100 ? ', a loss' : m.play.returnPer100 > 100 ? ', a profit' : ''}.</p>}
-        {m.backtest && <p className="record-luck-note">When we chose the rule on {day(m.backtest.date)}: PLAY won {pct(m.backtest.play)}, WAIT {pct(m.backtest.wait)}.{m.backtest.couldBeChance && ' That test could not tell this gap from chance, so treat this rule as weak.'}</p>}
-      </li>; })}
-    </ul>
-    <p className="record-luck-note">NG has no PLAY / WAIT: confidence made no difference to its results. Every pick, in every market, is on <a href="virtual-results.html">Virtual Results</a>.</p>
+    <p className="cp-note">NG has no PLAY / WAIT: confidence made no difference to its results. Every pick, in every market, is on <a href="virtual-results.html">Virtual Results</a>.</p>
   </section>;
 }
 
@@ -107,25 +116,26 @@ export default function RecordPage() {
     return () => { active = false; window.clearInterval(poll); };
   }, []);
   const { data } = state;
-  return <main className="page-wrap record-page">
-    <section className="page-intro">
-      <h1>Our record</h1>
-      <p>How our PLAY and WAIT calls really did. Wins and losses count the same, nothing is left out, and the numbers update by themselves every minute.</p>
-    </section>
-    {state.loading ? <section className="content-card" role="status">Loading the record…</section>
-      : state.failed ? <section className="content-card" role="status">The record isn’t available right now. Try again in a minute.</section>
-      : <>
-        <Balls49Record data={data.balls49} />
-        {data.football ? <FootballRecord data={data.football} /> : <section className="content-card" role="status">The virtual football record isn’t available right now.</section>}
-        <section className="content-card record-howto" aria-labelledby="record-howto">
-          <h2 id="record-howto">How to read this</h2>
-          <ul>
-            <li>A good call wins more often on PLAY than on WAIT. For 49ja it should also beat luck.</li>
-            <li>A verdict needs at least 30 results on each side. Small numbers swing a lot, so “too few to judge” means exactly that.</li>
-            <li>“Beat luck” means the gap is too big to be chance, about 1 time in 20. Even then, past results don’t promise the next draw.</li>
-            <li>Every 49ja pick is on <a href="history.html">Prediction History</a>.</li>
-          </ul>
-        </section>
-      </>}
+  return <main className="cp-page record-page">
+    <PageBand title="Our record" text="How our PLAY and WAIT calls really did. Every win and every loss is counted, and nothing is left out.">
+      {data && <><strong>{data.balls49.month.draws.toLocaleString()}</strong><span>settled 49ja draws checked</span></>}
+    </PageBand>
+    <div className="cp-wrap cp-body">
+      {state.loading ? <p className="cp-message" role="status">Loading the record…</p>
+        : state.failed ? <p className="cp-message" role="status">The record isn’t available right now. Try again in a minute.</p>
+        : <>
+          <Balls49Record data={data.balls49} />
+          {data.football ? <FootballRecord data={data.football} /> : <p className="cp-message" role="status">The virtual football record isn’t available right now.</p>}
+          <section className="record-howto" aria-labelledby="record-howto">
+            <h2 id="record-howto">How to read this</h2>
+            <dl>
+              <div><dt>A good call</dt><dd>PLAY wins more often than WAIT. For 49ja it should also beat luck.</dd></div>
+              <div><dt>Too few to judge</dt><dd>A verdict needs at least 30 results on each side. Small numbers swing a lot.</dd></div>
+              <div><dt>Beat luck</dt><dd>The gap is too big to be chance, about 1 time in 20. Even then, past results don’t promise the next draw.</dd></div>
+            </dl>
+            <p className="cp-note">Every 49ja pick is on <a href="history.html">Results</a>. The numbers here update every minute.</p>
+          </section>
+        </>}
+    </div>
   </main>;
 }
