@@ -279,9 +279,9 @@ export default function PredictionsPage() {
         if (active) {
           const accessDenied = error.status === 401 || error.status === 403;
           if (accessDenied) { setMarketPredictions({}); setHeldPicks({}); setPreviousPrediction(null); }
-          setPredictionRefreshError(accessDenied
-            ? 'Prediction access unavailable. Check your sign-in and plan.'
-            : 'Connection interrupted, retrying. Any visible numbers are the last received prediction for this draw.');
+          // Anything else is retried quietly: the feed has no pick for a few seconds after every draw,
+          // and the page already marks the last pick as closed.
+          setPredictionRefreshError(accessDenied ? 'Prediction access unavailable. Check your sign-in and plan.' : null);
         }
       } finally {
         window.clearTimeout(timeout);
