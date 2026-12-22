@@ -78,11 +78,6 @@
 .site .ball-number.ball-green { --flat: #11773f; }
 .site.site .ball-number.ball-yellow { --flat: #ffd23f; color: #1d1a05; }
 
-/* Sign-in pages: one simple form. */
-.site.site.cinematic-site .auth-page-wrap { width: min(100% - 32px, 460px); min-height: 0; padding-block: 40px 56px; }
-.site.site.cinematic-site .auth-shell { display: block; min-height: 0; border: 1px solid var(--line); background: var(--surface); }
-.site.site.cinematic-site .auth-form-panel { padding: 28px; background: none; }
-
 /* One page width, lined up with the header. */
 .site.cinematic-site .app-main-content :is(.page-wrap, .page-container) { width: min(1160px, 100% - 64px); max-width: none; }
 .site.site.site.cinematic-site .app-main-content h1 { font-size: clamp(25px, 3vw, 32px); font-weight: 700; line-height: 1.2; }

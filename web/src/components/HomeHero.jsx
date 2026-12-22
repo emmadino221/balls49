@@ -7,7 +7,7 @@ const SECONDS_PER_DRAW = 5;
 
 const ballColor = number => (number === 49 ? 'yellow' : ['green', 'red', 'blue'][number % 3]);
 const rangeName = range => (range === 'HIGH' ? 'High' : range === 'LOW' ? 'Low' : range);
-const Ball = ({ number }) => <span className={`ball-number ball-${ballColor(Number(number))}`}>{number}</span>;
+export const Ball = ({ number }) => <span className={`ball-number ball-${ballColor(Number(number))}`}>{number}</span>;
 
 // The open draw and the seconds left. Counts down here, so the server is asked only now and then.
 function useNextDraw() {
@@ -36,22 +36,26 @@ function useNextDraw() {
   return clock && { drawId: clock.drawId, seconds: Math.max(0, Math.ceil((clock.deadline - now) / 1000)) };
 }
 
-function NextDraw() {
+export function NextDraw() {
   const next = useNextDraw();
   if (!next) return <p className="hero-next"><span>Next draw</span><strong>--:--</strong></p>;
   const time = `${String(Math.floor(next.seconds / 60)).padStart(2, '0')}:${String(next.seconds % 60).padStart(2, '0')}`;
   return <p className="hero-next"><span>{next.seconds ? 'Next draw' : 'Drawing now'} #{next.drawId}</span><strong>{time}</strong></p>;
 }
 
+// A 49ja number board behind a green section, the latest draw's numbers lit. Repeats to fill wide screens.
+export function HeroBoard({ balls, cells = 98 }) {
+  const lit = new Set((balls || []).map(Number));
+  return <div className="hero-board" aria-hidden="true">{Array.from({ length: cells }, (_, index) => {
+    const number = index % 49 + 1;
+    return <span key={index} className={lit.has(number) ? 'is-lit' : ''}>{number}</span>;
+  })}</div>;
+}
+
 export default function HomeHero({ draws }) {
   const latest = draws?.[0];
-  const lit = new Set((latest?.result.balls || []).map(Number));
   return <section className="home-hero" aria-label="Introduction">
-    {/* A 49ja number board behind the hero, the latest draw's numbers lit. Repeats to fill wide screens. */}
-    <div className="hero-board" aria-hidden="true">{Array.from({ length: 98 }, (_, index) => {
-      const number = index % 49 + 1;
-      return <span key={index} className={lit.has(number) ? 'is-lit' : ''}>{number}</span>;
-    })}</div>
+    <HeroBoard balls={latest?.result.balls} />
     <div className="home-hero-row">
       <div className="home-hero-copy">
         <h1>49ja and football predictions, with every result on record</h1>

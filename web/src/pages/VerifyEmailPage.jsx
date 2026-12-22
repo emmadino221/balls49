@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
-import AuthLayout from './AuthLayout.jsx';
+import AuthLayout, { PasswordInput } from './AuthLayout.jsx';
 import './verify-email.css';
 function saved(key) { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } }
 function save(key, value) { try { sessionStorage.setItem(key, value); } catch { /* Storage is optional. */ } }
@@ -47,9 +47,9 @@ export default function VerifyEmailPage() {
         <label htmlFor="verification-code">Verification code</label>
         <input className="verification-code" id="verification-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0,6))} required />
         <label htmlFor="verification-password">Choose a password</label>
-        <input id="verification-password" name="password" type="password" autoComplete="new-password" minLength="10" maxLength="1024" placeholder="At least 10 characters" required />
+        <PasswordInput id="verification-password" name="password" autoComplete="new-password" minLength="10" maxLength="1024" placeholder="At least 10 characters" required />
         <label htmlFor="verification-confirm">Confirm password</label>
-        <input id="verification-confirm" name="confirm-password" type="password" autoComplete="new-password" minLength="10" maxLength="1024" required />
+        <PasswordInput id="verification-confirm" name="confirm-password" autoComplete="new-password" minLength="10" maxLength="1024" required />
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Please wait...' : 'Verify and create account'}</button>
       </form>
       <details className="verification-resend" open={!challenge}><summary>Need a new code?</summary><p>Check your spam folder first. A new code replaces the previous one.</p><form className="auth-form" onSubmit={resend}><label htmlFor="resend-email">Signup email</label><input id="resend-email" type="email" autoComplete="email" maxLength="254" value={email} onChange={e => setEmail(e.target.value)} required /><button className="btn btn-secondary" disabled={busy || cooldown > 0}>{cooldown ? `Wait ${cooldown}s` : 'Resend code'}</button></form></details>

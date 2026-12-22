@@ -1,0 +1,52 @@
+/* Log in, sign up and email check: the home page's green and number board, the logo large, the form on a card. */
+.auth-stage { position: relative; isolation: isolate; display: grid; min-height: min(780px, calc(100vh - 110px)); align-items: center; overflow: hidden; color: #fff; background: var(--bar); }
+.auth-row { display: grid; width: min(1160px, 100% - 64px); grid-template: "brand card" auto "side card" 1fr / minmax(0, 1fr) minmax(0, 440px); column-gap: 88px; row-gap: 36px; margin-inline: auto; padding-block: 56px; }
+.auth-brand { grid-area: brand; padding-top: 20px; }
+.auth-wordmark { margin: 0; font-size: clamp(64px, 8.2vw, 108px); font-weight: 800; letter-spacing: -.045em; line-height: .95; white-space: nowrap; }
+.auth-wordmark span { color: var(--bar-accent); }
+.auth-tagline { max-width: 430px; margin: 20px 0 0; color: #dcebe2; font-size: 19px; line-height: 1.45; text-wrap: balance; }
+.auth-side { grid-area: side; align-self: start; max-width: 460px; }
+
+.auth-draw { width: 100%; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.auth-draw-head { display: flex; justify-content: space-between; margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.auth-draw-head span, .auth-draw .hero-balls p { color: #dcebe2; }
+.auth-draw .hero-next { border-top: 0; padding-top: 0; color: #dcebe2; font-size: 16px; }
+.auth-draw .hero-next strong { color: var(--bar-accent); }
+
+.auth-benefits { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.auth-benefits li { padding-left: 18px; border-left: 3px solid var(--bar-accent); }
+.auth-benefits strong { display: block; font-size: 17px; }
+.auth-benefits span { display: block; margin-top: 3px; color: #dcebe2; font-size: 15px; line-height: 1.5; }
+
+.auth-card { grid-area: card; align-self: center; min-width: 0; padding: 34px 34px 26px; border-radius: 10px; color: var(--ink); background: var(--surface); box-shadow: 0 24px 60px rgba(0, 0, 0, .32); }
+.site.site.site.site.cinematic-site .app-main-content .auth-card h1 { margin: 0 0 8px; font-size: 30px; }
+.site.site.cinematic-site .auth-card .auth-form-heading p { max-width: none; color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+.site.site.cinematic-site .auth-card .auth-form { max-width: none; }
+.site.site.cinematic-site .auth-card .auth-form label { font-size: 14px; }
+.site.site.cinematic-site .auth-card .auth-form input { min-height: 50px; border-color: var(--line); color: var(--ink); background: var(--page); font-size: 16px; }
+.site.site.cinematic-site .auth-card .auth-form input.verification-code { font-size: 24px; }
+.site.site.cinematic-site .auth-card .auth-form input:focus { border-color: var(--green-bright); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-bright) 25%, transparent); }
+.site.site.site.cinematic-site .app-main-content .auth-card .btn-primary { min-height: 52px; color: #1d1a05; background: #ffd23f; font-size: 16px; font-weight: 700; }
+.site.site.site.cinematic-site .app-main-content .auth-card .btn-primary:hover { color: #1d1a05; background: #ffdc66; }
+.site.site.cinematic-site .auth-card :is(.auth-password-hint, .auth-approval-note, .auth-switch-link) { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.auth-card .auth-password-hint { margin: 4px 0 0; }
+.site.site.cinematic-site .auth-card :is(.auth-password-hint, .auth-switch-link) a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.site.site.cinematic-site .auth-card .auth-approval-note { border-color: var(--line); font-size: 13px; }
+
+.auth-password { position: relative; display: block; }
+.site.site.cinematic-site .auth-card .auth-password input { padding-right: 74px; }
+.auth-password button { position: absolute; inset: 3px 3px 3px auto; min-width: 64px; border: 0; border-radius: 4px; color: var(--text-secondary); background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; }
+.auth-password button:hover { color: var(--ink); }
+
+/* The board stays quiet behind the words. */
+.auth-stage .hero-board { -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, .12) 38%, #000 60%); mask-image: linear-gradient(90deg, rgba(0, 0, 0, .12) 38%, #000 60%); }
+
+@media (max-width: 960px) {
+  .auth-row { width: min(480px, 100% - 32px); grid-template: "brand" auto "card" auto "side" auto / minmax(0, 1fr); row-gap: 26px; padding-block: 30px 40px; }
+  .auth-brand { padding-top: 0; text-align: center; }
+  .auth-wordmark { font-size: clamp(54px, 17vw, 76px); }
+  .auth-tagline { margin: 12px auto 0; font-size: 16px; }
+  .auth-side { max-width: none; }
+  .auth-card { padding: 26px 20px 22px; }
+  .auth-stage .hero-board { -webkit-mask-image: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)); mask-image: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)); }
+}

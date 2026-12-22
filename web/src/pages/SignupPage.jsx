@@ -15,7 +15,7 @@ export default function SignupPage() {
       window.location.href = `verify-email.html#${result.challenge}`;
     } catch (error) { setMessage(error.message); setBusy(false); }
   }
-  return <AuthLayout mode="signup" title="Create an account" description="We will email you a six-digit code. Verify it, then choose your password to finish creating your account.">
+  return <AuthLayout mode="signup" title="Create your free account" description="We will email you a six-digit code. Verify it, then choose your password to finish creating your account.">
     <form className="auth-form auth-form-professional" onSubmit={submit}>
       <label htmlFor="signup-name">Full name</label>
       <input id="signup-name" name="name" type="text" placeholder="Your name" autoComplete="name" maxLength="100" required />
