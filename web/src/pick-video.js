@@ -177,6 +177,30 @@ export function drawFrame(ctx, format, t, video, scenes) {
   matchScene(ctx, w, h, inside, length, video.matches[scene - 1], pickAt);
 }
 
+// The picture people see before they press play: the title and the badges of one match, large enough
+// to read at the size of a phone list. YouTube's own size, and a full-screen cover for the rest.
+export const THUMBNAILS = { vertical: { width: 1080, height: 1920 }, horizontal: { width: 1280, height: 720 } };
+export function drawThumbnail(ctx, format, video, lead = 0) {
+  const { width: w, height: h } = THUMBNAILS[format], tall = h > w, match = video.matches[lead] || video.matches[0];
+  const [first, ...rest] = video.title.split(' '), lines = [first, rest.join(' ')], room = tall ? 900 : 620, align = tall ? 'center' : 'left', x = tall ? w / 2 : 64;
+  pitch(ctx, w, h);
+  ctx.font = `800 100px ${FONT}`;
+  const size = Math.floor(Math.min(tall ? 210 : 150, ...lines.map(line => 100 * room / ctx.measureText(line).width)));
+  const top = tall ? 560 : 262, badge = tall ? 430 : 330;
+  logo(ctx, x, tall ? 370 : 110, tall ? 84 : 60, align);
+  lines.forEach((line, index) => text(ctx, line, x, top + index * size * 1.02, size, { weight: 800, align }));
+  if (tall) {
+    crest(ctx, match.homeImage, match.home, 300, 1070, badge); crest(ctx, match.awayImage, match.away, 780, 1070, badge);
+    name(ctx, match.home, 300, 1365, 62, 440); name(ctx, match.away, 780, 1365, 62, 440);
+  } else { crest(ctx, match.homeImage, match.home, 882, 215, badge); crest(ctx, match.awayImage, match.away, 1084, 480, badge); }
+  const label = tall ? 58 : 42, tag = { height: tall ? 124 : 86, y: tall ? 1480 : 510 };
+  ctx.font = `700 ${label}px ${FONT}`;
+  const wide = Math.min(room, ctx.measureText(video.subtitle).width + label * 1.5), left = tall ? (w - wide) / 2 : x;
+  box(ctx, left, tag.y, wide, tag.height, 10, YELLOW);
+  text(ctx, video.subtitle, left + wide / 2, tag.y + tag.height / 2 + 3, label, { color: INK, width: wide - label });
+  text(ctx, '18+', x, tall ? 1720 : 642, tall ? 44 : 32, { color: SOFT, align });
+}
+
 async function loadCrest(id, base) {
   if (!id) return null;
   try {

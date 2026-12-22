@@ -15,3 +15,14 @@
 @media (max-width: 767px) { .pick-videos-layout { grid-template-columns: minmax(0, 1fr); } }
 .site .pick-videos-music { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .site .pick-videos-music input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--green); }
+.pick-post { margin-top: 28px; }
+.pick-post-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
+.pick-post-layout.is-vertical { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
+.pick-post-picture, .pick-post-words { display: grid; gap: 12px; }
+.pick-post-picture canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+.pick-post label { font-weight: 700; }
+.pick-post select, .pick-post input, .pick-post textarea { width: 100%; min-height: 44px; font-size: 16px; }
+.pick-post textarea { line-height: 1.5; resize: vertical; }
+.pick-post-words .btn { justify-self: start; }
+@media (max-width: 767px) { .pick-post-layout, .pick-post-layout.is-vertical { grid-template-columns: minmax(0, 1fr); } }
+.pick-post .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

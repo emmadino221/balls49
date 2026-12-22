@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { API_BASE, apiRequest } from '../auth.js';
 import { bestPick } from '../football-picks.js';
-import { createVideoFile, drawFrame, FORMATS, prepareVideo, timeline } from '../pick-video.js';
+import { postText } from '../pick-post.js';
+import { createVideoFile, drawFrame, drawThumbnail, FORMATS, prepareVideo, THUMBNAILS, timeline } from '../pick-video.js';
 import { mixSoundtrack, readAloud, stopVoice, voiceLines, VOICES } from '../pick-sound.js';
 import './pick-videos.css';
 
@@ -33,6 +34,48 @@ async function loadPicks() {
     matches: list.selections.map(p => ({ ...p, pick: p.label }))
   }));
   return [...days, ...combinations];
+}
+
+// The thumbnail, title and description for a video. The words can be changed before they are copied.
+function PostKit({ video, prepared, format, fileName }) {
+  const [lead, setLead] = useState(0), [copied, setCopied] = useState(''), [error, setError] = useState('');
+  const [post, setPost] = useState(() => postText(video));
+  const canvas = useRef(null);
+  useEffect(() => { if (prepared && canvas.current) drawThumbnail(canvas.current.getContext('2d'), format, prepared, lead); }, [prepared, format, lead]);
+  function change(fields) { setPost({ ...post, ...fields }); setCopied(''); }
+  async function copy(field) {
+    setError('');
+    try { await navigator.clipboard.writeText(post[field]); setCopied(field); }
+    catch { setError('The browser did not allow copying. Select the text and copy it yourself.'); }
+  }
+  function download() {
+    canvas.current.toBlob(blob => {
+      const link = document.createElement('a'), url = URL.createObjectURL(blob);
+      link.href = url; link.download = `${fileName}-thumbnail.jpg`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, 'image/jpeg', .92);
+  }
+  return <section className="content-card pick-post">
+    <h2>To post with the video</h2>
+    <div className={`pick-post-layout is-${format}`}>
+      <div className="pick-post-picture">
+        <canvas ref={canvas} {...THUMBNAILS[format]} role="img" aria-label={`Thumbnail: ${video.title}, ${video.matches[lead].home} and ${video.matches[lead].away}`} />
+        {video.matches.length > 1 && <><label htmlFor="post-match">Match on the thumbnail</label>
+          <select id="post-match" value={lead} onChange={event => { const index = Number(event.target.value); setLead(index); change({ title: postText(video, index).title }); }}>{video.matches.map((m, i) => <option key={m.id || i} value={i}>{m.home} v {m.away}</option>)}</select></>}
+        <button type="button" className="btn btn-primary" disabled={!prepared} onClick={download}>Download thumbnail</button>
+      </div>
+      <div className="pick-post-words">
+        <label htmlFor="post-title">Title</label>
+        <input id="post-title" type="text" maxLength={100} value={post.title} onChange={event => change({ title: event.target.value })} />
+        <button type="button" className="btn btn-secondary" onClick={() => copy('title')}>{copied === 'title' ? 'Title copied' : 'Copy title'}</button>
+        <label htmlFor="post-description">Description</label>
+        <textarea id="post-description" rows={16} value={post.description} onChange={event => change({ description: event.target.value })} />
+        <button type="button" className="btn btn-secondary" onClick={() => copy('description')}>{copied === 'description' ? 'Description copied' : 'Copy description'}</button>
+        <span className="sr-only" role="status">{copied && `The ${copied} was copied`}</span>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </div>
+  </section>;
 }
 
 export default function PickVideosPage() {
@@ -122,5 +165,6 @@ export default function PickVideosPage() {
       <div className={`pick-videos-preview is-${format}`}>{file ? <video src={file.url} controls playsInline aria-label={`Finished video: ${video.title}`} />
         : <canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} />}</div>
     </div>}
+    {video && <PostKit key={`${chosen}-${format}`} video={video} prepared={prepared} format={format} fileName={`emmy-bet-${chosen}-${format}`} />}
   </main>;
 }

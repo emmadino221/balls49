@@ -59,3 +59,9 @@ loaded fixtures.
 - The music is written in code in `web/src/pick-sound.js`, so there is no recording for anyone to claim.
 - Each scene lasts as long as its lines, and the pick appears as it is said.
 - Sound needs a browser that can write AAC audio: Chrome or Edge on Windows or Mac.
+
+## Thumbnail, title and description
+
+- The Pick videos page also makes a thumbnail (1280x720 for YouTube, 1080x1920 as a cover for vertical videos), a title and a description for the chosen picks.
+- The owner chooses which match is on the thumbnail and can change the words before copying them. Nothing is posted automatically.
+- The words come from `web/src/pick-post.js`: dates are written out in full, titles stay within YouTube's 100 characters, and every description has the 18+ line.
