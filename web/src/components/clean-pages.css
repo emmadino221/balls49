@@ -72,3 +72,5 @@
   .cp-stats dd { font-size: 26px; }
 }
 .site.site .cp-page .summary-model-badge { border-color: var(--line); color: var(--text-secondary); background: none; }
+/* Safari counts long drop-down text as page width, so the page would slide sideways. */
+.cp-page { overflow-x: clip; }

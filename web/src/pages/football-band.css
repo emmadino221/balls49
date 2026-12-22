@@ -15,7 +15,7 @@
 .fb-team { display: grid; justify-items: center; gap: 10px; min-width: 0; text-align: center; }
 .site.site.cinematic-site .app-main-content .fb-team h2 { margin: 0; font-size: clamp(20px, 2.8vw, 32px); line-height: 1.1; overflow-wrap: anywhere; }
 .fb-team .rfx-form { margin: 0; }
-.rfx-crest-xl { width: clamp(72px, 9vw, 112px); }
+.rfx-crest-xl { width: clamp(72px, 9vw, 112px); height: clamp(72px, 9vw, 112px); }
 .rfx-crest-xl b { font-size: 30px; }
 .fb-center { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
 .fb-center strong { color: var(--ink); font-size: clamp(22px, 3vw, 34px); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
