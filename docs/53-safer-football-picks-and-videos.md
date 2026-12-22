@@ -50,3 +50,12 @@ Shorts, 1920x1080 for YouTube. `web/src/pick-video.js` draws the frames and
 `mediabunny` writes the file. It needs Chrome or Edge. Videos have no sound.
 Club badges come through `GET /public-crest?id=`, which only serves teams in the
 loaded fixtures.
+
+## Sound in the pick videos
+
+- A male voice reads each match and pick, and music plays underneath. Both are on by default and can be turned off on the page.
+- Everything is made in the browser: nothing is uploaded and there is no monthly cost. The first use of a voice downloads about 60 MB from Hugging Face, which the browser keeps.
+- Voices are Piper models (Bryce, Norman, Joe) made from public domain or CC0 recordings. Bryce is the default because a speech checker understood all the team names it was tested on.
+- The music is written in code in `web/src/pick-sound.js`, so there is no recording for anyone to claim.
+- Each scene lasts as long as its lines, and the pick appears as it is said.
+- Sound needs a browser that can write AAC audio: Chrome or Edge on Windows or Mac.

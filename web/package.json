@@ -9,6 +9,8 @@
   "dependencies": {
     "@vitejs/plugin-react": "latest",
     "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.31.1",
+    "phonemizer": "1.2.1",
     "qrcode": "1.5.4",
     "react": "latest",
     "react-dom": "latest",

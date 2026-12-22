@@ -7,7 +7,7 @@ const pages = new Set(['terms.html', 'privacy.html', 'index.html', 'account.html
     'testimonials.html', 'suggestions.html', 'videos.html', 'contact.html', 'free-trial.html', 'login.html', 'signup.html', 'verify-email.html']);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-    '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+    '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 function createSiteStaticHandler(directory) {
     const root = fs.realpathSync(directory);

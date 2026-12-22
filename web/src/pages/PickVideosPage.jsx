@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { API_BASE, apiRequest } from '../auth.js';
 import { bestPick } from '../football-picks.js';
-import { createVideoFile, drawFrame, FORMATS, prepareVideo, videoLength } from '../pick-video.js';
+import { createVideoFile, drawFrame, FORMATS, prepareVideo, timeline } from '../pick-video.js';
+import { mixSoundtrack, readAloud, stopVoice, voiceLines, VOICES } from '../pick-sound.js';
 import './pick-videos.css';
 
 // Owner only: turns the football picks into videos to post. Made in the browser; nothing is uploaded.
@@ -37,19 +38,20 @@ async function loadPicks() {
 export default function PickVideosPage() {
   const [state, setState] = useState({ loading: true });
   const [chosen, setChosen] = useState(''), [format, setFormat] = useState('vertical');
+  const [voice, setVoice] = useState('bryce'), [music, setMusic] = useState(true), [step, setStep] = useState('');
   const [prepared, setPrepared] = useState(null), [progress, setProgress] = useState(null), [file, setFile] = useState(null), [error, setError] = useState('');
-  const canvas = useRef(null), cancelled = useRef(false);
+  const canvas = useRef(null), cancelled = useRef(false), stopWaiting = useRef(() => {});
 
   useEffect(() => {
     let active = true;
     apiRequest('/admin/preview').then(loadPicks)
       .then(sets => { if (active) { setState({ sets }); setChosen(sets[0]?.id || ''); } })
       .catch(e => { if (active) setState(e.status === 401 ? { signedOut: true } : { error: e.message }); });
-    return () => { active = false; cancelled.current = true; };
+    return () => { active = false; cancelled.current = true; stopVoice(); };
   }, []);
 
   const set = state.sets?.find(item => item.id === chosen);
-  const video = useMemo(() => set && { title: set.title, subtitle: set.subtitle, site,
+  const video = useMemo(() => set && { title: set.title, subtitle: set.subtitle, site, combination: !!set.all,
     matches: (set.all ? set.matches : set.matches.slice(0, COUNTS[format])).map(m => ({ ...m, when: kickoffText(m.kickoff) })) }, [set, format]);
 
   useEffect(() => {
@@ -59,24 +61,36 @@ export default function PickVideosPage() {
     prepareVideo(video, API_BASE).then(ready => { if (active) setPrepared(ready); });
     return () => { active = false; };
   }, [video]);
+  useEffect(() => { setFile(null); }, [voice, music]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
   // The preview plays on a loop until the video is being made.
   const making = progress !== null;
   useEffect(() => {
-    if (!prepared || making || !canvas.current) return undefined;
-    const ctx = canvas.current.getContext('2d'), length = videoLength(format, prepared.matches.length), start = performance.now();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { drawFrame(ctx, format, 4.5, prepared); return undefined; }
+    if (!prepared || making || file || !canvas.current) return undefined;
+    const ctx = canvas.current.getContext('2d'), { scenes, total } = timeline(format, prepared.matches.length), start = performance.now();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { drawFrame(ctx, format, 4.5, prepared, scenes); return undefined; }
     let frame;
-    const draw = now => { drawFrame(ctx, format, Math.max(0, now - start) / 1000 % length, prepared); frame = requestAnimationFrame(draw); };
+    const draw = now => { drawFrame(ctx, format, Math.max(0, now - start) / 1000 % total, prepared, scenes); frame = requestAnimationFrame(draw); };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [prepared, making, format]);
+  }, [prepared, making, format, file]);
 
   async function make() {
     cancelled.current = false; setError(''); setProgress(0); setFile(null);
     try {
-      const blob = await createVideoFile(format, prepared, setProgress, () => cancelled.current);
+      let clips = [];
+      if (voice) {
+        setStep('Getting the voice ready');
+        clips = await Promise.race([readAloud(voiceLines(prepared), voice, (part, downloading) => { setStep(downloading ? 'Downloading the voice (first time only)' : 'Recording the voice'); setProgress(part); }),
+          new Promise(resolve => { stopWaiting.current = () => resolve(null); })]);
+        if (!clips) return;
+      }
+      const plan = timeline(format, prepared.matches.length, clips);
+      setStep('Mixing the sound'); setProgress(0);
+      const sound = voice || music ? await mixSoundtrack({ total: plan.total, drop: plan.scenes[1].start, clips: plan.clips, music }) : null;
+      setStep('Making the video');
+      const blob = await createVideoFile(format, prepared, plan, sound, setProgress, () => cancelled.current);
       if (blob) setFile({ url: URL.createObjectURL(blob), name: `emmy-bet-${chosen}-${format}.mp4`, size: blob.size });
     } catch (e) { setError(e.message || 'The video could not be made. Try again.'); }
     finally { setProgress(null); }
@@ -94,15 +108,19 @@ export default function PickVideosPage() {
         <select id="video-picks" value={chosen} disabled={making} onChange={event => setChosen(event.target.value)}>{state.sets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <span id="video-shape">Shape</span>
         <div className="pick-videos-shapes" role="group" aria-labelledby="video-shape">{Object.entries(FORMATS).map(([id, item]) => <button type="button" key={id} aria-pressed={format === id} disabled={making} onClick={() => setFormat(id)}><strong>{item.label}</strong><small>{item.use}</small></button>)}</div>
-        <p>{video.matches.length} {video.matches.length === 1 ? 'match' : 'matches'}, {Math.round(videoLength(format, video.matches.length))} seconds{!set.all && set.matches.length > video.matches.length ? `. The surest ${video.matches.length} of ${set.matches.length} that day` : ''}.</p>
-        {making ? <div className="pick-videos-progress"><progress value={progress} max="1" aria-label="Making the video" /><span role="status">Making the video, {Math.round(progress * 100)}%</span>
-            <button type="button" className="btn btn-secondary" onClick={() => { cancelled.current = true; }}>Cancel</button></div>
+        <label htmlFor="video-voice">Voice</label>
+        <select id="video-voice" value={voice} disabled={making} onChange={event => setVoice(event.target.value)}>{Object.entries(VOICES).map(([id, name]) => <option key={id} value={id}>{name} (male)</option>)}<option value="">No voice</option></select>
+        <label className="pick-videos-music"><input type="checkbox" checked={music} disabled={making} onChange={event => setMusic(event.target.checked)} /> Background music</label>
+        <p>{video.matches.length} {video.matches.length === 1 ? 'match' : 'matches'}, about {Math.round(voice ? 10 + video.matches.length * 7 : timeline(format, video.matches.length).total)} seconds{!set.all && set.matches.length > video.matches.length ? `. The surest ${video.matches.length} of ${set.matches.length} that day` : ''}.</p>
+        {making ? <div className="pick-videos-progress"><progress value={progress} max="1" aria-label={step} /><span role="status">{step}, {Math.round(progress * 100)}%</span>
+            <button type="button" className="btn btn-secondary" onClick={() => { cancelled.current = true; stopVoice(); stopWaiting.current(); }}>Cancel</button></div>
           : <button type="button" className={`btn ${file ? 'btn-secondary' : 'btn-primary'}`} disabled={!prepared} onClick={make}>{file ? 'Make it again' : 'Make video'}</button>}
         {file && <a className="btn btn-primary" href={file.url} download={file.name}>Download video ({(file.size / 1048576).toFixed(1)} MB)</a>}
         {error && <p role="alert">{error}</p>}
-        <p className="resource-note">The video has no sound. Add music in TikTok, Instagram or YouTube when you post it.</p>
+        <p className="resource-note">The first video with a voice downloads it (about 60 MB). The music is made here, so nobody else owns it.</p>
       </section>
-      <div className={`pick-videos-preview is-${format}`}><canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} /></div>
+      <div className={`pick-videos-preview is-${format}`}>{file ? <video src={file.url} controls playsInline aria-label={`Finished video: ${video.title}`} />
+        : <canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} />}</div>
     </div>}
   </main>;
 }

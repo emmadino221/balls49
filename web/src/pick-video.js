@@ -11,7 +11,26 @@ export const FORMATS = {
 
 // Vertical clips stay under 30 seconds; horizontal ones give each match more time.
 const matchSeconds = (format, count) => format === 'vertical' ? Math.max(2.4, Math.min(3.6, 24 / count)) : 4.6;
-export const videoLength = (format, count) => INTRO + matchSeconds(format, count) * count + OUTRO;
+
+// When each scene starts. With a voice, a scene lasts until its lines have been read and each pick
+// appears as it is said. `clips` are in the order of voiceLines() in pick-sound.js.
+export function timeline(format, count, clips = []) {
+  const long = index => clips[index] ? clips[index].audio.length / clips[index].rate : 0, talking = clips.length > 0;
+  const scenes = [], starts = [];
+  let at = 0;
+  const add = (length, pickAt) => { scenes.push({ start: at, length, pickAt }); at += length; };
+  if (talking) starts.push(.3);
+  add(Math.max(INTRO, talking ? long(0) + .7 : 0));
+  for (let i = 0; i < count; i++) {
+    if (!talking) { add(matchSeconds(format, count), .5); continue; }
+    const teams = long(1 + i * 2), pick = long(2 + i * 2), pickAt = .3 + teams + .1;
+    starts.push(at + .3, at + pickAt);
+    add(pickAt + pick + .55, pickAt);
+  }
+  if (talking) starts.push(at + .3);
+  add(Math.max(OUTRO, talking ? long(clips.length - 1) + 1.3 : 0));
+  return { scenes, total: at, clips: clips.map((clip, index) => ({ ...clip, start: starts[index] })) };
+}
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = value => 1 - Math.pow(1 - clamp(value), 3);
@@ -97,9 +116,9 @@ function progress(ctx, w, y, count, index, part, u) {
   }
 }
 
-function matchScene(ctx, w, h, t, length, match) {
+function matchScene(ctx, w, h, t, length, match, pickAt) {
   const u = Math.min(w, h) / 1080, tall = h > w;
-  const enter = ease(t / .5), pick = ease((t - .5) / .45), count = ease((t - .6) / .8), leave = clamp((length - t) / .18);
+  const enter = ease(t / .5), pick = ease((t - pickAt) / .45), count = ease((t - pickAt - .1) / .8), leave = clamp((length - t) / .18);
   ctx.globalAlpha = enter * leave;
   const top = tall ? 400 * u : 215 * u;
   text(ctx, match.league, w / 2, top, 50 * u, { color: YELLOW, width: w * .8 });
@@ -146,16 +165,16 @@ function outro(ctx, w, h, t, video) {
   ctx.globalAlpha = 1;
 }
 
-export function drawFrame(ctx, format, t, video) {
-  const { width: w, height: h } = FORMATS[format], count = video.matches.length, each = matchSeconds(format, count), u = Math.min(w, h) / 1080;
+export function drawFrame(ctx, format, t, video, scenes) {
+  const { width: w, height: h } = FORMATS[format], count = video.matches.length, u = Math.min(w, h) / 1080;
   pitch(ctx, w, h);
-  const index = Math.floor((t - INTRO) / each);
-  if (t < INTRO) return intro(ctx, w, h, t, video);
-  if (index >= count) return outro(ctx, w, h, t - INTRO - each * count, video);
-  const inside = t - INTRO - index * each, tall = h > w;
+  const scene = Math.max(0, scenes.findLastIndex(item => t >= item.start)), { start, length, pickAt } = scenes[scene], inside = t - start;
+  if (scene === 0) return intro(ctx, w, h, inside, video);
+  if (scene > count) return outro(ctx, w, h, inside, video);
+  const tall = h > w;
   logo(ctx, w / 2, (tall ? 285 : 118) * u, 56 * u);
-  progress(ctx, w, (tall ? 210 : 62) * u, count, index, inside / each, u);
-  matchScene(ctx, w, h, inside, each, video.matches[index]);
+  progress(ctx, w, (tall ? 210 : 62) * u, count, scene - 1, inside / length, u);
+  matchScene(ctx, w, h, inside, length, video.matches[scene - 1], pickAt);
 }
 
 async function loadCrest(id, base) {
@@ -176,9 +195,10 @@ export async function prepareVideo(video, base) {
   return { ...video, matches };
 }
 
-// Encodes the MP4 in the browser. The library is only loaded when a video is made.
-export async function createVideoFile(format, video, onProgress, isCancelled) {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } = await import('mediabunny');
+// Encodes the MP4 in the browser. The library is only loaded when a video is made. `sound` is the
+// mixed track, or null for a silent video.
+export async function createVideoFile(format, video, { scenes, total }, sound, onProgress, isCancelled) {
+  const { AudioBufferSource, canEncodeAudio, Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } = await import('mediabunny');
   const { width, height } = FORMATS[format], bitrate = 10_000_000;
   if (!await canEncodeVideo('avc', { width, height, bitrate })) throw new Error('This browser cannot make MP4 videos. Use Chrome or Edge on a computer.');
   const canvas = document.createElement('canvas');
@@ -187,11 +207,18 @@ export async function createVideoFile(format, video, onProgress, isCancelled) {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   const source = new CanvasSource(canvas, { codec: 'avc', bitrate });
   output.addVideoTrack(source, { frameRate: FRAME_RATE });
+  let track = null;
+  if (sound) {
+    if (!await canEncodeAudio('aac')) throw new Error('This browser cannot add sound to MP4 videos. Use Chrome or Edge on Windows or Mac, or turn the voice and music off.');
+    track = new AudioBufferSource({ codec: 'aac', bitrate: 192_000 });
+    output.addAudioTrack(track);
+  }
   await output.start();
-  const frames = Math.round(videoLength(format, video.matches.length) * FRAME_RATE);
+  if (track) { await track.add(sound); track.close(); }
+  const frames = Math.round(total * FRAME_RATE);
   for (let frame = 0; frame < frames; frame++) {
     if (isCancelled()) { await output.cancel(); return null; }
-    drawFrame(ctx, format, frame / FRAME_RATE, video);
+    drawFrame(ctx, format, frame / FRAME_RATE, video, scenes);
     await source.add(frame / FRAME_RATE, 1 / FRAME_RATE);
     if (frame % 15 === 0) onProgress(frame / frames);
   }
