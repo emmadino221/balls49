@@ -49,6 +49,8 @@ export function getPageName() {
   if (route === 'history.html') return 'history';
   if (route === 'guide.html') return 'guide';
   if (route === 'calculator.html') return 'calculator';
+  // Old links to the analysis tab open its own page.
+  if (route === 'predictions.html' && window.location.hash === '#analysis') { window.location.replace('analysis.html'); return 'analysis'; }
   if (route === 'predictions.html') return 'predictions';
   if (route === 'free-trial.html') return 'free-trial';
   if (route === 'contact.html') return 'contact';

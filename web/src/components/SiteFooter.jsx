@@ -17,7 +17,7 @@ export default function SiteFooter({ session, onSignOut }) {
         <a href="virtual-results.html">Virtual Football results</a>
         <a href="football.html">Football</a>
         <a href="history.html">Prediction history</a>
-        <a href="predictions.html#analysis">Prediction analysis</a>
+        <a href="analysis.html">Prediction analysis</a>
         <a href="guide.html">Prediction guide</a>
         <a href="calculator.html">Martingale calculator</a>
         <a href="suggestions.html">Strategy suggestions</a>

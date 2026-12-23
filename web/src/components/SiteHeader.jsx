@@ -3,7 +3,7 @@ import { adminNavigation, moreNavigation, primaryNavigation, isNavigationItemAct
 import ThemeToggle from './ThemeToggle.jsx';
 import Logo from './Logo.jsx';
 
-const byPage = page => primaryNavigation.find(item => item.page === page && !item.hash);
+const byPage = page => primaryNavigation.find(item => item.page === page);
 const mainItems = ['home', 'predictions', 'football', 'virtual-football', 'history', 'time-analysis', 'gap-analysis', 'record'].map(byPage);
 const moreItems = [...primaryNavigation.filter(item => !mainItems.includes(item) && item.page !== 'account'), ...moreNavigation];
 

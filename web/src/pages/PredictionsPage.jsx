@@ -144,7 +144,7 @@ export default function PredictionsPage() {
   const [accountPlan, setAccountPlan] = useState(null);
   const [previewPlan, setPreviewPlan] = useState(null);
   const [activeMarketId, setActiveMarketId] = useState('betzero');
-  const [activeDetailTabs, setActiveDetailTabs] = useState(() => window.location.hash === '#analysis' ? { betzero: 'analysis' } : {});
+  const [activeDetailTabs, setActiveDetailTabs] = useState({});
   const [clock, setClock] = useState(null);
   const [marketPredictions, setMarketPredictions] = useState({});
   // The last pick received per market, kept on screen after its draw closes until the next one arrives.

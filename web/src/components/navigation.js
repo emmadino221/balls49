@@ -8,7 +8,7 @@ export const primaryNavigation = [
   { path: 'history.html', page: 'history', label: 'Results', icon: 'history' },
   { path: 'virtual-results.html', page: 'virtual-results', label: 'Virtual results', icon: 'history' },
   { path: 'record.html', page: 'record', label: 'Our record', icon: 'analytics' },
-  { path: 'predictions.html#analysis', page: 'predictions', hash: 'analysis', label: 'Prediction analysis', icon: 'analytics' },
+  { path: 'analysis.html', page: 'analysis', label: 'Prediction analysis', icon: 'analytics' },
   { path: 'journal.html', page: 'journal', label: 'Betting journal', icon: 'journal' },
   { path: 'account.html', page: 'account', label: 'Account', icon: 'account' },
   { path: 'automation.html', page: 'automation', label: 'Automation', icon: 'settings' },
@@ -56,7 +56,7 @@ const pageTitles = {
   login: 'Log in',
   pricing: 'Pricing',
   record: 'Our Record',
-  predictions: window.location.hash === '#analysis' ? 'Prediction analysis' : '49ja predictions',
+  predictions: '49ja predictions',
   privacy: 'Privacy Policy',
   signup: 'Create account',
   suggestions: 'Strategy Suggestions',
@@ -70,8 +70,6 @@ const pageTitles = {
 };
 
 export function isNavigationItemActive(item, page) {
-  if (item.hash) return page === item.page && window.location.hash === `#${item.hash}`;
-  if (page === 'predictions' && item.page === 'predictions') return window.location.hash !== '#analysis';
   return page === item.page;
 }
 
