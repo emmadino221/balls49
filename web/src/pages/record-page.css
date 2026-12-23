@@ -55,3 +55,8 @@
   .record-bar { grid-template-columns: 44px minmax(0, 1fr); gap: 4px 10px; }
   .record-bar-value { grid-column: 2; }
 }
+.record-graph { margin-bottom: 16px; }
+.site.site.cinematic-site .app-main-content .record-graph h3 { margin: 0 0 4px; font-size: 20px; }
+.record-tabs { margin: 18px 0; }
+.record-total { margin: 0; color: var(--text-secondary); font-size: 16px; }
+.record-total strong { color: var(--ink); font-size: 34px; font-weight: 800; letter-spacing: -.02em; }

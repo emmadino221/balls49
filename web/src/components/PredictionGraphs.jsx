@@ -7,7 +7,7 @@ const RESULT = { WIN: 'Won', LOSS: 'Lost', SKIP: 'No pick' };
 const COLOR_NAME = { red: 'Red', blue: 'Blue', green: 'Green', black: 'No winning colour', HIGH: 'High', LOW: 'Low' };
 
 // Charts are drawn at their real width, so their text stays readable on a phone.
-function useWidth() {
+export function useWidth() {
   const ref = useRef(null), [width, setWidth] = useState(0);
   useEffect(() => {
     const seen = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
@@ -18,7 +18,7 @@ function useWidth() {
 }
 
 // The plot area with its reading line: move or tap to read a value, or use the arrow keys.
-function Plot({ height, count, at, tip, label, children }) {
+export function Plot({ height, count, at, tip, label, children }) {
   const [ref, width] = useWidth(), [hover, setHover] = useState(null);
   const index = hover === null || !count ? null : Math.min(hover, count - 1);
   const find = e => {
@@ -123,12 +123,12 @@ function ColorStacks({ rows }) {
 }
 
 // High / Low: the total of each draw around the middle line.
-function TotalsPlot({ rows }) {
+export function TotalsPlot({ rows }) {
   const H = 320, shown = rows.slice(-150), top = 270, low = 30, y = v => 14 + (top - Math.max(low, Math.min(top, v))) / (top - low) * (H - 28);
   const at = (i, w) => LEFT + (i + .5) * (w - LEFT - 6) / shown.length;
   return <section className="cp-panel pg-main">
     <h2>Every draw's total</h2><p className="cp-lead">Each dot is the six balls of one draw added up, oldest on the left. 152 and over is High, 148 and under is Low, and the band between is neither.</p>
-    <p className="pg-key"><span><i className="is-dot is-win" />We won</span><span><i className="is-dot is-loss" />We lost</span><span><i className="is-dot is-none" />No pick</span></p>
+    <p className="pg-key"><span><i className="is-dot is-win" />High / Low pick won</span><span><i className="is-dot is-loss" />Lost</span><span><i className="is-dot is-none" />No pick</span></p>
     <Plot height={H} count={shown.length} at={at} label="Total of each of the latest draws" tip={i => <><strong>Draw #{shown[i].drawId}</strong><span>Total {shown[i].total}</span><span>{RESULT[shown[i].outcome]}</span></>}>
       {(w, h) => <><rect className="pg-band" x={LEFT} width={w - LEFT} y={y(152)} height={y(148) - y(152)} />
         {[50, 100, 150, 200, 250].map(v => <g key={v}>{v !== 150 && <line className="pg-grid" x1={LEFT} x2={w} y1={y(v)} y2={y(v)} />}<text x={LEFT - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}

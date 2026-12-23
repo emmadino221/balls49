@@ -15,19 +15,7 @@
 
 .time-luck-key { display: inline-flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 14px; }
 .time-luck-key i { width: 26px; border-top: 2px dashed var(--ink); }
-.hour-chart { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 4px; --tall: 210px; }
-.hour-chart button { display: grid; justify-items: center; gap: 6px; padding: 6px 0; border: 0; border-radius: 6px; color: var(--ink); background: none; cursor: pointer; font: inherit; font-variant-numeric: tabular-nums; }
-.hour-chart button:hover { background: var(--surface-soft); }
-.hour-chart strong { font-size: 14px; line-height: 20px; }
-.hour-track { display: flex; width: 100%; height: var(--tall); align-items: end; justify-content: center; }
-.hour-track i { width: 72%; height: calc(var(--rate) * 100%); border-radius: 4px 4px 0 0; background: #1b7a48; }
-.hour-chart button[aria-pressed=true] i { background: #ffd23f; }
-.hour-name { padding: 1px 7px; border-radius: 4px; font-size: 14px; font-weight: 700; }
-.hour-chart .is-now .hour-name { color: #fff; background: #0b6b3c; }
-.hour-chart small { color: var(--muted); font-size: 12px; }
-.hour-chart[style]::after { position: absolute; top: calc(32px + var(--tall) * (1 - var(--luck))); right: 0; left: 0; border-top: 2px dashed var(--ink); content: ''; pointer-events: none; }
-
-.time-detail { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px 48px; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+.time-detail { display: grid; gap: 18px; }
 .site.site.cinematic-site .app-main-content .time-detail h3 { margin: 0; font-size: 18px; }
 .time-detail h3 small { display: block; color: var(--muted); font-size: 14px; font-weight: 500; }
 .time-detail p { margin: 6px 0 0; color: var(--text-secondary); }
@@ -40,15 +28,4 @@
 
 @media (max-width: 860px) {
   .time-best { grid-template-columns: minmax(0, 1fr); }
-  /* On a phone the hours are lines, not columns. */
-  .hour-chart { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .hour-chart button { grid-template-columns: 36px minmax(0, 1fr) 44px 48px; align-items: center; justify-items: stretch; gap: 10px; min-height: 40px; padding: 2px 4px; }
-  .hour-name { order: -1; padding: 1px 0; text-align: center; }
-  .hour-track { position: relative; order: 0; height: 16px; justify-content: flex-start; align-items: stretch; }
-  .hour-track i { width: calc(var(--rate) * 100%); height: 100%; border-radius: 0 4px 4px 0; }
-  .hour-chart strong { order: 1; font-size: 15px; text-align: right; }
-  .hour-chart small { order: 2; text-align: right; }
-  .hour-chart[style]::after { display: none; }
-  .hour-chart[style] .hour-track::after { position: absolute; top: -5px; bottom: -5px; left: calc(var(--luck) * 100%); border-left: 2px dashed var(--ink); content: ''; }
-  .time-detail { grid-template-columns: minmax(0, 1fr); }
 }

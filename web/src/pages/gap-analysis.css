@@ -11,26 +11,12 @@
 .gap-levels .gap-level:hover { background: var(--surface-soft); }
 .gap-levels .gap-level[aria-pressed=true] { border-color: #ffd23f; background: var(--surface-soft); }
 .gap-level-bar { display: flex; align-items: center; gap: 10px; }
-.gap-level-bar i { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: #267cce; }
+.gap-level-bar i { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--pg-blue); }
 
-.gap-pie { display: grid; justify-items: center; gap: 18px; }
-.gap-pie svg { width: 100%; max-width: 210px; }
-.gap-pie-number { fill: var(--ink); font-size: 27px; font-weight: 800; }
-.gap-pie-caption { fill: var(--muted); font-size: 13px; }
-.gap-pie ul { display: grid; width: 100%; gap: 9px; margin: 0; padding: 0; list-style: none; }
-.gap-pie li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 14px; }
-.gap-pie li i { width: 12px; height: 12px; border-radius: 3px; }
-.gap-pie li strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .gap-empty { margin: 0; padding: 32px 12px; color: var(--text-secondary); text-align: center; }
 
 .gap-level-field { flex: 0 0 140px; }
 .site.site.cinematic-site .app-main-content .gap-trend h3 { margin-top: 28px; }
-.gap-trend svg { display: block; width: 100%; height: auto; }
-.gap-trend svg text { fill: var(--muted); font-size: 12px; }
-.gap-gridline { stroke: var(--line); }
-.gap-trend-bar { fill: #267cce; }
-.gap-average-line { stroke: #ffd23f; stroke-width: 2; stroke-dasharray: 7 5; }
-.site:not(.dark-theme) .gap-average-line { stroke: #b56b19; }
 .gap-values summary { min-height: 40px; padding: 10px 0; color: var(--text-secondary); cursor: pointer; font-size: 14px; }
 .gap-values p { margin: 4px 0; color: var(--muted); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 
@@ -51,5 +37,4 @@
   .gap-level-head { padding-inline: 6px; font-size: 13px; }
   .gap-levels .gap-level { padding-inline: 4px; font-size: 14px; }
   .gap-selected-stats { grid-template-columns: 1fr 1fr; }
-  .gap-trend svg text { font-size: 20px; }
 }

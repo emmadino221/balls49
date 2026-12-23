@@ -87,3 +87,55 @@
 }
 @media (max-width: 480px) { .pg .cp-switch { display: flex; } .pg .cp-switch button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .pg-board i { transition: none; } }
+
+/* Time analysis, Gap analysis and Results. */
+.pg-read { min-height: 24px; margin: 14px 0 0; color: var(--text-secondary); font-size: 15px; font-variant-numeric: tabular-nums; }
+.pg-read strong { color: var(--ink); }
+.pg-squares { margin-top: 8px; }
+.pg-squares .is-plain { fill: var(--surface-soft); }
+.pg-squares .is-skip { fill: var(--muted); }
+.pg-pick { fill: none; stroke: var(--ink); stroke-width: 2; }
+.pg-key i.is-plain { background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--line); }
+.pg-key i.is-small { width: 8px; height: 8px; border-radius: 2px; }
+.site:not(.dark-theme) .pg-edge { stroke: #9a7400; stroke-width: 1; }
+
+.pg-dial-row { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 24px 48px; }
+.pg-dial { display: block; width: 100%; max-width: 480px; height: auto; margin-inline: auto; }
+.pg-dial g { cursor: pointer; outline: none; }
+.pg-dial .is-back { fill: var(--surface-soft); }
+.pg-dial .is-rate { fill: var(--pg-green); }
+.pg-dial g:hover .is-back { fill: var(--line); }
+.pg-dial g[aria-pressed=true] .is-rate { fill: #ffd23f; }
+.site:not(.dark-theme) .pg-dial g[aria-pressed=true] .is-rate { stroke: #9a7400; }
+.pg-dial g:focus-visible .is-back { stroke: var(--focus, var(--green-bright)); stroke-width: 3; }
+.pg-dial text { fill: var(--text-secondary); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-dial .is-now circle { fill: #0b6b3c; }
+.pg-dial .is-now text { fill: #fff; }
+.pg-dial .is-big { fill: var(--ink); font-size: 36px; font-weight: 800; }
+.pg-dial .is-luck { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; pointer-events: none; }
+@media (max-width: 860px) { .pg-dial-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Our record: each side of the luck line. */
+.pg-against ul { margin: 0; padding: 0; list-style: none; }
+.pg-against li { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 6px 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.pg-against li > strong { color: var(--ink); font-size: 16px; }
+.pg-against li p { display: flex; align-items: center; gap: 12px; margin: 3px 0; }
+.pg-against-head { display: flex; justify-content: space-between; margin: 18px 0 8px; padding: 0 112px 0 246px; color: var(--muted); font-size: 14px; }
+.pg-against-head b { color: var(--ink); }
+.pg-against-kind { flex: 0 0 44px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.pg-against-track { position: relative; overflow: hidden; flex: 1; height: 20px; }
+.pg-against-track::after { position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--ink); content: ''; }
+.pg-against-track i { position: absolute; top: 0; bottom: 0; }
+.pg-against-track .is-chance { border-radius: 4px; background: var(--surface-soft); }
+.pg-against-track .is-bar { top: 5px; bottom: 5px; border-radius: 3px; background: var(--muted); }
+.is-play .pg-against-track .is-bar { background: #ffd23f; }
+.site:not(.dark-theme) .is-play .pg-against-track .is-bar { background: #e9b400; }
+.pg-against-value { flex: 0 0 100px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pg-against-value b { color: var(--ink); font-size: 16px; }
+.pg-against li p:only-child .pg-against-track { margin-left: 56px; }
+@media (max-width: 767px) {
+  .pg-against li { grid-template-columns: minmax(0, 1fr); }
+  .pg-against-head { padding: 0 102px 0 56px; }
+  .pg-against li p:only-child .pg-against-track { margin-left: 56px; }
+  .pg-against-value { flex-basis: 90px; }
+}

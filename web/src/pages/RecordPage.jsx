@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import PageBand from '../components/PageBand.jsx';
+import React, { useEffect, useMemo, useState } from 'react';
+import PageBand, { GameTabs } from '../components/PageBand.jsx';
+import { AgainstLine } from '../components/HistoryGraphs.jsx';
+import { RateLine } from '../components/PredictionGraphs.jsx';
+import { luckGaps, playWaitGaps } from '../history-graphs.js';
+import { MARKETS, marketSummary, parseTimeHistory } from '../market-dashboard.js';
 import './record-page.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const RECORD_API = HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-record');
+const TIME_API = HISTORY_API.replace(/public-history(?:\?.*)?$/, 'public-time-history');
 const pct = value => value === null || value === undefined ? '–' : `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
 const won = (wins, total) => total ? `won ${wins} of ${total}` : 'no results yet';
 const day = iso => iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) : '';
@@ -35,6 +40,31 @@ function Verdict({ verdict }) {
   return <p className={`record-verdict is-${verdict.key}`}>{verdict.text}</p>;
 }
 
+const ChanceNote = ({ children }) => <p className="cp-lead">{children} The soft band is how far chance alone usually moves it, so only a bar that leaves its band means something.</p>;
+
+// Every pick, PLAY and WAIT together, one point for each day.
+function DailyRecord() {
+  const [records, setRecords] = useState(null), [market, setMarket] = useState('betzero');
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch(`${TIME_API}?days=30&after=0`, { cache: 'no-store', signal: stop.signal }).then(r => { if (!r.ok) throw new Error('unavailable'); return r.json(); })
+      .then(data => setRecords(parseTimeHistory(data))).catch(() => { if (!stop.signal.aborted) setRecords([]); });
+    return () => stop.abort();
+  }, []);
+  const s = useMemo(() => records && marketSummary(records, market), [records, market]);
+  const name = MARKETS.find(m => m[0] === market)[1];
+  const label = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const days = s ? s.daily.filter(d => d.n >= 30) : [];
+  return <section className="cp-panel" aria-labelledby="record-daily"><h2 id="record-daily">Day by day against luck</h2>
+    <p className="cp-lead">Every 49ja pick we made each day, PLAY and WAIT together, for up to 30 days.</p>
+    <div className="record-tabs"><GameTabs items={MARKETS} value={market} onChange={setMarket} /></div>
+    {!s ? <p className="pg-empty" role="status">Loading the days…</p> : !s.settled ? <p className="pg-empty">The daily results aren’t available right now.</p> : <>
+      <p className="record-total"><strong>{pct(s.winRate)}</strong> won, {s.wins.toLocaleString()} of {s.settled.toLocaleString()} picks. {s.luckRate !== null && `Luck: ${pct(s.luckRate)}.`}</p>
+      <RateLine points={days.map(d => ({ label: `${label(d.day)}, ${d.wins} of ${d.n}`, value: d.winRate, luck: d.luckRate ?? undefined }))} luck={s.luckRate ?? undefined}
+        label={`${name} win rate for each day`} ends={days.length ? [label(days[0].day), label(days.at(-1).day)] : ['', '']} /></>}
+  </section>;
+}
+
 const Columns = () => <div className="record-columns" aria-hidden="true"><span>Game</span><span>Picks won</span><span>Worst losing run</span></div>;
 
 function Balls49Record({ data }) {
@@ -52,7 +82,10 @@ function Balls49Record({ data }) {
         <button type="button" aria-pressed={days === 'month'} onClick={() => setDays('month')}>30 days</button>
       </div>
     </div>
-    {!markets.length ? <p className="cp-message">No settled draws with a saved auto tip in the last {view.days} days yet.</p> : <div className="cp-panel">
+    {!markets.length ? <p className="cp-message">No settled draws with a saved auto tip in the last {view.days} days yet.</p> : <><div className="cp-panel record-graph">
+      <h3>Better or worse than luck</h3><ChanceNote>Each bar is a win rate minus luck, in percentage points.</ChanceNote>
+      <AgainstLine rows={luckGaps(markets)} middle="Luck" /></div>
+    <div className="cp-panel">
       <div className="record-key"><span>{view.draws.toLocaleString()} settled draws, {day(view.from)} to {day(view.to)}</span><span><i aria-hidden="true" />Luck: what a random pick of the same kind wins</span></div>
       <Columns />
       <ul className="record-list">
@@ -65,16 +98,19 @@ function Balls49Record({ data }) {
           <Streaks play={m.play} wait={m.wait} />
         </li>; })}
       </ul>
-    </div>}
+    </div></>}
   </section>;
 }
 
 function FootballRecord({ data }) {
+  const gaps = playWaitGaps(data.markets.filter(m => Date.parse(m.rulesFrom) <= Date.now()));
   return <section aria-labelledby="record-football">
     <div className="cp-head"><div>
       <h2 id="record-football">Virtual football PLAY / WAIT</h2>
       <p className="cp-lead">Each market has a rule that says PLAY or WAIT. We chose the rules from past rounds, so only rounds after that are counted here.</p>
     </div></div>
+    {gaps.length > 0 && <div className="cp-panel record-graph"><h3>Did PLAY beat WAIT?</h3><ChanceNote>Each bar is the PLAY win rate minus the WAIT win rate, in percentage points.</ChanceNote>
+      <AgainstLine rows={gaps} middle="Same" /></div>}
     <div className="cp-panel">
       <Columns />
       <ul className="record-list">
@@ -120,11 +156,12 @@ export default function RecordPage() {
     <PageBand title="Our record" text="How our PLAY and WAIT calls really did. Every win and every loss is counted, and nothing is left out.">
       {data && <><strong>{data.balls49.month.draws.toLocaleString()}</strong><span>settled 49ja draws checked</span></>}
     </PageBand>
-    <div className="cp-wrap cp-body">
+    <div className="cp-wrap cp-body pg">
       {state.loading ? <p className="cp-message" role="status">Loading the record…</p>
         : state.failed ? <p className="cp-message" role="status">The record isn’t available right now. Try again in a minute.</p>
         : <>
           <Balls49Record data={data.balls49} />
+          <DailyRecord />
           {data.football ? <FootballRecord data={data.football} /> : <p className="cp-message" role="status">The virtual football record isn’t available right now.</p>}
           <section className="record-howto" aria-labelledby="record-howto">
             <h2 id="record-howto">How to read this</h2>

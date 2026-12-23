@@ -3,10 +3,12 @@ import BetZeroSingleGapPreview from '../components/BetZeroSingleGapPreview';
 import React, { useEffect, useMemo, useState } from 'react';
 import { losingStreakGaps } from '../losing-streak-gaps';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
+import { Bars } from '../components/PredictionGraphs.jsx';
+import { GapBars, RunSkyline } from '../components/HistoryGraphs.jsx';
+import { lengthBars, runsInOrder } from '../history-graphs.js';
 import './gap-analysis.css';
 const API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const games = [['betzero','BetZero'],['bet49','Bet49'],['betzeroSingle','BetZero Single'],['rainbow','Rainbow'],['hilo','High / Low'],['totalColor','Total Color 3-way'],['totalColor1','Winning Color'],];
-const colors = ['#267cce','#b56b19','#398361','#9658cc','#d34e6a','#53858f','#818590'];
 const fmt = n => n == null ? 'N/A' : Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
 // One line per streak length: how often it happened, and how many draws usually pass between two of them.
 function Levels({ rows, selected, onSelect, wins }) {
@@ -16,16 +18,6 @@ function Levels({ rows, selected, onSelect, wins }) {
       aria-label={`${row.level} ${row.level === 1 ? word : words} in a row: ${fmt(row.count)} times, average gap ${fmt(row.average)} draws`}>
       <span>{row.level} {row.level === 1 ? word : words}</span><span className="gap-level-bar"><i style={{ width: `${(row.count || 0) / most * 82}%` }} /><b>{fmt(row.count)}</b></span><span>{row.average == null ? '–' : <><b>{fmt(row.average)}</b> draws</>}</span>
     </button>)}</div></>;
-}
-function Pie({ rows, wins = false }) {
-  const positive = rows.filter(r=>r.count>0), first = positive.slice(0,6);
-  const slices = [...first.map(r=>({label:`${r.level} ${r.level===1?(wins ? 'win' : 'loss'):(wins ? 'wins' : 'losses')}`,count:r.count})), ...(positive.length>6?[{label:'Other lengths',count:positive.slice(6).reduce((a,r)=>a+r.count,0)}]:[])];
-  const total = slices.reduce((a,r)=>a+r.count,0);let offset=0;
-  if (!total) return <p className="gap-empty">No confirmed completed streaks in this window.</p>;
-  return <div className="gap-pie"><svg viewBox="0 0 160 160" role="img" aria-label={`Distribution of ${total} completed ${wins ? 'winning' : 'losing'} streaks; values in adjacent legend`}>
-    {slices.map((r,i)=>{const fraction=r.count/total*100,start=offset;offset+=fraction;return <circle key={r.label} cx="80" cy="80" r="55" fill="none" stroke={colors[i]} strokeWidth="24" pathLength="100" strokeDasharray={`${fraction} ${100-fraction}`} strokeDashoffset={-start} transform="rotate(-90 80 80)"><title>{r.label}: {r.count} ({fraction.toFixed(1)}%)</title></circle>;})}
-    <text x="80" y="78" textAnchor="middle" className="gap-pie-number">{total}</text><text x="80" y="96" textAnchor="middle" className="gap-pie-caption">streaks</text></svg>
-    <ul>{slices.map((r,i)=><li key={r.label}><i style={{background:colors[i]}}/><span>{r.label}</span><strong>{r.count} / {(r.count/total*100).toFixed(1)}%</strong></li>)}</ul></div>;
 }
 export default function GapAnalysisPage() {
   const [market,setMarket]=useState('bet49'),[range,setRange]=useState('1000'),[view,setView]=useState('levels'),[level,setLevel]=useState(3);
@@ -54,9 +46,10 @@ export default function GapAnalysisPage() {
   const records=snapshot?.records || [];
   const report=useMemo(()=>losingStreakGaps(records,market,view,wins ? 'WIN' : 'LOSS'),[records,market,view]);
   const completed=useMemo(()=>losingStreakGaps(records,market,'completed',wins ? 'WIN' : 'LOSS'),[records,market]);
+  const runs=useMemo(()=>runsInOrder(records,market),[records,market]);
   const chosen=report.rows.find(r=>r.level===level) || null;
   const selected=chosen || {level,count:0,gaps:[],ids:[],average:null,minimum:null,maximum:null,since:null};
-  const recent=selected.gaps.slice(-30), maxGap=Math.max(1,...recent,selected.average||0);
+  const recent=selected.gaps.slice(-30);
   const label=games.find(g=>g[0]===market)[1];
   const provisional=report.breaks>0||report.unresolved>0||report.boundaryRuns>0||report.lowerBound;
   const words = wins ? 'wins' : 'losses', levelName = `${level} ${level === 1 ? streakWord : words}`;
@@ -64,7 +57,7 @@ export default function GapAnalysisPage() {
     <PageBand title="Gap analysis" text={wins ? 'How long winning streaks get, and how many draws pass between them.' : 'How long losing streaks get, and how many draws pass between them.'}>
       {snapshot && <><span>{label}, {report.pending ? `last known ${streakWord} run` : `current ${streakWord} run`}</span><strong>{report.lowerBound ? 'At least ' : ''}{report.run}</strong><span>Longest seen: {report.worst}</span></>}
     </PageBand>
-    <div className="cp-wrap cp-body">
+    <div className="cp-wrap cp-body pg">
       <section className="gap-filters" aria-label="Filters">
         <GameTabs items={games} value={market} onChange={setMarket} />
         <div className="cp-controls">
@@ -77,11 +70,15 @@ export default function GapAnalysisPage() {
       </section>
       {error&&<p role="alert" className="cp-message">{error} {snapshot?'The last charts stay on screen.':''}</p>}
 
+      <section aria-labelledby="gap-runs-title"><div className="cp-panel"><h2 id="gap-runs-title">Every run, in order</h2>
+        <p className="cp-lead">Losing runs rise and winning runs fall. The yellow ones reached the streak length you chose below.</p>
+        {runs.length?<RunSkyline runs={runs} level={level} type={wins?'WIN':'LOSS'} />:<p className="gap-empty">{loading?'Loading…':'No finished picks in these draws.'}</p>}</div></section>
+
       <section aria-labelledby="gap-levels-title">
         <div className="cp-head"><div><h2 id="gap-levels-title">{wins ? 'Winning' : 'Losing'} streaks by length</h2><p className="cp-lead">Choose a line to see its details below. “Average gap” is how many draws usually pass before it happens again.</p></div></div>
         <div className="gap-main">
           <div className="cp-panel">{report.rows.length?<Levels wins={wins} rows={report.rows} selected={level} onSelect={setLevel} />:<p className="gap-empty">{loading?'Loading…':`No ${wins ? 'winning' : 'losing'} streaks seen in these draws.`}</p>}</div>
-          <div className="cp-panel"><h3>How long finished streaks were</h3><Pie wins={wins} rows={completed.rows}/></div>
+          <div className="cp-panel"><h3>How long finished streaks were</h3><Bars bars={lengthBars(completed.rows)} axis={`${wins ? 'Wins' : 'Losses'} in a row`} label="Finished streaks by length" tip={b=><><strong>{b.label} in a row</strong><span>Happened {b.count} {b.count===1?'time':'times'}</span></>} /></div>
         </div>
       </section>
 
@@ -91,11 +88,8 @@ export default function GapAnalysisPage() {
         <div className="cp-panel gap-trend">
           <dl className="cp-stats">{[['Average gap',selected.average],['Shortest gap',selected.minimum],['Longest gap',selected.maximum],['Draws since the last one',selected.since]].map(([name,n])=><div key={name}><dt>{name}</dt><dd>{fmt(n)} <small>draws</small></dd></div>)}</dl>
           <h3>{recent.length > 1 ? `The last ${recent.length} gaps` : 'Recent gaps'}</h3>
-          {recent.length?<><svg viewBox="0 0 720 220" role="img" aria-label={`Recent draw gaps: ${recent.join(', ')}. Average ${fmt(selected.average)} draws.`}>
-            {[0,.5,1].map(t=><g key={t}><line x1="32" y1={185-t*170} x2="718" y2={185-t*170} className="gap-gridline"/><text x="26" y={189-t*170} textAnchor="end">{Math.round(t*maxGap)}</text></g>)}
-            {recent.map((gap,i)=><rect key={i} x={36+i*682/recent.length} y={185-gap/maxGap*170} width={Math.min(40,Math.max(3,682/recent.length-4))} height={gap/maxGap*170} rx="3" className="gap-trend-bar"><title>Gap {selected.gaps.length-recent.length+i+1}: {gap} draws</title></rect>)}
-            <line x1="32" x2="718" y1={185-(selected.average||0)/maxGap*170} y2={185-(selected.average||0)/maxGap*170} className="gap-average-line"/><text x="36" y="210">Older</text><text x="718" y="210" textAnchor="end">Newer</text></svg>
-            <p className="cp-note">Each bar is the number of draws between two streaks. The dashed line is the average of all {selected.gaps.length.toLocaleString()} gaps. A long gap does not make a win due.</p>
+          {recent.length?<><GapBars gaps={recent} average={selected.average} />
+            <p className="cp-note">Each bar is the number of draws between two streaks. The yellow line is the average of all {selected.gaps.length.toLocaleString()} gaps. A long gap does not make a win due.</p>
             <details className="gap-values"><summary>Show the exact numbers and draw IDs</summary><p>Recent gaps: {recent.join(', ')} draws.</p><p>Draw IDs: {selected.ids.map(n=>`#${n}`).join(', ')}</p></details></>:<p className="gap-empty">This streak has to happen at least twice before there is a gap to show.</p>}
         </div>
       </section>

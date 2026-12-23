@@ -34,6 +34,8 @@ function subscribe(listener) {
   };
 }
 export const useDrawClock = () => useSyncExternalStore(subscribe, () => clock);
+// Only the number of the draw that is open now, so a page changes once for each draw.
+export const useOpenDraw = () => useSyncExternalStore(subscribe, () => clock?.drawId || 0);
 
 // The clock with its seconds left, counted down twice a second.
 export function useCountdown() {

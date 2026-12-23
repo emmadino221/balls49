@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { timePerformance } from '../time-performance';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
+import { DayHourMap, HourDial } from '../components/HistoryGraphs.jsx';
+import { dayHours } from '../history-graphs.js';
 import './time-analysis.css';
 const API=import.meta.env.VITE_HISTORY_API_URL||'/api/public-history';
 // The site keeps 30 days of per-draw outcomes for this page (the public history resets daily).
@@ -14,12 +16,6 @@ const hour=n=>`${String(n).padStart(2,'0')}:00`;
 const date=n=>n?new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'}).format(n):'—';
 const until=h=>`${hour(h)} to ${hour((h+1)%24)}`;
 const VERDICT={above:'Better than luck so far',below:'Worse than luck so far',luck:'About the same as luck',small:'Too few results to compare with luck'};
-// Win rate for each hour. Bars start at zero, so small differences look as small as they are.
-function HourChart({bins,luck,selected,currentHour,onSelect}){
- const top=Math.max(.01,luck||0,...bins.map(r=>r.rate||0));
- return <div className="hour-chart" style={luck==null?undefined:{'--luck':luck/top}}>{bins.map(r=><button type="button" key={r.hour} className={r.hour===currentHour?'is-now':''} aria-pressed={r.hour===selected} onClick={()=>onSelect(r.hour)} aria-label={`${until(r.hour)} Nigeria time, win rate ${pct(r.rate)} from ${r.n} results${r.hour===currentHour?', the current hour':''}`}>
-  <strong>{r.rate==null?'–':(r.rate*100).toFixed(0)+'%'}</strong><span className="hour-track"><i style={{'--rate':(r.rate||0)/top}}/></span><span className="hour-name">{String(r.hour).padStart(2,'0')}</span><small>{r.n.toLocaleString()}</small></button>)}</div>;
-}
 export default function TimeAnalysisPage(){
  const [rankBy,setRankBy]=useState('reliable'),[minResults,setMinResults]=useState(20);
  const [market,setMarket]=useState('betzero'),[days,setDays]=useState(0),[selected,setSelected]=useState(0);
@@ -52,6 +48,7 @@ export default function TimeAnalysisPage(){
   return()=>{disposed=true;clearTimeout(timer);controller?.abort();document.removeEventListener('visibilitychange',visible);manual.current=null;};
  },[auto,refresh]);
  const report=useMemo(()=>timePerformance(snapshot?.records||[],market,days,snapshot?.at||Date.now()),[snapshot,market,days]);
+ const byDay=useMemo(()=>dayHours(snapshot?.records||[],market,days,snapshot?.at||Date.now()),[snapshot,market,days]);
  // When the kept history is shorter than the chosen filter, the filter shows all of it: say so.
  const keptFrom=useMemo(()=>timePerformance(snapshot?.records||[],market,0,snapshot?.at||Date.now()).first,[snapshot,market]);
  const keptDays=keptFrom?((snapshot?.at||Date.now())-keptFrom)/86400000:0;
@@ -69,7 +66,7 @@ export default function TimeAnalysisPage(){
   <PageBand title="Time analysis" text="How each game has done at every hour of the day, in Nigeria time.">
    <span>Nigeria time now</span><strong>{new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',timeStyle:'medium',hourCycle:'h23'}).format(now)}</strong><span>{busy&&!snapshot?'Loading results':stale&&!busy?'Results out of date':auto?'Results refresh on their own':'Auto refresh is off'}</span>
   </PageBand>
-  <div className="cp-wrap cp-body">
+  <div className="cp-wrap cp-body pg">
   <section className="time-filters" aria-label="Filters">
    <GameTabs items={games} value={market} onChange={setMarket}/>
    <div className="cp-controls"><label className="cp-field">Results from<select value={days} onChange={e=>setDays(Number(e.target.value))}><option value={0}>All kept history (30 days)</option><option value={1}>Last 24 hours</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option></select></label><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>manual.current?.()}>Refresh now</button><button type="button" className="btn btn-secondary" aria-pressed={auto} onClick={()=>setAuto(v=>!v)}>Auto refresh: {auto?'On':'Off'}</button></div>
@@ -92,12 +89,15 @@ export default function TimeAnalysisPage(){
   </section>
 
   <section aria-labelledby="time-hours-title">
-   <div className="cp-head"><div><h2 id="time-hours-title">Win rate by hour</h2><p className="cp-lead">Choose an hour to see its details. The small number is how many results it has.</p></div>{report.overall.luck!=null&&<span className="time-luck-key"><i aria-hidden="true"/>Luck, {pct(report.overall.luck)}</span>}</div>
-   <div className="cp-panel"><HourChart bins={report.bins} luck={report.overall.luck} selected={selected} currentHour={currentHour} onSelect={setSelected}/>
+   <div className="cp-head"><div><h2 id="time-hours-title">The day as a clock</h2><p className="cp-lead">Each hour reaches out as far as its win rate. Choose an hour to see its details; the green number is the hour now.</p></div>{report.overall.luck!=null&&<span className="time-luck-key"><i aria-hidden="true"/>Luck, {pct(report.overall.luck)}</span>}</div>
+   <div className="cp-panel"><div className="pg-dial-row"><HourDial bins={report.bins} luck={report.overall.luck} selected={selected} currentHour={currentHour} onSelect={setSelected}/>
    <div className="time-detail" aria-live="polite"><div><h3>{until(selected)}{selected===currentHour&&<small> The current hour</small>}</h3><p><strong>{pct(b.rate)}</strong> won</p></div>
-    <dl><div><dt>Won and lost</dt><dd>{b.wins.toLocaleString()} won, {b.losses.toLocaleString()} lost</dd></div><div><dt>Random picks would win</dt><dd>{b.luckN?`${pct(b.luck)} (${LUCK_LABEL[b.vsLuck].toLowerCase()})`:'Not available yet'}</dd></div><div><dt>Likely true win rate (95%)</dt><dd>{b.interval?`${pct(b.interval[0])} to ${pct(b.interval[1])}`:'Not available'}</dd></div><div><dt>Worst losing run</dt><dd>{b.worst} in a row</dd></div><div><dt>Skipped / unresolved</dt><dd>{b.skips} / {b.pending}</dd></div></dl></div>
+    <dl><div><dt>Won and lost</dt><dd>{b.wins.toLocaleString()} won, {b.losses.toLocaleString()} lost</dd></div><div><dt>Random picks would win</dt><dd>{b.luckN?`${pct(b.luck)} (${LUCK_LABEL[b.vsLuck].toLowerCase()})`:'Not available yet'}</dd></div><div><dt>Likely true win rate (95%)</dt><dd>{b.interval?`${pct(b.interval[0])} to ${pct(b.interval[1])}`:'Not available'}</dd></div><div><dt>Worst losing run</dt><dd>{b.worst} in a row</dd></div><div><dt>Skipped / unresolved</dt><dd>{b.skips} / {b.pending}</dd></div></dl></div></div>
    {b.n<30&&<p className="cp-note">This hour has very few results, so its win rate can swing a lot.</p>}</div>
   </section>
+
+  <section aria-labelledby="time-map-title"><div className="cp-panel"><h2 id="time-map-title">Every day, hour by hour</h2><p className="cp-lead">Each row is a day, newest first. Stronger colour means further from luck. Random draws also make strong squares, so look for an hour that stays blue for many days.</p>
+   <DayHourMap days={byDay}/></div></section>
 
   <details className="cp-more"><summary>How these numbers are worked out</summary>
    <p><b>Top 3 hours.</b> Worked out again on every refresh from the game and time filter you chose. “Most reliable” ranks by the low end of each hour’s 95% range, so a small lucky sample does not lead. “Highest win rate” uses the plain win rate; hours with few results can look better than they are. An hour is only marked above luck when the gap is too large to be chance across all 24 hours.</p>

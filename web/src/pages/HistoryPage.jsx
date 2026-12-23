@@ -5,6 +5,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import { apiRequest } from '../auth.js';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
+import { BallCounts, ResultsWall } from '../components/HistoryGraphs.jsx';
+import { TotalsPlot } from '../components/PredictionGraphs.jsx';
+import { settledDraws } from '../prediction-graphs.js';
 import './history-page.css';
 
 const PAGE_SIZE = 200;
@@ -239,6 +242,7 @@ export default function HistoryPage() {
   }), [visiblePredictions, visibleMarkets]);
 
   useEffect(() => { setShownDraws(DRAWS_AT_ONCE); }, [drawRange, marketFilter, query]);
+  const draws = useMemo(() => settledDraws(visiblePredictions, 'hilo'), [visiblePredictions]);
   const listed = visiblePredictions.slice(0, shownDraws);
   const latest = predictions.find(record => record.result?.balls?.length);
 
@@ -263,7 +267,7 @@ export default function HistoryPage() {
         {latest && <><span>Latest draw #{latest.drawId}</span><div className="results-latest" key={latest.drawId}>{latest.result.balls.map((ball, index) => <BallChip key={index} number={ball} />)}</div></>}
       </PageBand>
 
-      <div className="cp-wrap cp-body">
+      <div className="cp-wrap cp-body pg">
         {isOwner && <section className="cp-panel results-owner" aria-label="Owner history controls"><div><h2>History streak tracking</h2><p>Restart only the worst losing streak statistic. All draw records, win rates and automation progression are preserved.</p>{resetNotice && <p role="status">{resetNotice}</p>}</div><button className="btn btn-secondary" type="button" disabled={resettingStreaks} onClick={resetHistoryStreaks}>{resettingStreaks ? 'Restarting...' : 'Restart history streak tracking'}</button></section>}
 
         <section className="results-filters" aria-label="Filters">
@@ -309,6 +313,15 @@ export default function HistoryPage() {
           </div>
           <p className="cp-note">Worst losing streak covers {streakDrawCount.toLocaleString()} draws{streakResetAt ? `, counted since tracking restarted on ${new Date(streakResetAt).toLocaleString()}` : ''}. Skips do not end a streak, and searching for a draw does not change it. <a href="gap-analysis.html">See streaks as charts</a></p>
         </section>
+
+        {draws.length > 0 && <>
+          <section className="cp-panel" aria-labelledby="results-wall"><h2 id="results-wall">Won and lost at a glance</h2>
+            <p className="cp-lead">{visibleMarkets.length > 1 ? 'One row for each game, one square for each draw.' : `One square for each ${visibleMarkets[0]?.label} pick, left to right.`}</p>
+            <ResultsWall key={marketFilter} predictions={visiblePredictions} markets={visibleMarkets} /></section>
+          <section className="cp-panel" aria-labelledby="results-balls"><h2 id="results-balls">How often each ball came out</h2>
+            <p className="cp-lead">Counted over {draws.length.toLocaleString()} draws. The dashed line is what luck gives every ball.</p><BallCounts rows={draws} /></section>
+          {['all', 'hilo'].includes(marketFilter) && <TotalsPlot rows={draws} />}
+        </>}
 
         <section aria-labelledby="results-draws">
           <div className="cp-head"><div><h2 id="results-draws">Draw by draw</h2>
