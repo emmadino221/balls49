@@ -6,8 +6,8 @@ const gameOptions = [
   ['betzero', 'BetZero'], ['bet49', 'Bet49'], ['rainbow', 'Rainbow Color'],
   ['totalColor', 'Total Color (3-way)'], ['totalColor1', 'Winning Color'], ['hilo', 'High / Low'],
 ];
-const PERIODS = { week: { days: 7, price: 5000, access: 'weekly access' }, month: { days: 30, price: 18000, access: 'Premium' } };
-const ELITE = 80000, ELITE_EXTENSION = 120000;
+const PERIODS = { week: { days: 7, price: 5000, access: 'weekly access' }, month: { days: 30, price: 15000, access: 'Premium' } };
+const ELITE = 60000, ELITE_EXTENSION = 120000;
 const naira = amount => `₦${amount.toLocaleString('en-NG')}`;
 
 export default function PricingPage() {
