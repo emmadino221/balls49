@@ -1,0 +1,27 @@
+/* Every logic's own record (owner's Statistics analysis page). */
+.lb-market { min-width: 0; }
+.lb-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 10px 16px; border-radius: 6px 6px 0 0; color: #fff; background: var(--bar, #0b6b3a); }
+.md .lb-title h3 { color: #fff; font-size: 17px; }
+.lb-title span { font-size: 13px; opacity: .88; }
+.lb-market ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; overflow: hidden; }
+.lb-logic { display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(150px, 1.2fr) 88px minmax(130px, .9fr) minmax(175px, 1.1fr); align-items: center; gap: 8px 16px; padding: 12px 16px; background: var(--surface); }
+.lb-logic + .lb-logic { border-top: 1px solid var(--line); }
+.lb-logic.is-live { background: color-mix(in srgb, #ffd23f 9%, var(--surface)); box-shadow: inset 4px 0 0 #ffd23f; }
+.lb-logic > div { min-width: 0; }
+.lb-logic small { color: var(--muted); font-size: 13px; }
+.lb-name, .lb-pick, .lb-rate, .lb-count, .lb-runs { display: grid; gap: 3px; justify-items: start; }
+.lb-name b { font-size: 16px; }
+.lb-live { padding: 2px 8px; border-radius: 4px; color: #1d1d1f; background: #ffd23f; font-size: 12px; font-weight: 700; }
+.lb-rate strong { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lb-count, .lb-runs { font-size: 14px; font-variant-numeric: tabular-nums; }
+.lb-count span { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.lb-runs { color: var(--muted); }
+.lb-runs b { color: var(--ink); }
+.lb-recent { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; }
+.lb-recent span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; color: #fff; background: #6b7280; font-size: 11px; font-weight: 700; }
+.lb-recent .is-win { background: #15713f; }
+.lb-recent .is-loss { background: #b9352d; }
+@media (max-width: 900px) {
+  .lb-logic { grid-template-columns: 1fr 1fr; align-items: start; }
+  .lb-runs { grid-column: 1 / -1; }
+}

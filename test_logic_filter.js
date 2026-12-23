@@ -50,12 +50,12 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
     const start = source.indexOf("                    ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].forEach(key => {\n                        if (session.config.enabledGames[key]) {");
     const end = source.indexOf('\n                    });\n', start);
     assert.ok(start > 0 && end > start);
-    const gate = source.slice(source.indexOf('const LOGIC_TESTS = '), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
+    const gate = source.slice(source.indexOf('function sessionPred('), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
     const yes = () => true;
     const state = () => ({ localStep: 1, active: false });
     const session = { stats: {}, cooldowns: {}, martingaleState: { u4: state() },
         config: { enabledGames: { u4: true }, maxSteps: { u4: 3 }, initialStakes: { u4: 100 }, logicFilter: { betzero: ['COLDEST'] } } };
-    const ctx = vm.createContext({ logicFilter: logic, session, nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
+    const ctx = vm.createContext({ logicFilter: logic, logicPlay: require('./logic-play'), session, nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
         passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: { warningOnly: () => false }, clearStrandedStates() {},
         sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes,
         getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
@@ -80,15 +80,16 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
 // Test a logic (extension 2.9): one session bets Fast's or Slow's numbers every draw.
 test('worker: a logic test bets Fast\'s numbers on every draw, only for that session, and settles on them', () => {
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
-    const from = source.indexOf('const LOGIC_TESTS = ');
+    const from = source.indexOf('function sessionPred(');
     const helpers = source.slice(from, source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
     const start = source.indexOf("                    ['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].forEach(key => {\n                        if (session.config.enabledGames[key]) {");
     const end = source.indexOf('\n                    });\n', start);
-    const stay = require('./stay-statistics');
+    const tracker = require('./logic-tracker');
     const yes = () => true;
     const make = logicTest => ({ stats: {}, cooldowns: {}, martingaleState: { u4: { localStep: 1, active: false } },
         config: { enabledGames: { u4: true }, maxSteps: { u4: 3 }, initialStakes: { u4: 100 }, logicFilter: { betzero: ['COLDEST'] }, logicTest } });
-    const ctx = vm.createContext({ logicFilter: logic, stayStatistics: stay, stayTracker: { picks: [[1, [10, 11, 12, 13], [20, 21, 22, 23], null]] },
+    const ctx = vm.createContext({ logicFilter: logic, logicPlay: require('./logic-play'), logicTracker: tracker,
+        logicState: tracker.clean({ keys: ['betzero:FAST_STAY', 'betzero:SLOW_STAY'], draws: [[1, '10,11,12,13|20,21,22,23', null]] }),
         nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
         passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: { warningOnly: () => false }, clearStrandedStates() {},
         sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes,
@@ -112,9 +113,8 @@ test('worker: a logic test bets Fast\'s numbers on every draw, only for that ses
     assert.equal(none.stake, 0);
     // The automation history settles a test bet on its own numbers.
     const s = {};
-    control.record(s, 1, { games: ['u4'], stakes: { u4: 100 }, betzeroNumbers: [10, 11, 12, 13] }, { betzero: [10, 11, 12, 13] });
+    control.record(s, 1, { games: ['u4'], stakes: { u4: 100 }, ownPicks: { u4: [10, 11, 12, 13] } }, { betzero: [10, 11, 12, 13] });
     control.settle(s, { drawId: 1, result: { betzero: 'LOSS', balls: [1, 2, 3, 4, 5, 6] } });
     assert.equal(s.automationHistory[0].games[0].result, 'WIN');
-    // And the bot settles it on the balls too.
-    assert.match(source, /const u4Win = testNumbers \? !testNumbers\.some\(n => \(r\.balls \|\| \[\]\)\.map\(Number\)\.includes\(n\)\) : r\.betzero === 'WIN';/);
+    // The bot settles it on the balls too: test_logic_play.js.
 });

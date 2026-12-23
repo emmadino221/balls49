@@ -129,7 +129,8 @@
 .ld-out.is-win { background: #15713f; }
 .ld-out.is-loss { background: #b9352d; }
 .ld-table tr.is-new { background: color-mix(in srgb, var(--success) 6%, transparent); }
-.ld-picks h3 { margin: 0 0 10px; font-size: 16px; }
+.ld-picks h3 { margin: 0 0 4px; font-size: 16px; }
+.ld-picks > p { margin-bottom: 10px; font-size: 14px; }
 .ld-picks ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ld-picks li { display: grid; align-content: start; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--surface) 92%, var(--line)); }
 .ld-picks li > span:first-child { color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 600; }

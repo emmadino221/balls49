@@ -14,7 +14,18 @@
     // A game with nothing saved plays every logic.
     const ticked = (saved, market, rule) => !Array.isArray(saved?.[market]) || saved[market].includes(rule);
     const limits = filter => GAMES.some(g => Array.isArray(filter?.[g.market]) && g.rules.some(r => !filter[g.market].includes(r.rule)));
-    const api = { GAMES, ticked, limits };
+    // Playing one chosen logic every draw instead of the live prediction. Bet49 can also play
+    // Fast's 4 numbers as 4 single bets. Kept the same as logic-tracker.js on the server.
+    const FOUR = { rule: 'FAST_FOUR', short: '4 numbers', long: "Fast's 4 numbers, 4 single bets", tone: 'fast' };
+    const playable = market => { const game = GAMES.find(g => g.market === market); return game ? [...game.rules, ...(market === 'bet49' ? [FOUR] : [])] : []; };
+    // The saved choices, or the two tests of extensions 2.9 to 3.1 until settings are saved again.
+    function plays(data) {
+        const saved = data?.logicPlay && typeof data.logicPlay === 'object' ? data.logicPlay
+            : { ...(data?.logicTest ? { betzero: data.logicTest } : {}), ...(data?.bet49Test === true ? { bet49: FOUR.rule } : {}) };
+        return Object.fromEntries(GAMES.map(g => [g.market, saved[g.market]]).filter(([market, rule]) => playable(market).some(r => r.rule === rule)));
+    }
+    const samePlays = (a, b) => GAMES.every(g => (a?.[g.market] || '') === (b?.[g.market] || ''));
+    const api = { GAMES, ticked, limits, playable, plays, samePlays };
     root.Balls49Logics = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

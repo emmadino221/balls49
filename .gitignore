@@ -27,6 +27,7 @@ last_prediction.json
 adaptive_rules.json
 draw_archive.json
 stay_tracker.json
+logic_tracker.json
 streaks.json
 win_steps.json
 ml_streaks.json

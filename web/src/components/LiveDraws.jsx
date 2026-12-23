@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
-import { apiRequest } from '../auth.js';
 import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
@@ -75,17 +74,6 @@ const drawClock = d => {
   const m = /(\d{1,2})-([A-Z]{3})-\d{4} (\d{1,2}):/.exec(String(d || ''));
   return m ? `${m[1]} ${m[2][0]}${m[2].slice(1).toLowerCase()}, ${m[3].padStart(2, '0')}:00 hour` : '';
 };
-
-// BetZero's Fast and Slow (owner only, /admin/stay-statistics): followed every draw beside the markets.
-// Bet49 four numbers plays Fast's 4 numbers to come out, so it wins exactly when BetZero Fast loses.
-const STAY = [['fast', 'BetZero Fast', 0], ['slow', 'BetZero Slow', 1], ['fast', 'Bet49 four numbers', 0, true]];
-const flipRecord = r => r && { bets: r.bets, losses: r.bets - r.losses, run: r.winRun ?? 0, longest: r.longestWin ?? 0, winRun: r.run, longestWin: r.longest };
-const flipMark = x => x === 'W' ? 'L' : x === 'L' ? 'W' : x;
-function StayPick({ list, r, four }) {
-  return <>{list ? <><span className="ld-balls">{list.map(n => <Ball key={n} n={n} />)}</span><small>{four ? '1 or more to come out · 4 single bets at 7.80' : 'none of these to come out'}</small></> : skipped}
-    {r && <span className="ld-rule"><span><b>{r.bets ? `${Math.round(100 * (r.bets - r.losses) / r.bets)}% won` : 'No results yet'}</b> · {r.bets} draws</span>
-      <span>losing run {r.run} · longest {r.longest}</span><span>winning run {r.winRun ?? 0} · longest {r.longestWin ?? 0}</span></span>}</>;
-}
 
 // The live draw clock and the latest draws with their balls, colours and how each market did.
 // onNewDraw(drawId) is called when a newer settled draw arrives, so the analysis can refresh.
@@ -191,23 +179,6 @@ export default function LiveDraws({ onNewDraw }) {
   }, [openDraw, picks?.drawId]);
   const showPicks = picks && picks.drawId === openDraw ? picks : null;
 
-  // Fast and Slow: loaded when the draw changes, and again until the bot has picked for the open draw.
-  const [stay, setStay] = useState(null);
-  const stayDraw = stay?.tracking?.recent?.[0]?.drawId || 0;
-  useEffect(() => {
-    if (!openDraw) return undefined;
-    let active = true, timer;
-    async function load() {
-      try { const body = await apiRequest('/admin/stay-statistics'); if (active) setStay(body); if (Number(body?.tracking?.recent?.[0]?.drawId) === openDraw) return; }
-      catch { /* owner only; the markets still show */ }
-      if (active) timer = setTimeout(load, 4000);
-    }
-    if (stayDraw !== openDraw) load();
-    return () => { active = false; clearTimeout(timer); };
-  }, [openDraw, stayDraw]);
-  const stayNow = stay?.tracking?.recent?.find(r => r.drawId === openDraw) || null;
-  const stayResult = new Map((stay?.tracking?.recent || []).map(r => [r.drawId, r.result]));
-
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const live = clock && now - clock.receivedAt < 15000;
 
@@ -222,12 +193,11 @@ export default function LiveDraws({ onNewDraw }) {
       </div>
     </div>
     <div className="ld-picks" aria-labelledby="ld-picks-title">
-      <h3 id="ld-picks-title">Current predictions{openDraw ? ` for draw #${openDraw}` : ''}</h3>
+      <h3 id="ld-picks-title">Live predictions{openDraw ? ` for draw #${openDraw}` : ''}</h3>
+      <p>What the website and members get. Each logic's own pick and record is in the next section.</p>
       <ul>
         {MARKETS.map(([id, name]) => <li key={id}><span>{name}</span>
           {showPicks ? <><Pick market={id} p={showPicks.markets[id]} /><RuleTag r={showPicks.rules?.[id]} /></> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
-        {stay?.tracking && STAY.map(([key, name, , four]) => <li key={name}><span>{name}</span>
-          {stayNow ? <StayPick list={stayNow[key]} r={four ? flipRecord(stay.tracking[key]) : stay.tracking[key]} four={four} /> : <span className="md-muted">Waiting for the bot…</span>}</li>)}
       </ul>
     </div>
     {error && <p className="md-error" role="alert">{error} Showing the last draws loaded.</p>}
@@ -235,10 +205,9 @@ export default function LiveDraws({ onNewDraw }) {
       <table className="md-table ld-table">
         <caption className="sr-only">Latest draws, newest first, with each market's result</caption>
         <thead><tr><th scope="col">Draw</th><th scope="col">Balls</th><th scope="col">Total</th><th scope="col">Winning colour</th>
-          {MARKETS.map(([id, name]) => <th scope="col" key={id}>{name}</th>)}
-          {stay?.tracking && STAY.map(([, name]) => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+          {MARKETS.map(([id, name]) => <th scope="col" key={id}>{name}</th>)}</tr></thead>
         <tbody>
-          {draws.length === 0 && <tr><td colSpan={4 + MARKETS.length + (stay?.tracking ? STAY.length : 0)}>{error ? 'No draws loaded.' : 'Loading the latest draws…'}</td></tr>}
+          {draws.length === 0 && <tr><td colSpan={4 + MARKETS.length}>{error ? 'No draws loaded.' : 'Loading the latest draws…'}</td></tr>}
           {draws.map(d => {
             const total = d.balls.reduce((a, b) => a + b, 0), colour = winningColour(d.balls);
             const range = String(d.result?.range || '').toLowerCase();
@@ -252,10 +221,6 @@ export default function LiveDraws({ onNewDraw }) {
                 const outcome = d.result?.[id];
                 const mark = OUTCOME_MARK[outcome];
                 return <td key={id}>{mark ? <span className={`ld-out is-${outcome.toLowerCase()}`} title={`${name} ${OUTCOME_TEXT[outcome]}`}>{mark}</span> : <span className="md-muted">…</span>}</td>;
-              })}
-              {stay?.tracking && STAY.map(([, name, k, four]) => {
-                const saved = stayResult.get(d.drawId)?.[k], x = four ? flipMark(saved) : saved, outcome = x === 'W' ? 'WIN' : x === 'L' ? 'LOSS' : x === '-' ? 'SKIP' : null;
-                return <td key={name}>{outcome ? <span className={`ld-out is-${outcome.toLowerCase()}`} title={`${name} ${OUTCOME_TEXT[outcome]}`}>{OUTCOME_MARK[outcome]}</span> : <span className="md-muted">…</span>}</td>;
               })}
             </tr>;
           })}

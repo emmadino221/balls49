@@ -26,6 +26,8 @@ const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path
 const ownPicks = require('./own-picks');
 const adaptiveRules = require('./adaptive-rules');
 const stayStatistics = require('./stay-statistics');
+const logicTracker = require('./logic-tracker');
+const logicPlay = require('./logic-play');
 const { createTimeHistory } = require('./time-history');
 const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
@@ -320,7 +322,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
@@ -724,8 +726,7 @@ function getSession(clientId) {
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 tipFollow: 'off',
                 logicFilter: {},
-                logicTest: null,
-                bet49Test: false,
+                logicPlay: null,
                 unifiedMode: false,
                 bzRbRollover: false,
                 hiloRollover: false,
@@ -811,6 +812,8 @@ const ADAPTIVE_RULES_FILE = path.join(__dirname, 'adaptive_rules.json');
 const DRAW_ARCHIVE_FILE = path.join(__dirname, 'draw_archive.json');
 // Fast and Slow's picks for every draw and their results, for the owner page (stay-statistics.js track()).
 const STAY_TRACKER_FILE = path.join(__dirname, 'stay_tracker.json');
+// Every logic's pick for every draw and its results (logic-tracker.js).
+const LOGIC_TRACKER_FILE = path.join(__dirname, 'logic_tracker.json');
 const TELEGRAM_PREDICTION_OUTBOX_FILE = path.join(__dirname, 'telegram_prediction_outbox.json');
 const STREAKS_FILE = path.join(__dirname, 'streaks.json');
 const WIN_STEPS_FILE = path.join(__dirname, 'win_steps.json');
@@ -1336,6 +1339,7 @@ function buildPublicFeedCurrent() {
         strategies: getStrategyResults(currentRecord || { adaptiveStrategies: pred.adaptiveStrategies }),
         summaryModel: currentRecord ? getRecordSummaryModel(currentRecord) : buildPublicSummaryModel(lastPrediction.summaryModel),
         stayStats: stayBoard(lastPrediction.drawId),   // owner only on the website (/admin/stay-statistics)
+        logicStats: logicBoard(lastPrediction),        // owner only on the website (/admin/logic-statistics)
         pred: {
             betzeroStatus: pred.betzeroStatus === 'ACTIVE' && pred.unlikely4.length === 4 ? 'ACTIVE' : 'SKIP',
             unlikely4: Array.isArray(pred.unlikely4) ? pred.unlikely4.map(item => ({ number: Number(item.number) })) : [],
@@ -1730,34 +1734,17 @@ function tipActiveKeys(session, p) {
     // A game with no stake cannot bet, so All games never picks it.
     const staked = key => Number(session.config.initialStakes?.[key]) > 0 || (session.config.dynamicStakePercent > 0 && session.wallets?.[key]?.bankroll > 0);
     // Nor can a game whose logic this draw is not ticked.
-    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && ((key === 'u4' && logicTestOf(session)) || (key === 'bet49' && bet49TestOf(session)) || logicFilter.allows(session.config.logicFilter, key, p)));
+    return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && (logicPlay.ruleFor(session.config, key) || logicFilter.allows(session.config.logicFilter, key, p)));
 }
-// Test a logic (extension 2.9): this session's BetZero bets Fast's or Slow's 4 numbers every draw,
-// whatever rule BetZero uses. Only this session changes: the predictions others see stay as they are.
-const LOGIC_TESTS = { FAST_STAY: 'Fast', SLOW_STAY: 'Slow' };
-const logicTestOf = session => LOGIC_TESTS[session?.config?.logicTest] ? session.config.logicTest : null;
-// Test Bet49 four numbers (extension 3.0): this session's Bet49 plays Fast's 4 numbers as 4 single bets.
-const bet49TestOf = session => session?.config?.bet49Test === true;
+// Play any logic (logic-play.js): the prediction as this session bets it. Games playing a chosen logic
+// use that logic's pick; the shared prediction others see stays as it is.
 function sessionPred(session, pred, drawId) {
-    if (pred && bet49TestOf(session)) {
-        const four = stayTracker ? stayStatistics.trackedPick(stayTracker, drawId, 'FAST_STAY') : null;
-        // A suggested plan sizes Bet49 for one number, so the test does not play under one.
-        const planned = !!session.config.suggestionStrategy;
-        pred = { ...pred, bet49Pick: four?.length === 4 && !planned ? [...four] : [],
-            bet49SkipReason: planned ? 'the four-number test cannot run with a suggested plan.'
-                : 'testing four numbers: Fast has no pick for this draw yet (it needs 500 draws in a row).' };
-    }
-    const test = logicTestOf(session);
-    if (!test || !pred) return pred;
-    const pick = stayTracker ? stayStatistics.trackedPick(stayTracker, drawId, test) : null;
-    return pick?.length === 4
-        ? { ...pred, betzeroStatus: 'ACTIVE', unlikely4: pick.map(number => ({ number })), bzSkipReason: null }
-        : { ...pred, betzeroStatus: 'SKIP', unlikely4: [], bzSkipReason: `Testing ${LOGIC_TESTS[test]}: it has no pick for this draw yet (it needs 500 draws in a row).` };
+    return logicPlay.apply(pred, session.config, (market, rule) => logicTracker.pickOf(logicState, drawId, market, rule));
 }
 // Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
-// A logic test plays its logic on every draw, so BetZero's ticks do not apply.
+// A game playing one chosen logic plays it on every draw, so its ticks do not apply.
 function passesLogicGate(session, key, prediction = lastPrediction) {
-    if ((key === 'u4' && logicTestOf(session)) || (key === 'bet49' && bet49TestOf(session))) return true;
+    if (logicPlay.ruleFor(session.config, key)) return true;
     return logicFilter.allows(session.config.logicFilter, key, prediction?.pred);
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
@@ -2379,9 +2366,9 @@ function getMartingaleStake(clientId, key, localStep, mlScore = 0) {
     }
     if (key === 'bet49' && !session.config.flatBetting) {
         // Bet49 plays exactly one number; its recovery is Bet49Staking (single number, odds 7.8).
-        // The four-number test stakes each of its 4 numbers so that one coming out recovers all 4 bets.
-        const four = bet49TestOf(session);
-        if (!four && bet49Numbers(lastPrediction?.pred?.bet49Pick).length !== 1) return { stake: 0, odds: 7.8 };
+        // Four numbers (logic-play.js) stakes each of its 4 numbers so that one coming out recovers all 4 bets.
+        const rule = logicPlay.ruleFor(session.config, 'bet49'), four = rule === logicPlay.FOUR;
+        if (!rule && bet49Numbers(lastPrediction?.pred?.bet49Pick).length !== 1) return { stake: 0, odds: 7.8 };
         const state = session.martingaleState.bet49;
         return { stake: Bet49Staking.nextStake(state.cycleBase || initialBaseUnit, state.cycleLosses || 0,
             state.cycleBets || 0, state.cycleMode || session.config.bet49ProfitMode, four ? 4 : 1), odds: 7.8 };
@@ -2734,6 +2721,16 @@ let drawArchive = SITE_PUBLIC_MODE ? [] : stayStatistics.merge(loadJSON(DRAW_ARC
     predictionLog.map(p => ({ id: p.drawId, balls: p?.result?.balls })));
 let latestStays = null;   // { drawId, stays } for the owner's Fast / Slow lists
 let stayTracker = SITE_PUBLIC_MODE ? null : stayStatistics.cleanTracker(loadJSON(STAY_TRACKER_FILE, null));
+let logicState = SITE_PUBLIC_MODE ? null : logicTracker.clean(loadJSON(LOGIC_TRACKER_FILE, null));
+// Every logic's pick and record for the owner page, with the ones the live predictions use marked.
+// Worked out once per draw and kept: every open overlay asks for it.
+let logicBoardCache = { state: null, prediction: null, board: null };
+function logicBoard(prediction) {
+    if (!logicState || !prediction) return null;
+    if (logicBoardCache.state !== logicState || logicBoardCache.prediction !== prediction) logicBoardCache = { state: logicState, prediction,
+        board: logicTracker.summary(logicState, prediction.drawId, { ...adaptiveRules.DEFAULT, ...prediction.pred?.adaptive?.rules }) };
+    return logicBoardCache.board;
+}
 // The owner page's lists: the 5 fastest and 5 slowest numbers. Owner only: when Fast or Slow is
 // BetZero's rule, its first 4 numbers are the pick.
 function stayBoard(drawId) {
@@ -3192,6 +3189,11 @@ function evaluateSessionBets(clientId, session, pLogItem) {
     automationControl.settle(session, pLogItem);
     tradingRuns.observe(session);
 
+    // A game playing its own chosen logic is settled on the pick it placed, not on the shared result:
+    // true or false, or null for a game that played the live prediction.
+    // (betzeroNumbers: a BetZero test bet placed just before this version.)
+    const ownWin = key => logicPlay.won(key, details.ownPicks?.[key] ?? (key === 'u4' ? details.betzeroNumbers : null), r.balls);
+
     // Pre-midnight bets settle outside processUpdates after their public history is
     // cleared. Still apply their actual outcome to this session's sniper cycle.
     if (dailyPendingSettlements.includes(pLogItem)) {
@@ -3204,8 +3206,9 @@ function evaluateSessionBets(clientId, session, pLogItem) {
             const sniper = getSniperSettings(session.config, tracker);
             if (!market || !sniper.enabled || sniper.step < 1 || sniper.resetLosses < 1) continue;
             const state = session.sniperState[tracker] ||= { losses: 0, waitingForTarget: false };
-            if (r[market] === 'WIN') state.losses = 0;
-            else if (r[market] === 'LOSS' && Number(pLogItem.steps?.[market]) >= sniper.step) {
+            const own = ownWin(tracker), outcome = own === null ? r[market] : own ? 'WIN' : 'LOSS';
+            if (outcome === 'WIN') state.losses = 0;
+            else if (outcome === 'LOSS' && Number(pLogItem.steps?.[market]) >= sniper.step) {
                 state.losses++;
                 if (state.losses >= sniper.resetLosses) {
                     state.losses = 0;
@@ -3219,13 +3222,9 @@ function evaluateSessionBets(clientId, session, pLogItem) {
     session.lastBetDetails = null;
 
     let userHadWin = false;
-    // A logic test's bet is settled on the numbers it placed, not on the shared BetZero result.
-    const testNumbers = Array.isArray(details.betzeroNumbers) && details.betzeroNumbers.length === 4 ? details.betzeroNumbers.map(Number) : null;
-    const u4Win = testNumbers ? !testNumbers.some(n => (r.balls || []).map(Number).includes(n)) : r.betzero === 'WIN';
-    const colorWin = r.rainbow === 'WIN';
-    const sumWin = r.hilo === 'WIN';
-    const tcWin = details.colorSelections ? details.colorSelections.totalColor.includes(getTotalColorOutcome(r.balls)) : r.totalColor === 'WIN';
-    const tc1Win = r.totalColor1 === 'WIN';
+    const won = (key, market) => ownWin(key) ?? r[market] === 'WIN';
+    const u4Win = won('u4', 'betzero'), colorWin = won('color', 'rainbow'), sumWin = won('sum', 'hilo'), tc1Win = won('totalColor1', 'totalColor1');
+    const tcWin = details.colorSelections ? details.colorSelections.totalColor.includes(getTotalColorOutcome(r.balls)) : won('totalColor', 'totalColor');
     const tc2Win = details.colorSelections ? (details.colorSelections.totalColor2 || []).includes(getTotalColorOutcome(r.balls)) : r.totalColor2 === 'WIN';
     const placedBet49 = bet49Numbers(details.bet49Numbers ?? pLogItem.predicted.bet49);
     const bet49Hits = placedBet49.filter(n => (r.balls || []).map(Number).includes(n)).length;
@@ -3307,7 +3306,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
         ? session.bestLuck.pending : null;
     if (bestBet) {
         const bl = session.bestLuck, key = bestBet.key;
-        const won = key === 'totalColor1' ? r.totalColor1 === 'WIN' : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : tcWin;
+        const won = key === 'totalColor1' ? tc1Win : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : tcWin;
         const unit = Number(details.stakes?.[key]) || 0;
         const count = key === 'bet49' ? Math.max(1, placedBet49.length) : key === 'totalColor' ? (details.colorSelections?.totalColor?.length || 3) : 1;
         const odds = session.wallets[key].odds;
@@ -3426,15 +3425,16 @@ function evaluateSessionBets(clientId, session, pLogItem) {
             const state = session.martingaleState[key];
             if ((state.active && session.config.enabledGames[key]) || (key === 'totalColor1' && details.games?.includes(key))) {
                 if (!details.games?.includes(key)) return;
-                const activeWin = key === 'totalColor1' ? r.totalColor1 === 'WIN' : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : key === 'totalColor' ? tcWin : tc2Win;
+                const activeWin = key === 'totalColor1' ? tc1Win : key === 'u4' ? u4Win : key === 'bet49' ? bet49Win : key === 'color' ? colorWin : key === 'sum' ? sumWin : key === 'totalColor' ? tcWin : tc2Win;
                 
-                if (key === 'u4' && !testNumbers && pLogItem.predicted.betzero === 'SKIP') return;
+                const own = ownWin(key) !== null;
+                if (key === 'u4' && !own && pLogItem.predicted.betzero === 'SKIP') return;
                 if (key === 'bet49' && !placedBet49.length) return;
-                if (key === 'color' && pLogItem.predicted.rainbow === 'SKIP') return;
-                if (key === 'sum' && pLogItem.predicted.hilo === 'SKIP') return;
-                if (key === 'totalColor' && pLogItem.predicted.totalColor.status === 'SKIP') return;
+                if (key === 'color' && !own && pLogItem.predicted.rainbow === 'SKIP') return;
+                if (key === 'sum' && !own && pLogItem.predicted.hilo === 'SKIP') return;
+                if (key === 'totalColor' && !own && pLogItem.predicted.totalColor.status === 'SKIP') return;
                 if (key === 'totalColor2' && pLogItem.predicted.totalColor2.status === 'SKIP') return;
-                if (key === 'totalColor1' && pLogItem.predicted.totalColor1?.status !== 'ACTIVE') return;
+                if (key === 'totalColor1' && !own && pLogItem.predicted.totalColor1?.status !== 'ACTIVE') return;
 
                 let calc = getMartingaleStake(clientId, key, state.localStep);
                 const displayStake = key === 'bet49' ? Number(details.stakes.bet49 || 0) * placedBet49.length : (key === 'totalColor') ? (calc.stake * 3) : (key === 'totalColor2') ? (calc.stake * 2) : calc.stake;
@@ -3777,6 +3777,8 @@ async function tick() {
             try { rememberDraws(drawsForPred.draws || []); ownStats.stays = stayStatistics.stays(drawArchive, nextId); latestStays = { drawId: nextId, stays: ownStats.stays };
                 stayTracker = stayStatistics.track(stayTracker, nextId, ownStats.stays, drawArchive); saveJSON(STAY_TRACKER_FILE, stayTracker); }
             catch (error) { console.error('[Statistics] Could not update the draw archive:', error.message); }
+            try { logicState = logicTracker.track(logicState, nextId, ownStats, drawArchive, drawsForPred.draws || [], stayTracker); saveJSON(LOGIC_TRACKER_FILE, logicState); }
+            catch (error) { console.error('[Statistics] Could not update the logic records:', error.message); }
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
             const ruleChoice = currentAdaptiveRules(drawsForPred.draws || [], nextId);
             var pred = computePredictions({ data: { draws: drawsForPred.draws || [] } }, ownStats, nextId, ruleChoice.rules);
@@ -4088,6 +4090,8 @@ async function tick() {
                             tc1CycleMode: session.martingaleState.totalColor1.cycleMode || session.config.tc1ProfitMode,
                             rollover: rolloverBet ? rolloverBet.number : null,
                             rolloverStake: rolloverBet ? rolloverBet.stake : 0,
+                            // The games playing a chosen logic, so the bet is settled on its own pick.
+                            logicPlay: logicPlay.of(session.config),
                             
                             steps: {
                                 betzero: session.martingaleState.u4.isRollover ? 'ROLLOVER' : session.martingaleState.u4.localStep,
@@ -5063,6 +5067,13 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { drawId: lastPrediction?.drawId ?? null, ...(board || { available: false, reason: 'NOT_READY', fastest: [], slowest: [] }) });
     }
 
+    // Owner only: every logic's own picks and record (logic-tracker.js), apart from the live predictions.
+    if (parsedUrl.pathname === '/admin/logic-statistics' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view the logic records.' });
+        const board = lastPrediction?.logicStats || (SITE_PUBLIC_MODE ? null : logicBoard(lastPrediction));
+        return sendJson(res, 200, board || { drawId: lastPrediction?.drawId ?? null, ready: false, markets: null });
+    }
+
     // Owner only: every market's rule periods and their losing streaks (loss-review.js).
     if (parsedUrl.pathname === '/admin/rule-periods' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view rule periods.' });
@@ -5721,8 +5732,7 @@ async function handleHttpRequest(req, res) {
             // The short rule tag of each market's current pick, for the overlay.
             ruleTags: {
                 ...adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
-                ...(logicTestOf(session) ? { betzero: { short: `Testing ${LOGIC_TESTS[logicTestOf(session)]}`, long: 'Your test: BetZero bets these numbers every draw', tone: LOGIC_TESTS[logicTestOf(session)].toLowerCase() } } : {}),
-                ...(bet49TestOf(session) ? { bet49: { short: 'Testing 4 numbers', long: "Your test: Bet49 on Fast's 4 numbers every draw", tone: 'fast' } } : {})
+                ...logicPlay.tags(session.config, (market, rule) => logicBoard(lastPrediction)?.markets[market].find(l => l.rule === rule)?.longest)
             },
             cbStatus: activeCb,
             retryStatus,
@@ -5844,8 +5854,6 @@ async function handleHttpRequest(req, res) {
                                 details.stakes.u4 = payload.stake;
                                 details.odds.u4 = session.wallets.u4.odds;
                                 details.games.push('u4');
-                                // A logic test's numbers differ from the shared BetZero pick: keep them to settle the bet.
-                                if (logicTestOf(session) && Array.isArray(payload.numbers)) details.betzeroNumbers = payload.numbers.map(Number);
                                 totalStake += payload.stake;
                             }
                             if (bet49Numbers(payload.bet49).length > 0 && payload.bet49Stake > 0) {
@@ -5892,6 +5900,10 @@ async function handleHttpRequest(req, res) {
                                 totalStake += (payload.tc2Stake * (details.colorSelections?.totalColor2.length ?? 2));
                             }
                         }
+
+                        // A chosen logic's picks differ from the shared prediction: keep them to settle the bet.
+                        const placed = { u4: payload?.numbers, color: payload?.color, sum: payload?.sumRange, totalColor: payload?.totalColor, totalColor1: payload?.totalColor1 };
+                        for (const key of details.games) if (placed[key] && payload.logicPlay?.[logicFilter.KEY_MARKET[key]]) (details.ownPicks ||= {})[key] = placed[key];
 
                         if (payload && payload.action === 'EXECUTE_BET' && payload.rollover && payload.rolloverStake > 0) {
                             details.rollover = { number: Number(payload.rollover), stake: payload.rolloverStake };
@@ -6159,8 +6171,10 @@ async function handleHttpRequest(req, res) {
                 }
                 if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
-                if (cfg.bet49Test !== undefined) session.config.bet49Test = cfg.bet49Test === true;
-                if (cfg.logicTest !== undefined) session.config.logicTest = LOGIC_TESTS[cfg.logicTest] ? cfg.logicTest : null;
+                if (cfg.logicPlay !== undefined || cfg.logicTest !== undefined || cfg.bet49Test !== undefined) {
+                    session.config.logicPlay = logicPlay.saved(session.config, cfg);
+                    delete session.config.logicTest; delete session.config.bet49Test;
+                }
                 if (cfg.optimizerLossPlay && typeof cfg.optimizerLossPlay === 'object' && !Array.isArray(cfg.optimizerLossPlay)) {
                     session.config.optimizerLossPlay = predictionOptimizer.normalizeLossPlay({ ...session.config.optimizerLossPlay, ...cfg.optimizerLossPlay });
                 }
@@ -6201,8 +6215,10 @@ async function handleHttpRequest(req, res) {
                 enforceSessionLimits(session);
                 persistSessions();
 
-                // logicFilter is sent back so the extension can tell the filter was really applied.
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicTest: logicTestOf(session), bet49Test: bet49TestOf(session) }));
+                // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
+                const playing = logicPlay.of(session.config);
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing,
+                    logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });
             }

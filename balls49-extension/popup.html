@@ -72,6 +72,10 @@
         .check-wrap input { accent-color: var(--accent-green); }
         .logic-row { border: 0; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: 78px 1fr; align-items: center; }
         .logic-row legend { float: left; padding: 0; font-size: 10px; font-weight: 700; color: var(--text-main); }
+        .logic-choice { display: grid; gap: 5px; min-width: 0; }
+        .logic-choice select { width: 100%; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: rgba(0,0,0,0.3); color: var(--text-main); font-size: 10px; font-weight: 700; }
+        .logic-choice option { background: #0f172a; color: #fff; }
+        .logic-options[hidden] { display: none; }
         .logic-options { display: flex; flex-wrap: wrap; gap: 4px 10px; }
         .logic-options .check-wrap { margin-bottom: 0; font-weight: 700; cursor: pointer; }
         .logic-options .is-least { color: #a78bfa; }
@@ -133,11 +137,10 @@
         <div class="section">
             <div class="section-label">🧠 Logics to Play</div>
             <div id="logic-list"></div>
-            <label class="summary-market-select" style="margin: 6px 0 4px;">Test a logic (BetZero)<select id="logic-test"><option value="">Off</option><option value="FAST_STAY">Fast: bet Fast's 4 numbers every draw</option><option value="SLOW_STAY">Slow: bet Slow's 4 numbers every draw</option></select></label>
-            <label class="summary-market-select" style="margin: 6px 0 4px;">Test Bet49 four numbers<select id="bet49-test"><option value="">Off</option><option value="four">On: bet Fast's 4 numbers every draw</option></select></label>
-            <p class="sniper-help">Bet49 four numbers: places 4 single bets each draw, one on each of Fast's numbers, at 7.80. Your Bet49 stake is per number, so a draw costs 4 times that. It wins if any of the 4 comes out, and one number out recovers every loss plus one base stake (with Same profit): from 50 per number, the first win pays 190 and a win after losses leaves about 50. Bet49 must be on; the Bet49 ticks don't apply. Try it on Demo first.</p>
-            <p class="sniper-help">Test a logic: BetZero bets that logic's 4 numbers on every draw, whatever logic the predictions use, with your BetZero stake and steps. The ticks above don't apply to BetZero while it is on. Only your bets change: the website and other members keep the normal BetZero. Fast and Slow need 500 draws in a row before they pick; until then BetZero waits. Try it on Demo first.</p>
-            <p class="sniper-help">A game bets only on draws whose prediction comes from a logic you ticked. On other draws it waits and keeps its step, so a recovery carries on when a ticked logic comes back. All ticked = plays every prediction. Draws are random: this chooses which predictions to bet on, it does not make them win more. The BZ Single Rollover is not affected. Save settings to apply.</p>
+            <p class="sniper-help"><b>Live prediction</b> plays the pick shown on the website, whichever logic it is using. Untick a logic to wait on its draws: the game keeps its step and carries on when a ticked logic comes back.</p>
+            <p class="sniper-help"><b>Any other choice</b> plays that one logic's own pick on every draw, with your stake and steps for the game. Only your bets change. The Statistics Analysis page shows each logic's own wins and losses.</p>
+            <p class="sniper-help">Bet49 4 numbers places 4 single bets each draw, one on each of BetZero Fast's numbers, at 7.80. Your Bet49 stake is per number, so a draw costs 4 times that. It wins if any of the 4 comes out.</p>
+            <p class="sniper-help">When a logic has no pick (a tie, or its statistics are not ready), the game waits. Follow the auto tip, AI Optimize, gap windows and Follow best against luck still go by the live prediction, so leave them off to play a logic on every draw. The BZ Single Rollover is not affected. Draws are random: no logic wins more than luck over time. Try it on Demo first, then Save settings.</p>
         </div>
 
         <div class="section">

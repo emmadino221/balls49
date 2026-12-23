@@ -4,6 +4,7 @@ const strategy = require('./automation-strategy');
 const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
 const logicFilter = require('./logic-filter');
+const logicPlay = require('./logic-play');
 const rollover = require('./betzero-rollover');
 const { getTotalColorOutcome } = require('./total-color');
 const { presetSessionBusy } = require('./preset-history');
@@ -143,7 +144,7 @@ function record(s, drawId, details, prediction) {
  const rows = details.games.map(key => {
   const selections = key === 'bet49' ? details.bet49Numbers : details.colorSelections?.[key] || prediction?.[aliases[key]];
   const count = key === 'bet49' ? selections.length : key === 'totalColor' ? details.colorSelections?.totalColor.length ?? 3 : key === 'totalColor2' ? details.colorSelections?.totalColor2.length ?? 2 : 1;
-  return { game: aliases[key] || key, unitStake: details.stakes[key], stake: details.stakes[key] * count, selections, result: 'PENDING', ...(key === 'u4' && details.betzeroNumbers ? { tested: true } : {}) };
+  return { game: aliases[key] || key, unitStake: details.stakes[key], stake: details.stakes[key] * count, selections, result: 'PENDING', ...(details.ownPicks?.[key] ? { own: true } : {}) };
  });
  if (details.rollover) rows.push({ game: 'betzeroSingle', unitStake: details.rollover.stake, stake: details.rollover.stake, selections: [details.rollover.number], result: 'PENDING' });
  s.automationHistory ||= []; s.automationHistory = [{ drawId: String(drawId), at: Date.now(), games: rows }, ...s.automationHistory.filter(r => r.drawId !== String(drawId))].slice(0,100);
@@ -151,10 +152,12 @@ function record(s, drawId, details, prediction) {
 function settle(s, record) {
  const row = s.automationHistory?.find(r => r.drawId === String(record.drawId)); if (!row) return;
  for (const game of row.games) {
-  // A logic test's BetZero numbers are its own: settled on the balls, not the shared result.
-  if (game.game === 'betzeroSingle' || (game.game === 'betzero' && game.tested)) game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'LOSS' : 'WIN';
+  // A chosen logic's pick is the member's own: settled on the balls, not the shared result.
+  // (tested: BetZero test bets placed before extension 3.2.)
+  if (game.game === 'betzeroSingle' || (game.game === 'betzero' && (game.own || game.tested))) game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'LOSS' : 'WIN';
   else if (game.game === 'bet49') game.result = (game.selections || []).some(n => record.result.balls?.includes(n)) ? 'WIN' : 'LOSS';
   else if (['totalColor','totalColor2'].includes(game.game) && Array.isArray(game.selections)) game.result = game.selections.includes(getTotalColorOutcome(record.result.balls)) ? 'WIN' : 'LOSS';
+  else if (game.own) { const won = logicPlay.won(Object.keys(aliases).find(k => aliases[k] === game.game), game.selections, record.result.balls); game.result = won === null ? 'UNKNOWN' : won ? 'WIN' : 'LOSS'; }
   else game.result = record.result[game.game] || 'UNKNOWN';
  }
 }

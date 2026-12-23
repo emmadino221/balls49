@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 import LiveDraws from '../components/LiveDraws.jsx';
+import LogicBoard from '../components/LogicBoard.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
 import StayBoard from '../components/StayBoard.jsx';
 import PageBand from '../components/PageBand.jsx';
@@ -33,7 +34,7 @@ export default function StatisticsAnalysisPage({ session }) {
   const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
   if (session?.checking) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." /><div className="cp-wrap cp-body"><p className="cp-message" role="status">Checking owner session…</p></div></main>;
   if (!session?.admin) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." />
-    <div className="cp-wrap cp-body"><SignInPanel owner title="Owner sign-in required" text="Sign in as the owner to see the statistics analysis." points={['Live draws as they arrive', 'Which rule each market is using', 'Why picks were lost']} /></div></main>;
+    <div className="cp-wrap cp-body"><SignInPanel owner title="Owner sign-in required" text="Sign in as the owner to see the statistics analysis." points={['Live draws as they arrive', 'Every logic\'s own wins and losses', 'Why picks were lost']} /></div></main>;
   return <main className="cp-page stats-page">
     <PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws.">
       {latestDraw ? <><span>Latest draw</span><strong>#{latestDraw}</strong></> : null}</PageBand>
@@ -43,6 +44,7 @@ export default function StatisticsAnalysisPage({ session }) {
           ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
     <LiveDraws onNewDraw={setLatestDraw} />
+    <LogicBoard refresh={latestDraw} />
     <RuleStreaks refresh={latestDraw} />
     <StayBoard refresh={latestDraw} />
     <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />

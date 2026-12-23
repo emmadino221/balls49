@@ -175,7 +175,7 @@ document.getElementById('sound-btn')?.addEventListener('click', () => {
 });
 
 // Logics to Play: one row of tick boxes per game (logics.js). Everything starts ticked.
-function renderLogics(saved) {
+function renderLogics(saved, plays = {}) {
     const list = document.getElementById('logic-list');
     if (!list) return;
     list.replaceChildren(...Balls49Logics.GAMES.map(game => {
@@ -188,13 +188,24 @@ function renderLogics(saved) {
             box.checked = Balls49Logics.ticked(saved, game.market, rule.rule);
             label.append(box, rule.short); options.append(label);
         }
-        row.append(name, options);
+        // Play the live prediction (with the ticks), or one logic on every draw.
+        const choice = document.createElement('div'), play = document.createElement('select');
+        choice.className = 'logic-choice'; play.id = `logic-play-${game.market}`; play.setAttribute('aria-label', `What ${game.name} plays`);
+        play.append(new Option('Live prediction', ''), ...Balls49Logics.playable(game.market).map(rule => new Option(`${rule.short}: ${rule.long}`, rule.rule)));
+        play.value = plays[game.market] || '';
+        const sync = () => { options.hidden = play.value !== ''; };
+        play.addEventListener('change', sync); sync();
+        choice.append(play, options);
+        row.append(name, choice);
         return row;
     }));
 }
 function readLogics() {
     return Object.fromEntries(Balls49Logics.GAMES.map(game => [game.market,
         game.rules.filter(rule => document.getElementById(`logic-${game.market}-${rule.rule}`)?.checked).map(rule => rule.rule)]));
+}
+function readPlays() {
+    return Object.fromEntries(Balls49Logics.GAMES.map(game => [game.market, document.getElementById(`logic-play-${game.market}`)?.value]).filter(([, rule]) => rule));
 }
 renderLogics();
 
@@ -259,17 +270,19 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         return;
     } 
     const logicFilter = readLogics();
-    const noLogic = Balls49Logics.GAMES.find(game => currentGames[game.market] && !logicFilter[game.market].length);
+    const logicPlay = readPlays();
+    const noLogic = Balls49Logics.GAMES.find(game => currentGames[game.market] && !logicPlay[game.market] && !logicFilter[game.market].length);
     if (noLogic) {
         btn.textContent = originalText;
         alert(`Tick at least one logic for ${noLogic.name} under Logics to Play, or turn ${noLogic.name} off.`);
         return;
     }
-    const logicTest = ['FAST_STAY', 'SLOW_STAY'].includes(document.getElementById('logic-test')?.value) ? document.getElementById('logic-test').value : '';
-    const bet49Test = document.getElementById('bet49-test')?.value === 'four';
-    if (bet49Test && (!currentGames.bet49 || getToggleValue('follow-best-luck'))) {
+    // The two older settings are still sent, so a bot that is not updated keeps the choices it knows.
+    const logicTest = ['FAST_STAY', 'SLOW_STAY'].includes(logicPlay.betzero) ? logicPlay.betzero : '';
+    const bet49Test = logicPlay.bet49 === 'FAST_FOUR';
+    if (bet49Test && currentGames.bet49 && getToggleValue('follow-best-luck')) {
         btn.textContent = originalText;
-        alert(currentGames.bet49 ? 'Turn off Follow best against luck to test Bet49 four numbers.' : 'Turn on Bet49 under Active Markets to test Bet49 four numbers.');
+        alert('Turn off Follow best against luck to play Bet49 4 numbers.');
         return;
     }
     const gapEntry = readGapEntry();
@@ -349,7 +362,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicTest, bet49Test, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicPlay, logicTest, bet49Test, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -384,15 +397,10 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
                 btn.textContent = originalText;
                 return;
             }
-            // An older bot ignores the four-number test and would bet the normal single number.
-            if (bet49Test && result.bet49Test !== true) {
-                setFeedback('Saved, but the bot is not updated yet and ignores Test Bet49 four numbers: Bet49 will bet the normal number. Stop automation until the server is updated.', false);
-                btn.textContent = originalText;
-                return;
-            }
-            // An older bot ignores Test a logic and would bet the normal BetZero pick.
-            if (logicTest && result.logicTest !== logicTest) {
-                setFeedback('Saved, but the bot is not updated yet and ignores Test a logic: BetZero will bet the normal pick. Stop automation until the server is updated.', false);
+            // An older bot ignores the chosen logics and would bet the live predictions.
+            const olderBot = { betzero: result.logicTest || '', bet49: result.bet49Test === true ? 'FAST_FOUR' : '' };
+            if (!Balls49Logics.samePlays(logicPlay, result.logicPlay || olderBot)) {
+                setFeedback('Saved, but the bot is not updated yet and ignores the logic you chose: it will bet the live prediction. Stop automation until the server is updated.', false);
                 btn.textContent = originalText;
                 return;
             }
@@ -460,11 +468,9 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
-        renderLogics(data.logicFilter);
-        if (document.getElementById('bet49-test')) document.getElementById('bet49-test').value = data.bet49Test === true ? 'four' : '';
-        if (document.getElementById('logic-test')) document.getElementById('logic-test').value = ['FAST_STAY', 'SLOW_STAY'].includes(data.logicTest) ? data.logicTest : '';
+        renderLogics(data.logicFilter, Balls49Logics.plays(data));
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);

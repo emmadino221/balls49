@@ -38,14 +38,16 @@ test('one number out recovers every earlier loss plus the target profit, at ever
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
 const cut = name => { const start = source.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return source.slice(start, source.indexOf('\n}\n', start) + 3); };
-const tests = source.slice(source.indexOf('const LOGIC_TESTS = '), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
+const tests = source.slice(source.indexOf('function sessionPred('), source.indexOf('\n}\n', source.indexOf('function passesLogicGate(')) + 3);
 const nums = v => [...new Set((Array.isArray(v) ? v : v == null ? [] : [v]).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 49))];
 const session = (config = {}) => ({ stats: {}, balanceVerification: {}, wallets: { bet49: { bankroll: 0, odds: 7.8 } }, userTracker: { bet49: { step: 1 } }, cooldowns: {}, sniperState: {}, masterState: {},
     martingaleState: { bet49: { active: true, localStep: 1 }, sum: {}, u4: {}, color: {}, totalColor: {}, totalColor2: {}, totalColor1: {} },
     config: { initialStakes: { bet49: 100 }, maxSteps: { bet49: 8 }, enabledGames: { bet49: true }, logicFilter: { bet49: ['LAST_DRAW'] }, bet49ProfitMode: 'fixed', bet49Test: true, ...config } });
+// Fast's and Slow's saved picks for draw 1.
+const logicState = { keys: ['betzero:FAST_STAY', 'betzero:SLOW_STAY', 'bet49:FAST_FOUR'], draws: [[1, '10,11,12,13|20,21,22,23|10,11,12,13', null]] };
 function worker(s) {
-    const ctx = vm.createContext({ stayStatistics: require('./stay-statistics'), logicFilter: require('./logic-filter'), Bet49Staking: require('./balls49-extension/bet49-staking'),
-        stayTracker: { picks: [[1, [10, 11, 12, 13], [20, 21, 22, 23], null]] }, automationStrategy: { stake: () => null }, accumulatingProfit: { quote: () => null },
+    const ctx = vm.createContext({ logicPlay: require('./logic-play'), logicTracker: require('./logic-tracker'), logicState: require('./logic-tracker').clean(logicState), logicFilter: require('./logic-filter'), Bet49Staking: require('./balls49-extension/bet49-staking'),
+        automationStrategy: { stake: () => null }, accumulatingProfit: { quote: () => null },
         bet49Numbers: nums, getSession: () => s, lastPrediction: { drawId: 1, pred: { bet49Pick: [26] } } });
     vm.runInContext(tests + cut('getMartingaleStake'), ctx);
     return ctx;
@@ -79,7 +81,7 @@ test('worker: a settled draw pays each number that came out and counts all 4 sta
     const settle = (s, balls) => {
         const credited = [], noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : noop, apply: () => undefined });
         const known = { bet49Numbers: nums, clientId: 'x', session: s, Math, Number, Object, Array, String, JSON, Set, Date, console, dailyPendingSettlements: [],
-            getSniperSettings: () => ({ enabled: false }), getMartingaleStake: () => ({ stake: 100 }), betzeroRollover: { settle: () => null } };
+            getSniperSettings: () => ({ enabled: false }), getMartingaleStake: () => ({ stake: 100 }), betzeroRollover: { settle: () => null }, logicPlay: require('./logic-play') };
         const scope = new Proxy(known, { has: (t, k) => typeof k === 'string', get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : noop });
         s.lastBetDrawId = '1';
         s.lastBetDetails = { drawId: '1', stakes: { bet49: 100 }, odds: { bet49: 7.8 }, games: ['bet49'], bet49Numbers: [10, 11, 12, 13] };
