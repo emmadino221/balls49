@@ -3,6 +3,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import './automation.css';
 import './balls49-automation.css';
+import '../components/clean-pages.css';
+import { HeroBoard } from '../components/HomeHero.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 import AutomationSuggestion from '../components/AutomationSuggestion';
 import AutomationRollover from '../components/AutomationRollover';
 import AutomationRuntime from '../components/AutomationRuntime';
@@ -114,9 +118,8 @@ export default function AutomationPage() {
  const tabRefs=useRef([]);
  function tabKey(event,index){const moves={ArrowRight:1,ArrowLeft:-1};const next=event.key==='Home'?0:event.key==='End'?sections.length-1:moves[event.key]!=null?(index+moves[event.key]+sections.length)%sections.length:null;if(next==null)return;event.preventDefault();setSection(sections[next][0]);tabRefs.current[next]?.focus();}
 
- return <main className="page-wrap automation-page ba-page">
-  {gapStatuses.length>0 && <section className="content-card" aria-label="Gap entry status"><h2>Continuous gap windows</h2>{gapStatuses.map(([id,status])=><p key={id}><strong>{games.find(g=>g[0]===id)?.[1]||id}:</strong> {status.phase} | Auto gap: {status.autoSelect ? "ON" : "OFF"} | Selected level: {status.threshold} | {status.selection?.reason || "No automatic review yet"} | {status.losses}/{status.threshold} losses · Average gap: {status.averageGap == null ? "Waiting for history" : `${status.averageGap.toFixed(1)} draws`} ({status.gapSamples || 0} prior gaps) · Window: {status.completedDraws ?? 0}/{status.windowLength ?? "--"} draws | #{status.windowStart ?? "--"} to #{status.windowEnd ?? "--"}</p>)}</section>}
-   <section className={`ba-studio${c?.running&&!stale?' is-live':''}`} aria-labelledby="ba-title">
+ return <main className="cp-page automation-page ba-page">
+   <header className="cp-band bot-band"><HeroBoard /><div className="cp-wrap"><section className={`ba-studio${c?.running&&!stale?' is-live':''}`} aria-labelledby="ba-title">
     <div className="ba-studio-copy"><h1 id="ba-title">Your 49ja bot</h1>
      <p>{!data?'Connecting to your account...':!data.linked?'Link your extension to control your bot from here.':c?.reason}</p>
      <small>{updated?`Status updated at ${new Date(updated).toLocaleTimeString()}`:'Waiting for status'}. <a href="guide.html">Automation guide</a></small></div>
@@ -129,15 +132,18 @@ export default function AutomationPage() {
      <span className="ba-board-cell"><small>Control</small><b>{web?'Website':'Extension'}</b></span>
      <AutomationRuntime startedAt={c.runtimeStartedAt} online={c.online} stale={stale} />
     </div>}
-    {c && <div className="ba-controls"><button className="btn btn-primary" disabled={busy||stale||!web||!c.online||c.running||!canStart||!!c.suggestionStrategy?.needsReview} onClick={()=>command('start')}>Start automation</button><button className="btn automation-stop" disabled={busy} onClick={()=>command('stop')}>Stop automation</button><button className="btn btn-secondary" disabled={busy||stale} onClick={()=>command(web?'extension':'website')}>{web?'Use extension control':'Use website control'}</button></div>}
-   </section>
-  {error && <div className="automation-warning" role="alert">{error} <a href="login.html">Sign in</a></div>}
+    {c && <div className="ba-controls"><button className="btn cp-btn-main" disabled={busy||stale||!web||!c.online||c.running||!canStart||!!c.suggestionStrategy?.needsReview} onClick={()=>command('start')}>Start automation</button><button className="btn automation-stop" disabled={busy} onClick={()=>command('stop')}>Stop automation</button><button className="btn btn-secondary" disabled={busy||stale} onClick={()=>command(web?'extension':'website')}>{web?'Use extension control':'Use website control'}</button></div>}
+   </section></div></header>
+  <div className="cp-wrap cp-body member-body">
+  {error && !data && /sign in/i.test(error) ? <SignInPanel title="Sign in to control your 49ja bot" text="Your bot is linked to your account, so you can start, stop and follow it from any device." points={['Start and stop from this page', 'Session profit, record and losing streak', 'Stakes, limits and strategies']} />
+   : error && <div className="automation-warning" role="alert">{error} <a href="login.html">Sign in</a></div>}
   {notice && <p className="automation-notice" role="status">{notice}</p>}
 
   {!c && <details className="content-card automation-account"><summary>Extension access <span>Membership &amp; private access key</span></summary><h2>Extension membership</h2><p>The Elite + Extension bundle is NGN 120,000 for 30 days and includes all prediction markets. After the owner approves extension access, retrieve your key here to unlock the extension.</p><button className="btn btn-secondary" onClick={()=>accessKey?setAccessKey(''):revealKey()}>{accessKey?'Hide my access key':'Show my extension access key'}</button>{accessKey&&<label>Keep this key private<input type="text" readOnly value={accessKey} onFocus={e=>e.target.select()} /></label>}</details>}
   {!data && !error && <p role="status">Connecting to your account...</p>}
   {data && !data.linked && <section className="content-card automation-connect"><h2>Link your extension</h2><p>Enter your own extension access key. This links the same session you already use in the extension. It is not your Bet9ja password or the site admin key.</p><form onSubmit={link}><label>Extension access key<input type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off" minLength="32" maxLength="256" required /></label><button className="btn btn-primary" disabled={busy}>Connect my extension</button></form><p>Your key is stored encrypted. Keep it private.</p></section>}
   {c && <>
+   {gapStatuses.length>0 && <section className="content-card" aria-label="Gap entry status"><h2>Continuous gap windows</h2>{gapStatuses.map(([id,status])=><p key={id}><strong>{games.find(g=>g[0]===id)?.[1]||id}:</strong> {status.phase} | Auto gap: {status.autoSelect ? "ON" : "OFF"} | Selected level: {status.threshold} | {status.selection?.reason || "No automatic review yet"} | {status.losses}/{status.threshold} losses · Average gap: {status.averageGap == null ? "Waiting for history" : `${status.averageGap.toFixed(1)} draws`} ({status.gapSamples || 0} prior gaps) · Window: {status.completedDraws ?? 0}/{status.windowLength ?? "--"} draws | #{status.windowStart ?? "--"} to #{status.windowEnd ?? "--"}</p>)}</section>}
    <div className="automation-next-step"><span>Session status</span><p>{nextStep}</p></div>
    <p className="automation-session-note">Keep Bet9ja and the extension open. You can close this dashboard.</p>
     <div className="ba-tabs" role="tablist" aria-label="Automation sections">{sections.map(([id,label],index)=><button type="button" key={id} role="tab" id={`automation-tab-${id}`} aria-selected={section===id} tabIndex={section===id?0:-1} aria-controls={`automation-${id}`} ref={el=>{tabRefs.current[index]=el;}} onKeyDown={e=>tabKey(e,index)} onClick={()=>setSection(id)}>{label}{id==='activity'&&c.history.length>0&&<span className="ba-count">{c.history.length}</span>}</button>)}</div>
@@ -193,5 +199,6 @@ export default function AutomationPage() {
    {!historyRows.length?<div className="automation-empty"><h3>{c.history.length?'No matching activity':'Your activity will appear here'}</h3><p>{c.history.length?'Try another game, draw ID or result filter.':'Placed bets appear once reported by your extension.'}</p></div>:<div className="automation-table" tabIndex="0" role="region" aria-label="Recent played games"><table><thead><tr><th>Draw</th><th>Game</th><th>Selections</th><th>Total stake</th><th>Result</th></tr></thead><tbody>{historyRows.map(row=><tr key={`${row.drawId}-${row.index}`}><td data-label="Draw">#{row.drawId}</td><td data-label="Game">{gameName(row.game)}</td><td data-label="Selections"><Selection value={row.selections} /></td><td data-label="Total stake">{money(row.stake)}</td><td data-label="Result"><span className={`outcome-badge ${row.result.toLowerCase()}`}>{row.result}</span></td></tr>)}</tbody></table></div>}<p className="automation-help">Up to 100 draws. Check pending and partial submissions against your Bet9ja slip.</p></section>
    </section>
   </>}
- </main>;
+  </div>
+  </main>;
 }

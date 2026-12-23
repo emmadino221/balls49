@@ -4,6 +4,9 @@ import LossReview from '../components/LossReview.jsx';
 import LiveDraws from '../components/LiveDraws.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
 import StayBoard from '../components/StayBoard.jsx';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Fixed rules on our own statistics went live on 15 December 2026, 14:35 Nigeria time. Once rule
 // switching (adaptive-rules.js) is live, the page counts from the first draw that used it, which the
@@ -28,31 +31,30 @@ export default function StatisticsAnalysisPage({ session }) {
   const since = rulesSince?.time ?? OWN_STATISTICS_SINCE;
   const fromDraw = rulesSince?.drawId ?? null;
   const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
-  if (session?.checking) return <main className="page-wrap"><section className="content-card" role="status">Checking owner session…</section></main>;
-  if (!session?.admin) return <main className="page-wrap"><section className="content-card">
-    <h1>Owner sign-in required</h1>
-    <p>Sign in as the owner to see the statistics analysis.</p></section></main>;
-  return <main className="page-wrap" style={{ display: 'grid', gap: 24, paddingBlock: '30px 56px' }}>
-    <section>
-      <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(30px, 4vw, 46px)' }}>Statistics Analysis</h1>
-      <p style={{ maxWidth: 760, margin: 0, color: 'var(--muted)', lineHeight: 1.65 }}>
-        Every prediction now comes from statistics we calculate ourselves from Bet9ja's draws. Nothing is requested from Bet9ja's
+  if (session?.checking) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." /><div className="cp-wrap cp-body"><p className="cp-message" role="status">Checking owner session…</p></div></main>;
+  if (!session?.admin) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." />
+    <div className="cp-wrap cp-body"><SignInPanel owner title="Owner sign-in required" text="Sign in as the owner to see the statistics analysis." points={['Live draws as they arrive', 'Which rule each market is using', 'Why picks were lost']} /></div></main>;
+  return <main className="cp-page stats-page">
+    <PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws.">
+      {latestDraw ? <><span>Latest draw</span><strong>#{latestDraw}</strong></> : null}</PageBand>
+    <div className="cp-wrap cp-body">
+    <p className="cp-lead">Nothing is requested from Bet9ja's
         statistics any more. This page counts only {rulesSince
           ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
-    </section>
     <LiveDraws onNewDraw={setLatestDraw} />
     <RuleStreaks refresh={latestDraw} />
     <StayBoard refresh={latestDraw} />
     <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />
     <LossReview since={since} fromDraw={fromDraw} refresh={latestDraw} onRulesSince={setStart} />
-    <section className="content-card" aria-labelledby="rules-title">
+    <section className="cp-panel" aria-labelledby="rules-title">
       <h2 id="rules-title">The rules behind the numbers</h2>
-      <dl style={{ display: 'grid', gap: 10, margin: '14px 0 0' }}>
-        {RULES.map(([name, rule]) => <div key={name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 260px) 1fr', gap: 12 }}>
-          <dt style={{ fontWeight: 600 }}>{name}</dt><dd style={{ margin: 0, color: 'var(--muted)' }}>{rule}</dd></div>)}
+      <dl className="stats-rules">
+        {RULES.map(([name, rule]) => <div key={name}>
+          <dt>{name}</dt><dd>{rule}</dd></div>)}
       </dl>
-      <p style={{ marginTop: 14, color: 'var(--muted)', fontSize: 13 }}>Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws, and switching rules after a long losing run reacts to what just happened rather than predicting what comes next.</p>
+      <p className="cp-note">Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws, and switching rules after a long losing run reacts to what just happened rather than predicting what comes next.</p>
     </section>
+  </div>
   </main>;
 }

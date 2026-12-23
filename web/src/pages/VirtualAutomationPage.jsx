@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import { teamInfo } from '../virtual-teams.js';
 import './virtual-automation.css';
+import '../components/clean-pages.css';
+import { HeroBoard } from '../components/HomeHero.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Modes the virtual football extension can bet, with the round result key for each.
 const MODES = [
@@ -130,9 +134,9 @@ export default function VirtualAutomationPage() {
       : <p>{licence ? 'Your virtual football licence is no longer active. Contact the owner to renew it.' : 'Contact the owner to get a virtual football licence.'}</p>}
   </section>;
 
-  return <main className="page-wrap va-page">
+  return <main className="cp-page va-page">
     {/* The stadium: the one bold element. Everything below stays quiet. */}
-    <section className={`va-stadium${running && !stale ? ' is-live' : ''}`} aria-labelledby="va-title">
+    <header className="cp-band bot-band"><HeroBoard /><div className="cp-wrap"><section className={`va-stadium${running && !stale ? ' is-live' : ''}`} aria-labelledby="va-title">
       <div className="va-stadium-copy">
         <h1 id="va-title">Your virtual bot</h1>
         <p>{!data ? 'Connecting to your account...' : !ready ? 'Link your licence to control your bot from here.' : !reported ? 'Open Bet9ja virtual football with the extension signed in using your licence key.' : `${modeName(mode)} at ${money(st.baseStake)} a bet. Last report ${clock(session.lastSeen)}.`}</p>
@@ -147,9 +151,11 @@ export default function VirtualAutomationPage() {
         <button type="button" className="va-button is-go" disabled={busy || stale || !session.online || st.botEnabled} onClick={start}>Start automation</button>
         <button type="button" className="va-button is-stop" disabled={busy || stale} onClick={() => send('STOP', undefined, 'Stop sent. A bet already placed still settles.')}>Stop automation</button>
       </div>}
-    </section>
+    </section></div></header>
+    <div className="cp-wrap cp-body member-body">
 
-    {error && <div className="va-alert" role="alert">{error} {/sign in/i.test(error) && <a href="login.html">Sign in</a>}</div>}
+    {error && !data && /sign in/i.test(error) ? <SignInPanel title="Sign in to control your virtual bot" text="Your bot is linked to your account, so you can start, stop and follow it from any device." points={['Start and stop from this page', 'The pick for this round and past scores', 'Betting mode, stake and limits']} />
+      : error && <div className="va-alert" role="alert">{error} {/sign in/i.test(error) && <a href="login.html">Sign in</a>}</div>}
     {notice && <p className="va-note" role="status">{notice}</p>}
 
     {data && !data.linked && <div className="va-grid">
@@ -258,5 +264,6 @@ export default function VirtualAutomationPage() {
       </section>
     </>}
     <p className="va-footnote">Keep Bet9ja and the extension open; this page can be closed. Virtual results are random and past results do not predict the next round.</p>
+  </div>
   </main>;
 }

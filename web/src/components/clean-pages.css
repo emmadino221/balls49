@@ -74,3 +74,50 @@
 .site.site .cp-page .summary-model-badge { border-color: var(--line); color: var(--text-secondary); background: none; }
 /* Safari counts long drop-down text as page width, so the page would slide sideways. */
 .cp-page { overflow-x: clip; }
+
+/* Pieces shared by the information, member and owner pages. */
+.site.site.cinematic-site .app-main-content .cp-btn-main { border-color: transparent; color: #1d1a05; background: #ffd23f; }
+.site.site.cinematic-site .app-main-content .cp-btn-main:hover { background: #ffdc66; }
+.site.site.cinematic-site .app-main-content .cp-btn-line { border: 1px solid rgba(255, 255, 255, .55); color: #fff; background: transparent; }
+.site.site.cinematic-site .app-main-content .cp-btn-line:hover { background: rgba(255, 255, 255, .1); }
+.cp-band .cp-band-side > :first-child:not(strong) + strong { margin-top: 2px; }
+
+.cp-call { display: flex; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 30px 32px; border-radius: 8px; color: #fff; background: var(--bar); }
+.site.site.site.cinematic-site .app-main-content .cp-call h2 { color: #fff; }
+.cp-call p { margin: 0; color: #dcebe2; font-size: 16px; line-height: 1.5; }
+.cp-call-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 10px; }
+.cp-call .btn { min-height: 48px; }
+
+.cp-warning { padding: 20px 24px; border-left: 4px solid #ffd23f; border-radius: 0 8px 8px 0; background: var(--surface); }
+.cp-warning strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 17px; }
+.cp-warning p { max-width: 90ch; margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.6; }
+.site:not(.dark-theme) .cp-warning { border-left-color: #e9b400; box-shadow: 0 0 0 1px var(--line); }
+
+/* Steps that really happen in order. */
+.cp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 32px; margin: 0; padding: 0; counter-reset: step; list-style: none; }
+.cp-steps li { position: relative; padding-top: 58px; counter-increment: step; }
+.cp-steps li::before { position: absolute; top: 0; left: 0; display: grid; width: 42px; height: 42px; place-items: center; border-radius: 50%; color: #1d1a05; background: #ffd23f; content: counter(step); font-size: 19px; font-weight: 800; }
+.cp-steps li:not(:last-child)::after { position: absolute; top: 20px; right: -16px; left: 56px; height: 2px; background: var(--line); content: ''; }
+.site.site.cinematic-site .app-main-content .cp-steps h3 { margin: 0 0 4px; font-size: 19px; }
+.cp-steps strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 16px; }
+.cp-steps p { margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+
+.cp-table-scroll { overflow-x: auto; }
+.cp-table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.cp-table :is(th, td) { padding: 13px 14px; border-top: 1px solid var(--line); color: var(--text-secondary); background: none; font-weight: 500; text-align: right; white-space: nowrap; }
+.cp-table thead th { padding-block: 0 12px; border-top: 0; color: var(--muted); font-size: 14px; }
+.cp-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.cp-table :is(th, td):last-child { padding-right: 0; }
+.cp-table :is(b, tbody th) { color: var(--ink); font-weight: 700; }
+.cp-field textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); font: inherit; font-size: 16px; font-weight: 500; line-height: 1.5; resize: vertical; }
+.cp-panel .cp-field :is(select, input, textarea) { background: var(--page); }
+
+@media (max-width: 767px) {
+  .cp-call { flex-direction: column; align-items: stretch; padding: 24px 18px; }
+  .cp-call-actions { flex-direction: column; }
+  .cp-warning { padding: 16px; }
+  .cp-steps { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .cp-steps li { min-height: 42px; padding: 0 0 0 58px; }
+  .cp-steps li:not(:last-child)::after { top: 50px; right: auto; bottom: -14px; left: 20px; width: 2px; height: auto; }
+  .cp-table :is(th, td) { padding-inline: 10px; font-size: 15px; }
+}

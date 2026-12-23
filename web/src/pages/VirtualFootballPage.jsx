@@ -3,6 +3,8 @@ import { apiRequest } from '../auth';
 import './virtual-football.css';
 import './pick-stage.css';
 import './round-hero.css';
+import PageBand from '../components/PageBand.jsx';
+import './member-pages.css';
 
 import { teamInfo } from '../virtual-teams.js';
 
@@ -409,6 +411,12 @@ function RoundHero({ data, error, week, picksFor, activeMarket, onChoose }) {
   </section>;
 }
 
+// Won and lost rounds on a market's button, with a bar for the share won.
+function MarketRecord({ stats }) {
+  const total = stats.wins + stats.losses;
+  return <b className="vf-market-record">{total ? <>{Math.round(stats.wins / total * 100)}% <small>{stats.wins} won, {stats.losses} lost</small><i aria-hidden="true"><i style={{ width: `${stats.wins / total * 100}%` }} /></i></> : <small>No results yet</small>}</b>;
+}
+
 export default function VirtualFootballPage({ showResults = false }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -502,11 +510,6 @@ export default function VirtualFootballPage({ showResults = false }) {
   const roundTable = [...roundMatches].sort((a, b) => matchNumber(a) - matchNumber(b));
   const lastRound = reported.length ? reported.filter(match => roundKey(match) === roundKey(reported[0])).sort((a, b) => matchNumber(a) - matchNumber(b)) : [];
 
-  const boardRows = resultMarkets.map(item => {
-    const stats = historyFor(item.id);
-    return { ...item, value: `${stats.wins} won · ${stats.losses} lost`, ready: stats.wins + stats.losses > 0 };
-  });
-
   function chooseMarket(market) {
     setActiveMarket(market);
     document.getElementById('virtual-matches')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -515,33 +518,9 @@ export default function VirtualFootballPage({ showResults = false }) {
   return <main>
     {!showResults && <RoundHero data={data} error={error} week={latestRound?.week} activeMarket={activeMarket} onChoose={chooseMarket}
       picksFor={market => currentMarketMatches(market).slice(0, market === 'over' ? 2 : 1)} />}
-    <div className="page-wrap resource-page vf-page">
-    {showResults && <section className="vf-hero">
-      <div className="vf-hero-copy">
-        <h1>Virtual football results</h1>
-        <p>Review completed virtual fixtures and the scores reported by the match feed.</p>
-        <a className="vf-hero-link" href="virtual-football.html">Back to match predictions</a>
-        <a className="vf-hero-link" href="virtual-automation.html">Control your virtual bot</a>
-      </div>
-      <aside className="vf-board" aria-label="Round record by market">
-        <div className="vf-board-head">
-          <span>Round record</span>
-          <strong>Your filters</strong>
-        </div>
-        {data
-          ? <ul className="vf-board-rows">
-              {boardRows.map(row => <li key={row.id} className={row.ready ? 'is-ready' : ''}>
-                <span><strong>{row.label}</strong><small>{row.description}</small></span>
-                <b>{row.value}</b>
-              </li>)}
-            </ul>
-          : <p className="vf-board-wait">{error ? 'The match feed is unavailable right now.' : 'Waiting for the match feed…'}</p>}
-        <div className={`vf-board-foot${data && !data.stale ? ' is-live' : ''}`}>
-          <i aria-hidden="true" />{!data ? 'Not connected' : data.stale ? 'Feed may be out of date' : 'Refreshes every 10 seconds'}
-        </div>
-      </aside>
-    </section>}
-
+    {showResults && <PageBand title="Virtual football results" text="Review completed virtual fixtures and the scores reported by the match feed.">
+      <div className="vf-result-links"><a href="virtual-football.html">Back to match predictions</a><a href="virtual-automation.html">Control your virtual bot</a></div></PageBand>}
+    <div className={showResults ? 'cp-wrap cp-body member-body vf-page vf-results-page' : 'page-wrap resource-page vf-page'}>
     {error && <section className="vf-error" role="alert">
       <span className="vf-error-mark" aria-hidden="true">!</span>
       <div><h2>Feed temporarily unavailable</h2><p>{error}</p></div>
@@ -588,7 +567,7 @@ export default function VirtualFootballPage({ showResults = false }) {
             className={`vf-market-tab${activeMarket === item.id ? ' is-active' : ''}`}
             onKeyDown={event => handleResultTabKey(event, index)} onClick={() => setActiveMarket(item.id)}>
             <span><strong>{item.label}</strong><small>{item.description}</small></span>
-            <b>{historyFor(item.id).picks}</b>
+            <MarketRecord stats={historyFor(item.id)} />
           </button>)}
         </div>}
         {showResults

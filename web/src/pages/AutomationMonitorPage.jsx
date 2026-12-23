@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import './automation-monitor.css';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Owner only: every member's automation session, refreshed every 10 seconds.
 const REFRESH_MS = 10000;
@@ -270,19 +273,17 @@ export default function AutomationMonitorPage() {
   }, [overview, query, filter]);
   const totals = overview?.totals;
 
-  return <main className="page-wrap monitor-page">
-    <section className="page-intro">
-      <h1>Automation monitor</h1>
-      <p>Who is running automation right now, their latest Bet9ja balance and how their session is going. Only the owner can see this page.</p>
-    </section>
+  return <main className="cp-page monitor-page">
+    <PageBand title="Automation monitor" text="Who is running automation right now, their latest Bet9ja balance and how their session is going. Only the owner can see this page.">
+      {totals && <><span>Running now</span><strong>{totals.running}</strong><span>{totals.running === 1 ? 'member' : 'members'}</span></>}</PageBand>
+    <div className="cp-wrap cp-body member-body">
 
     {state.loading && <section className="content-card" role="status">Loading automation sessions…</section>}
-    {state.signedOut && <section className="content-card"><h2>Owner sign-in required</h2><p>Sign in with the owner key to see members’ automation.</p><a className="btn btn-primary" href="predictions.html">Open owner sign-in</a></section>}
+    {state.signedOut && <SignInPanel owner title="Owner sign-in required" text="Sign in with the owner key to see members’ automation." points={['Who is running right now', 'Balances and session results', 'Pause and resume a member']} />}
     {state.error && !overview && <section className="content-card"><h2>Sessions could not be loaded</h2><p role="alert">{state.error}</p><button type="button" className="btn btn-secondary" onClick={() => { setState({ loading: true }); setRefresh(value => value + 1); }}>Try again</button></section>}
 
     {overview && <>
       <section className="monitor-totals" aria-label="Summary">
-        <article className="is-lead"><span>Running now</span><strong>{totals.running}</strong><small>members, automation on and connected</small></article>
         <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with Bet9ja tab checking in</small></article>
         <article><span>Members with access</span><strong>{totals.members}</strong><small>active extension keys</small></article>
         <article><span>Paused by you</span><strong className={totals.paused ? 'is-warn' : ''}>{totals.paused}</strong><small>cannot start until you resume</small></article>
@@ -338,5 +339,6 @@ export default function AutomationMonitorPage() {
     <BalanceDialog row={chartId ? overview?.rows.find(row => row.clientId === chartId) || null : null} onClose={() => setChartId(null)} />
     <SlipDialog row={slipId ? overview?.rows.find(row => row.clientId === slipId) || null : null} now={now} onClose={() => setSlipId(null)} />
     <PauseDialog target={pauseRow} onClose={() => setPauseRow(null)} onDone={message => { setPauseRow(null); setNotice(message); setRefresh(value => value + 1); }} />
+  </div>
   </main>;
 }

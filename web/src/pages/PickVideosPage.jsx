@@ -5,6 +5,9 @@ import { postText } from '../pick-post.js';
 import { createVideoFile, drawFrame, drawThumbnail, FORMATS, prepareVideo, THUMBNAILS, timeline } from '../pick-video.js';
 import { mixSoundtrack, readAloud, stopVoice, voiceLines, VOICES } from '../pick-sound.js';
 import './pick-videos.css';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Owner only: turns the football picks into videos to post. Made in the browser; nothing is uploaded.
 const LEAGUES = ['PL', 'PD', 'BL1', 'SA', 'FL1', 'CL'];
@@ -139,10 +142,11 @@ export default function PickVideosPage() {
     finally { setProgress(null); }
   }
 
-  return <main className="page-wrap pick-videos">
-    <section className="page-intro"><h1>Pick videos</h1><p>Turn the football picks into videos for your channels. Only you can see this page.</p></section>
+  return <main className="cp-page pick-videos">
+    <PageBand title="Pick videos" text="Turn the football picks into videos for your channels. Only you can see this page." />
+    <div className="cp-wrap cp-body member-body">
     {state.loading && <section className="content-card" role="status">Loading the picks…</section>}
-    {state.signedOut && <section className="content-card"><h2>Owner sign-in required</h2><p>Sign in with the owner key to make videos.</p><a className="btn btn-primary" href="predictions.html">Open owner sign-in</a></section>}
+    {state.signedOut && <SignInPanel owner title="Owner sign-in required" text="Sign in with the owner key to make videos." points={['Tall and wide videos of the picks', 'A voice and background music', 'A thumbnail, title and description to post']} />}
     {state.error && <section className="content-card" role="alert"><h2>The picks could not be loaded</h2><p>{state.error}</p></section>}
     {state.sets && !state.sets.length && <section className="content-card"><h2>No picks to show yet</h2><p>Videos can be made once there are upcoming football matches with a pick.</p></section>}
     {video && <div className="pick-videos-layout">
@@ -166,5 +170,6 @@ export default function PickVideosPage() {
         : <canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} />}</div>
     </div>}
     {video && <PostKit key={`${chosen}-${format}`} video={video} prepared={prepared} format={format} fileName={`emmy-bet-${chosen}-${format}`} />}
+  </div>
   </main>;
 }

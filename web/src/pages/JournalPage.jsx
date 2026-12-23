@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import { strategies, buildSequence } from './CalculatorPage.jsx';
 import './journal.css';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Betting journal: each member records their own sessions. Stored on the server under their account.
 const MARKETS = [
@@ -414,20 +417,13 @@ export default function JournalPage() {
   }
 
   const periodName = PERIODS.find(([id]) => id === period)[1].toLowerCase();
-  return <main className="page-wrap journal-page">
-    <section className="journal-head">
-      <div className="page-intro">
-        <h1>Betting journal</h1>
-        <p>Write down your capital, base stake and how deep the martingale went. Your charts show what is really working. Only you can see your journal.</p>
-        {state.entries && <div className="journal-head-actions">
-          <button type="button" className="btn btn-primary" onClick={openNew}>Add a session</button>
-        </div>}
-      </div>
-    </section>
-
+  return <main className="cp-page journal-page">
+    <PageBand title="Betting journal" text="Write down your capital, base stake and how deep the martingale went. Your charts show what is really working. Only you can see your journal.">
+      {state.entries && <button type="button" className="btn cp-btn-main journal-add" onClick={openNew}>Add a session</button>}</PageBand>
+    <div className="cp-wrap cp-body member-body">
     {state.loading && <section className="content-card" role="status">Loading your journal…</section>}
     {state.error && <section className="content-card"><h2>Your journal could not be loaded</h2><p role="alert">{state.error}</p><button className="btn btn-secondary" onClick={() => window.location.reload()}>Try again</button></section>}
-    {state.signedOut && <section className="content-card"><h2>Sign in to open your journal</h2><p>Your journal is saved to your account, so it is there on any device you sign in on.</p><div className="journal-row"><a className="btn btn-primary" href="login.html">Log in</a><a className="btn btn-secondary" href="signup.html">Create an account</a></div></section>}
+    {state.signedOut && <SignInPanel title="Sign in to open your journal" text="Your journal is saved to your account, so it is there on any device you sign in on." points={['Your running profit on one chart', 'Which market really pays you', 'How deep your martingale goes']} />}
     {notice && <p className="journal-notice" role="status">{notice}<button type="button" className="journal-icon-button" onClick={() => setNotice('')} aria-label="Dismiss">×</button></p>}
 
     {state.entries && !entries.length && <section className="content-card journal-empty">
@@ -500,5 +496,6 @@ export default function JournalPage() {
 
     <EntryDialog open={dialog === 'entry'} form={form} setForm={setForm} onClose={() => setDialog(null)} onSave={save} saving={busy} error={dialog === 'entry' ? dialogError : ''} />
     <ClearDialog open={dialog === 'clear'} count={entries.length} onClose={() => setDialog(null)} onConfirm={clearAll} busy={busy} error={dialog === 'clear' ? dialogError : ''} />
+  </div>
   </main>;
 }

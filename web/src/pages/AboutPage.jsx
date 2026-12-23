@@ -1,24 +1,26 @@
 import React from 'react';
+import PageBand from '../components/PageBand.jsx';
+import { Ball } from '../components/HomeHero.jsx';
+import './public-pages.css';
 
 export default function AboutPage() {
-  return (
-    <main className="page-wrap about-page">
-      <section className="page-intro">
-        <h1>About Emmy-Bet</h1>
-        <p>Emmy-Bet publishes predictions for Bet9ja's 49ja draws, real football and virtual football, and keeps the result of each one.</p>
+  return <main className="cp-page about-page">
+    <PageBand title="About Emmy-Bet" text="Emmy-Bet publishes predictions for Bet9ja's 49ja draws, real football and virtual football, and keeps the result of each one." />
+    <div className="cp-wrap cp-body">
+      <section aria-labelledby="about-do">
+        <div className="cp-head"><div><h2 id="about-do">What we do</h2><p className="cp-lead">Every 49ja pick goes through the same three steps. Football predictions cover six competitions.</p></div></div>
+        <ol className="about-steps">
+          <li><div className="about-picture" aria-hidden="true"><span className="about-pick">?</span></div><h3>We publish a pick</h3><p>Before each 49ja draw we work out a pick for every market from past draws.</p></li>
+          <li><div className="about-picture" aria-hidden="true">{[4, 12, 23, 31, 44, 49].map(n => <Ball key={n} number={n} />)}</div><h3>The draw comes out</h3><p>Bet9ja draws six numbers. We record them as they are.</p></li>
+          <li><div className="about-picture" aria-hidden="true"><span className="about-mark is-win">Won</span><span className="about-mark is-loss">Lost</span><span className="about-mark">Skipped</span></div><h3>The pick is marked</h3><p>Each pick is marked won, lost or skipped, and it stays on record.</p></li>
+        </ol>
       </section>
-      <article className="content-card plain-article">
-        <h2>What we do</h2>
-        <p>Before each 49ja draw we work out a pick for every market from past draws. When the draw comes out, the pick is marked won, lost or skipped. Football predictions cover six competitions.</p>
-        <h2>What you can check</h2>
-        <p>Recorded picks sit beside the actual numbers on the <a href="history.html">results page</a>, losing runs included. <a href="record.html">Our record</a> compares them with what random picks would have won.</p>
-        <h2>What we do not promise</h2>
-        <p>No prediction can guarantee a win. You decide whether to play, how much to stake and when to stop.</p>
-        <div className="home-actions">
-          <a className="btn btn-primary" href="free-trial.html">Try the free market</a>
-          <a className="btn btn-secondary" href="guide.html">Read the prediction guide</a>
-        </div>
-      </article>
-    </main>
-  );
+      <div className="about-pair">
+        <section className="cp-panel"><h2>What you can check</h2><p>Recorded picks sit beside the actual numbers on the <a href="history.html">results page</a>, losing runs included. <a href="record.html">Our record</a> compares them with what random picks would have won.</p></section>
+        <section className="cp-panel about-limits"><h2>What we do not promise</h2><p>No prediction can guarantee a win. You decide whether to play, how much to stake and when to stop.</p></section>
+      </div>
+      <section className="cp-call"><div><h2>See how it works for yourself</h2><p>Follow one market for free, or read what each pick means first.</p></div>
+        <div className="cp-call-actions"><a className="btn cp-btn-main" href="free-trial.html">Try the free market</a><a className="btn cp-btn-line" href="guide.html">Read the prediction guide</a></div></section>
+    </div>
+  </main>;
 }

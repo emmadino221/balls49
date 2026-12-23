@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import './automation-monitor.css';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 // Owner only: every member's virtual football extension, refreshed every 10 seconds. The data comes
 // from the virtual football service, asked once per member by their saved licence key.
@@ -99,19 +102,17 @@ export default function VirtualMonitorPage() {
   }, [overview, query, filter]);
   const totals = overview?.totals;
 
-  return <main className="page-wrap monitor-page">
-    <section className="page-intro">
-      <h1>Virtual Football monitor</h1>
-      <p>Who is running the virtual football extension right now, which market they play and how their session is going. Only the owner can see this page.</p>
-    </section>
+  return <main className="cp-page monitor-page">
+    <PageBand title="Virtual Football monitor" text="Who is running the virtual football extension right now, which market they play and how their session is going. Only the owner can see this page.">
+      {totals && <><span>Running now</span><strong>{totals.running}</strong><span>{totals.running === 1 ? 'member' : 'members'}</span></>}</PageBand>
+    <div className="cp-wrap cp-body member-body">
 
     {state.loading && <section className="content-card" role="status">Loading virtual football sessions…</section>}
-    {state.signedOut && <section className="content-card"><h2>Owner sign-in required</h2><p>Sign in with the owner key to see members’ virtual football extensions.</p><a className="btn btn-primary" href="predictions.html">Open owner sign-in</a></section>}
+    {state.signedOut && <SignInPanel owner title="Owner sign-in required" text="Sign in with the owner key to see members’ virtual football extensions." points={['Who is running right now', 'The market each member plays', 'Stop and start a member']} />}
     {state.error && !overview && <section className="content-card"><h2>Sessions could not be loaded</h2><p role="alert">{state.error}</p><button type="button" className="btn btn-secondary" onClick={() => { setState({ loading: true }); setRefresh(value => value + 1); }}>Try again</button></section>}
 
     {overview && <>
       <section className="monitor-totals" aria-label="Summary">
-        <article className="is-lead"><span>Running now</span><strong>{totals.running}</strong><small>members, extension on and connected</small></article>
         <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with the Bet9ja virtual page open</small></article>
         <article><span>Members with a key</span><strong>{totals.members}</strong><small>issued licences and linked keys</small></article>
         <article><span>Bets waiting to settle</span><strong>{totals.waitingToSettle}</strong><small>placed, result not in yet</small></article>
@@ -166,5 +167,6 @@ export default function VirtualMonitorPage() {
       <p className="monitor-footnote">Each row is one member’s virtual football extension, read from the football service by the licence key you issued or the key they linked. A member counts as connected when their extension checked in within the last 15 seconds. Session P/L, wins and losses are what the extension itself reports (wins and losses over its last 30 bets). Stop and Start reach the extension the next time it checks in. Keys you gave out by hand that no member linked on the website are not listed. Names and email addresses show only their first letters.</p>
     </>}
     <ConfirmDialog target={target} onClose={() => setTarget(null)} onDone={message => { setTarget(null); setNotice(message); setRefresh(value => value + 1); }} />
+  </div>
   </main>;
 }

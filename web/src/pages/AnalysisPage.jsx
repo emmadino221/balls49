@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import './analysis.css';
+import PageBand from '../components/PageBand.jsx';
+import SignInPanel from '../components/SignInPanel.jsx';
+import './member-pages.css';
 
 const markets = [ ['betzero', 'BetZero'], ['bet49', 'Bet49'], ['rainbow', 'Rainbow'],
   ['totalColor', 'Total Color 3-way'],  ['totalColor1', 'Winning Color'], ['hilo', 'High / Low'], ];
@@ -69,9 +72,12 @@ export default function AnalysisPage() {
   const selected = live ? payload.analysis.find(item => item.market === market) : null;
   const marketName = markets.find(([id]) => id === market)?.[1];
 
-  return <main className="page-wrap analysis-page">
-    <section className="page-intro"><h1>Prediction analysis</h1><p>Explore recent outcomes for your current numbers and colors, with a clear view of the data available for each market.</p></section>
-    {error ? <section className="content-card"><h2>{error.status === 401 ? 'Sign in to view analysis' : error.status === 403 ? 'Unlock prediction analysis' : 'Analysis is temporarily unavailable'}</h2><p role="alert">{error.message}</p><div className="analysis-actions">{error.status === 401 ? <a className="btn btn-primary" href="login.html">Log in</a> : error.status === 403 ? <a className="btn btn-primary" href="pricing.html">View plans</a> : null}<button className="btn btn-secondary" onClick={() => setRetry(value => value + 1)}>Refresh access</button></div></section>
+  return <main className="cp-page analysis-page">
+    <PageBand title="Prediction analysis" text="Explore recent outcomes for your current numbers and colors, with a clear view of the data available for each market.">
+      {payload && !error && <><span>{live ? `Draw #${payload.drawId}` : 'Next draw'}</span><strong>{live ? `${remaining}s left` : 'Waiting'}</strong></>}</PageBand>
+    <div className="cp-wrap cp-body member-body">
+    {error?.status === 401 ? <SignInPanel title="Sign in to view analysis" text="Analysis is for members with a plan. Sign in to open yours." points={['Your current pick, number by number', 'How often each one came out in the last 100 draws', 'The market\'s own win rate and latest results']} />
+      : error ? <section className="content-card"><h2>{error.status === 403 ? 'Unlock prediction analysis' : 'Analysis is temporarily unavailable'}</h2><p role="alert">{error.message}</p><div className="analysis-actions">{error.status === 403 ? <a className="btn btn-primary" href="pricing.html">View plans</a> : null}<button className="btn btn-secondary" onClick={() => setRetry(value => value + 1)}>Refresh access</button></div></section>
       : !payload ? <p role="status">Loading your analysis access...</p> : <>
       <section className="content-card analysis-access"><div><span className="overline">{payload.tier} plan</span><h2>{payload.games.length} available markets</h2></div><span className="analysis-live">{live ? `Draw #${payload.drawId} · ${remaining}s remaining` : 'Waiting for a fresh prediction'}</span></section>
       <div className="analysis-layout">
@@ -101,5 +107,6 @@ export default function AnalysisPage() {
         </section>
       </div>
     </>}
+  </div>
   </main>;
 }
