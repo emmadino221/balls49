@@ -64,7 +64,7 @@ export default function StayBoard({ refresh = 0 }) {
   useEffect(() => {
     let disposed = false, timer;
     async function load() {
-      try { const body = await apiRequest('/admin/stay-statistics'); if (!disposed) { setData(body); setError(''); } }
+      try { const body = await apiRequest('/admin/stay-statistics'); if (!disposed) { setData(old => body.reason === 'NOT_READY' && old ? old : body); setError(''); } }
       catch (e) { if (!disposed) setError(e.status === 401 ? 'Sign in through Owner Tools to see Fast and Slow.' : 'Could not load Fast and Slow.'); }
       finally { if (!disposed) timer = setTimeout(load, 60000); }
     }

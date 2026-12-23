@@ -2,9 +2,11 @@
 // Every logic (rule) of every market makes its own pick for each draw and keeps its own record,
 // whether or not the live prediction uses it. The owner page shows them apart from the live
 // predictions, and a member can play any of them in the extension (logic-play.js).
-// The worker saves the last 2,000 draws in logic_tracker.json, kept through Nigeria midnight:
-//   { keys: ['betzero:COLDEST', ...], draws: [[drawId, 'pick|pick|...', 'WL-...' or null], ...] }
-// with one pick and one result per key, in order. '' and '-' mean the logic had no pick, which
+// The counts never start over: not at Nigeria midnight, a restart, or after any number of draws.
+// The worker saves logic_tracker.json:
+//   { keys: ['betzero:COLDEST', ...], draws: [[drawId, 'pick|pick|...', 'WL-...' or null], ...], past }
+// with one pick and one result per key, in order. The last 2,000 draws are kept one by one; older ones
+// are added into `past`, { since, settled, totals: { key: [bets, losses, run, longest, winRun, longestWin] } }. '' and '-' mean the logic had no pick, which
 // neither counts nor ends a run. Balls49 draws are random: a record is past results, not an edge.
 const { RULES, MARKETS, STAY_RULES, tag, pick: rulePick, judge } = require('./adaptive-rules');
 const stay = require('./stay-statistics');
@@ -20,6 +22,24 @@ const rulesOf = market => [...(RULES[market] || []), ...(market === 'bet49' ? [F
 const tagOf = rule => rule === FOUR ? { ...FOUR_TAG } : tag(rule);
 const LOGICS = MARKETS.flatMap(market => rulesOf(market).map(rule => ({ market, rule, key: `${market}:${rule}` })));
 const KEYS = LOGICS.map(l => l.key);
+// Counts one result into a logic's totals: [bets, losses, losing run, longest, winning run, longest].
+function count(t, x) {
+    if (x === 'L') { t[0]++; t[1]++; t[2]++; t[4] = 0; t[3] = Math.max(t[3], t[2]); }
+    else if (x === 'W') { t[0]++; t[4]++; t[2] = 0; t[5] = Math.max(t[5], t[4]); }
+    return t;
+}
+function cleanPast(p) {
+    const ok = t => Array.isArray(t) && t.length === 6 && t.every(n => Number.isSafeInteger(n) && n >= 0);
+    return { since: Number.isSafeInteger(p?.since) ? p.since : null, settled: Number.isSafeInteger(p?.settled) ? p.settled : 0,
+        totals: Object.fromEntries(KEYS.map(key => [key, ok(p?.totals?.[key]) ? [...p.totals[key]] : [0, 0, 0, 0, 0, 0]])) };
+}
+// The state from sorted rows: draws beyond the last WINDOW move into the past totals.
+function pack(rows, before) {
+    const past = cleanPast(before), old = rows.slice(0, -WINDOW).filter(r => r[2] !== null);
+    for (const r of old) KEYS.forEach((key, i) => count(past.totals[key], r[2][i]));
+    past.settled += old.length; past.since ??= old[0]?.[0] ?? null;
+    return { keys: [...KEYS], draws: rows.slice(-WINDOW), past };
+}
 const NUMBERS = ['betzero', 'betzeroSingle', 'bet49'];
 
 // How often a pick of this kind wins by luck alone.
@@ -54,7 +74,7 @@ function clean(value) {
         const p = picks.split('|');
         return [id, at.map(i => i < 0 ? '' : p[i]).join('|'), results === null ? null : at.map(i => i < 0 ? '-' : results[i]).join('')];
     });
-    return { keys: [...KEYS], draws: draws.sort((a, b) => a[0] - b[0]).slice(-WINDOW) };
+    return pack(draws.sort((a, b) => a[0] - b[0]), value?.past);
 }
 
 // Adds this draw's picks and settles every tracked draw the archive has. Draws of the last 100 that
@@ -86,7 +106,7 @@ function track(state, drawId, stats, archive, draws = [], stays = null) {
         const drawn = balls.get(row[0]), picks = row[1].split('|');
         return [row[0], row[1], LOGICS.map((l, i) => picks[i] ? judge(l.market, decode(l.market, picks[i]), drawn) : '-').join('')];
     });
-    return { keys: [...KEYS], draws: settled.slice(-WINDOW) };
+    return pack(settled, state?.past);
 }
 
 // A logic's pick for a draw, or null.
@@ -96,24 +116,29 @@ function pickOf(state, drawId, market, rule) {
     return row ? decode(market, row[1].split('|')[i]) : null;
 }
 
+// Every logic's totals since counting began: { key: { bets, losses, run, longest, winRun, longestWin } }.
+function totals(state) {
+    const past = cleanPast(state?.past), settled = (state?.draws || []).filter(r => r[2] !== null);
+    return Object.fromEntries(KEYS.map((key, i) => {
+        const t = past.totals[key];
+        for (const r of settled) count(t, r[2][i]);
+        return [key, { bets: t[0], losses: t[1], run: t[2], longest: t[3], winRun: t[4], longestWin: t[5] }];
+    }));
+}
+
 // The owner's board: each market's logics with their pick for drawId, their record and their latest
 // results (oldest first, matching `draws`). live: { market: rule } of the live predictions.
 function summary(state, drawId, live = null, latest = 20) {
     const rows = state?.draws || [], settled = rows.filter(r => r[2] !== null), recent = settled.slice(-latest);
     const markets = Object.fromEntries(MARKETS.map(m => [m, []]));
-    LOGICS.forEach(({ market, rule }, i) => {
-        const r = { bets: 0, losses: 0, run: 0, longest: 0, winRun: 0, longestWin: 0 };
-        for (const row of settled) {
-            const x = row[2][i];
-            if (x === 'L') { r.bets++; r.losses++; r.run++; r.winRun = 0; r.longest = Math.max(r.longest, r.run); }
-            else if (x === 'W') { r.bets++; r.winRun++; r.run = 0; r.longestWin = Math.max(r.longestWin, r.winRun); }
-        }
+    const all = totals(state);
+    LOGICS.forEach(({ market, rule, key }, i) => {
         const t = tagOf(rule);
         markets[market].push({ rule, short: t.short, long: t.long, tone: t.tone, live: live?.[market] === rule,
-            luck: Math.round(luck(market, rule) * 1000) / 1000, pick: pickOf(state, drawId, market, rule), ...r, recent: recent.map(row => row[2][i]).join('') });
+            luck: Math.round(luck(market, rule) * 1000) / 1000, pick: pickOf(state, drawId, market, rule), ...all[key], recent: recent.map(row => row[2][i]).join('') });
     });
-    return { drawId: Number(drawId) || null, ready: rows.some(r => r[0] === Number(drawId)), since: settled[0]?.[0] ?? null,
-        settled: settled.length, draws: recent.map(r => r[0]), markets };
+    return { drawId: Number(drawId) || null, ready: rows.some(r => r[0] === Number(drawId)), since: state?.past?.since ?? settled[0]?.[0] ?? null,
+        settled: (state?.past?.settled || 0) + settled.length, draws: recent.map(r => r[0]), markets };
 }
 
-module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, clean, track, pickOf, summary };
+module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, clean, track, pickOf, totals, summary };

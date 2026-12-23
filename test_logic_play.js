@@ -187,3 +187,31 @@ test('the receipt keeps the chosen logic\'s picks, the overlay names it, and the
     const at = source.indexOf("parsedUrl.pathname === '/admin/logic-statistics'");
     assert.match(source.slice(at, at + 220), /!siteSession\(req\)\?\.admin\) return sendJson\(res, 401/);
 });
+
+test('the owner boards stay between draws, when there is no current prediction yet', () => {
+    const at = source.indexOf('const ownerBoards = '), ctx = vm.createContext({});
+    vm.runInContext('var lastPrediction = null;' + source.slice(at, source.indexOf('\n}\n', at) + 3).replace('const ownerBoards', 'var ownerBoards'), ctx);
+    ctx.lastPrediction = { drawId: '7', logicStats: { drawId: 7 }, stayStats: { draws: 600 } }; ctx.keepOwnerBoards();
+    ctx.lastPrediction = null; ctx.keepOwnerBoards();
+    assert.equal(ctx.ownerBoards.logic.drawId, 7);
+    assert.equal(ctx.ownerBoards.stay.drawId, '7');
+    assert.match(source, /lastPrediction\?\.logicStats \|\| \(lastPrediction \? null : ownerBoards\.logic\)/);
+});
+
+test('the totals never reset: thousands of draws, restarts and older files keep adding up', () => {
+    const blank = tracker.KEYS.map(() => '1,2,3,4').join('|').split('|').map((_, i) => tracker.KEYS[i] === 'betzero:HOTTEST' ? '1,2,3,4' : '').join('|');
+    let state = tracker.clean({ keys: tracker.KEYS, draws: [] }), bets = 0, losses = 0, run = 0, longest = 0;
+    // A file saved before running totals existed has no `past`.
+    delete state.past;
+    for (let id = 1; id <= 5000; id++) {
+        const lost = id % 7 < 3, balls = lost ? [1, 20, 21, 22, 23, 24] : [20, 21, 22, 23, 24, 25];
+        state.draws.push([id, blank, null]);
+        state = tracker.track(state, 0, null, [[id, balls]]);
+        if (id % 1500 === 0) state = tracker.clean(JSON.parse(JSON.stringify(state)));     // a restart
+        bets++; if (lost) { losses++; run++; longest = Math.max(longest, run); } else run = 0;
+    }
+    const board = tracker.summary(state, 5001), hot = board.markets.betzero.find(l => l.rule === 'HOTTEST');
+    assert.equal(state.draws.length, 2000);
+    assert.deepEqual([hot.bets, hot.losses, hot.run, hot.longest], [bets, losses, run, longest]);
+    assert.deepEqual([board.since, board.settled], [1, 5000]);
+});

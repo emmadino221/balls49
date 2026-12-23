@@ -1736,6 +1736,13 @@ function tipActiveKeys(session, p) {
     // Nor can a game whose logic this draw is not ticked.
     return Object.keys(tipFollow.KEY_MARKET).filter(key => session.config.enabledGames?.[key] && active[key] && staked(key) && (logicPlay.ruleFor(session.config, key) || logicFilter.allows(session.config.logicFilter, key, p)));
 }
+// Between a draw's result and the next prediction there is no current prediction for a few seconds.
+// The website keeps the last Fast / Slow and logic boards, so the owner page does not empty each draw.
+const ownerBoards = { stay: null, logic: null };
+function keepOwnerBoards() {
+    if (lastPrediction?.stayStats) ownerBoards.stay = { drawId: lastPrediction.drawId, ...lastPrediction.stayStats };
+    if (lastPrediction?.logicStats) ownerBoards.logic = lastPrediction.logicStats;
+}
 // Play any logic (logic-play.js): the prediction as this session bets it. Games playing a chosen logic
 // use that logic's pick; the shared prediction others see stays as it is.
 function sessionPred(session, pred, drawId) {
@@ -2731,6 +2738,12 @@ function logicBoard(prediction) {
         board: logicTracker.summary(logicState, prediction.drawId, { ...adaptiveRules.DEFAULT, ...prediction.pred?.adaptive?.rules }) };
     return logicBoardCache.board;
 }
+// Fast and Slow's counts from the logic records, which never start over (the stay tracker keeps 2,000 draws).
+function lastingStays() {
+    if (!logicState?.draws.length) return {};
+    const all = logicTracker.totals(logicState);
+    return { fast: all['betzero:FAST_STAY'], slow: all['betzero:SLOW_STAY'], since: logicState.past.since ?? logicState.draws[0][0] };
+}
 // The owner page's lists: the 5 fastest and 5 slowest numbers. Owner only: when Fast or Slow is
 // BetZero's rule, its first 4 numbers are the pick.
 function stayBoard(drawId) {
@@ -2739,7 +2752,7 @@ function stayBoard(drawId) {
     const row = n => ({ number: n, avg: Math.round(s.avg[n - 1] * 10) / 10, stays: s.stays[n - 1], open: s.open[n - 1] });
     return { draws: s.draws, available: s.available, reason: s.reason,
         fastest: stayStatistics.fastest(s).slice(0, 5).map(row), slowest: stayStatistics.slowest(s).slice(0, 5).map(row),
-        tracking: stayTracker ? stayStatistics.trackSummary(stayTracker) : null };
+        tracking: stayTracker ? { ...stayStatistics.trackSummary(stayTracker), ...lastingStays() } : null };
 }
 function rememberDraws(draws) {
     const next = stayStatistics.merge(drawArchive, draws);
@@ -4371,6 +4384,7 @@ async function handleHttpRequest(req, res) {
                 throw error;
             }
             lastPrediction = snapshot.current;
+            keepOwnerBoards();
             publicClock = snapshot.clock;
             predictionWatchdog?.noteSnapshot(snapshot.current?.drawId);
             if (normalizedHistoryUpdates.length) {
@@ -5063,14 +5077,16 @@ async function handleHttpRequest(req, res) {
     // Owner only: BetZero's Fast and Slow lists (stay-statistics.js), from the worker's latest snapshot.
     if (parsedUrl.pathname === '/admin/stay-statistics' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view the stay statistics.' });
-        const board = lastPrediction?.stayStats || (SITE_PUBLIC_MODE ? null : stayBoard(lastPrediction?.drawId));
+        keepOwnerBoards();
+        const board = lastPrediction?.stayStats || (lastPrediction ? null : ownerBoards.stay) || (SITE_PUBLIC_MODE ? null : stayBoard(lastPrediction?.drawId));
         return sendJson(res, 200, { drawId: lastPrediction?.drawId ?? null, ...(board || { available: false, reason: 'NOT_READY', fastest: [], slowest: [] }) });
     }
 
     // Owner only: every logic's own picks and record (logic-tracker.js), apart from the live predictions.
     if (parsedUrl.pathname === '/admin/logic-statistics' && req.method === 'GET') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view the logic records.' });
-        const board = lastPrediction?.logicStats || (SITE_PUBLIC_MODE ? null : logicBoard(lastPrediction));
+        keepOwnerBoards();
+        const board = lastPrediction?.logicStats || (lastPrediction ? null : ownerBoards.logic) || (SITE_PUBLIC_MODE ? null : logicBoard(lastPrediction));
         return sendJson(res, 200, board || { drawId: lastPrediction?.drawId ?? null, ready: false, markets: null });
     }
 

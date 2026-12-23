@@ -6,8 +6,9 @@ for each draw and keeps its own wins and losses, as BetZero Fast and Slow alread
 ## The record
 
 - 23 logics: the 22 rules in `adaptive-rules.js` (BetZero Single included) and Bet49 4 numbers.
-- `logic-tracker.js` keeps the last 2,000 draws in `logic_tracker.json` (worker folder, not in git),
-  through midnight and restarts. The pick is saved before the draw and never changed; it is judged when
+- `logic-tracker.js` saves `logic_tracker.json` (worker folder, not in git). The totals never reset: not at
+  midnight, on a restart, or after any number of draws. The last 2,000 draws are kept one by one and older
+  ones are added into running totals. "Stay on 1" shows the same Fast and Slow totals. The pick is saved before the draw and never changed; it is judged when
   the draw is in the archive. A draw where a logic has no pick (a tie, or statistics not ready) neither
   counts nor ends a run.
 - On the first run the last 100 of today's draws are worked out from the draws before each of them, and
@@ -20,6 +21,11 @@ for each draw and keeps its own wins and losses, as BetZero Fast and Slow alread
 - "Every logic, on its own" lists each market's logics: next pick, win rate beside the chance of winning
   by luck, won and lost, losing and winning runs (now and longest) and the last 20 results. The logic the
   live prediction uses now is marked. From `/admin/logic-statistics`, owner only.
+
+- Between draws the bot has no current prediction for a few seconds. The website and the page keep the last
+  board (and Fast / Slow) on screen meanwhile; the next picks say "Waiting for the bot…".
+- The draw countdown floats over the page (`FloatingTimer.jsx`): drag it anywhere, or use the arrow keys.
+  Its place is remembered on that device. All countdowns on the page share one clock (`web/src/draw-clock.js`).
 
 ## Playing a logic
 

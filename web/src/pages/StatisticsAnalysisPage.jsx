@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 import LiveDraws from '../components/LiveDraws.jsx';
+import FloatingTimer from '../components/FloatingTimer.jsx';
 import LogicBoard from '../components/LogicBoard.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
 import StayBoard from '../components/StayBoard.jsx';
@@ -38,6 +39,7 @@ export default function StatisticsAnalysisPage({ session }) {
   return <main className="cp-page stats-page">
     <PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws.">
       {latestDraw ? <><span>Latest draw</span><strong>#{latestDraw}</strong></> : null}</PageBand>
+    <FloatingTimer />
     <div className="cp-wrap cp-body">
     <p className="cp-lead">Nothing is requested from Bet9ja's
         statistics any more. This page counts only {rulesSince

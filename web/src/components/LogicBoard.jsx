@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
 import { apiRequest } from '../auth.js';
+import { useDrawClock } from '../draw-clock.js';
 import './market-dashboard.css';
 import './logic-board.css';
 
@@ -41,22 +42,27 @@ export default function LogicBoard({ refresh = 0 }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [market, setMarket] = useState('all');
+  // Once the clock moves on, the picks on screen are for the closed draw: look often for the new ones.
+  const openDraw = useDrawClock()?.drawId || 0;
+  const ready = !!data?.ready && !(openDraw > data.drawId), every = ready ? 10000 : 2500;
   useEffect(() => {
     let disposed = false, timer;
     async function load() {
-      try { const body = await apiRequest('/admin/logic-statistics'); if (!disposed) { setData(body); setError(''); } }
+      try { const body = await apiRequest('/admin/logic-statistics'); 
+        // Between draws the bot has no prediction for a few seconds: keep the last board on screen.
+        if (!disposed) { setData(old => body.markets || !old ? body : old); setError(''); } }
       catch (e) { if (!disposed) setError(e.status === 401 ? 'Sign in through Owner Tools to see the logics.' : 'Could not load the logics. Trying again shortly.'); }
-      finally { if (!disposed) timer = setTimeout(load, 10000); }
+      finally { if (!disposed) timer = setTimeout(load, every); }
     }
     load();
     return () => { disposed = true; clearTimeout(timer); };
-  }, [refresh]);
+  }, [refresh, every]);
 
   const shown = MARKETS.filter(([id]) => (market === 'all' || market === id) && data?.markets?.[id]?.length);
   return <section className="md lb" aria-labelledby="lb-title">
     <div className="md-head">
       <div><h2 id="lb-title">Every logic, on its own</h2>
-        <p>Each logic picks for every draw and keeps its own wins and losses, whether or not the live prediction is using it. To play one, choose it under Logics to Play in the extension.{data?.since ? ` Counted since draw #${data.since}, over the last 2,000 draws at most.` : ''}</p></div>
+        <p>Each logic picks for every draw and keeps its own wins and losses, whether or not the live prediction is using it. To play one, choose it under Logics to Play in the extension.{data?.since ? ` Counted since draw #${data.since} and always adding up: the totals never reset.` : ''}</p></div>
       <label className="lr-select">Market <select value={market} onChange={e => setMarket(e.target.value)}>
         <option value="all">All markets</option>{MARKETS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>
@@ -65,7 +71,7 @@ export default function LogicBoard({ refresh = 0 }) {
     {data && !data.markets && <p className="md-empty">The bot has not sent the logic records yet. They appear after its next prediction once the bot is updated.</p>}
     {shown.map(([id, name]) => <div className="lb-market" key={id}>
       <div className="lb-title"><h3>{name}</h3><span>{GOAL[id]}</span></div>
-      <ul>{data.markets[id].map(l => <Logic key={l.rule} market={id} l={l} draws={data.draws} ready={data.ready} />)}</ul>
+      <ul>{data.markets[id].map(l => <Logic key={l.rule} market={id} l={l} draws={data.draws} ready={ready} />)}</ul>
     </div>)}
     {shown.length > 0 && <p>"Luck" is how often that kind of pick wins by chance. Draws are random, so every logic drifts towards it, and a good run so far does not make the next pick more likely to win. BetZero Fast, Slow and Bet49 4 numbers were followed first, so they can show more draws than the rest.</p>}
   </section>;

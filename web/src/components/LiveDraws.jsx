@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
+import DrawTimer from './DrawTimer.jsx';
+import { useDrawClock } from '../draw-clock.js';
 import './market-dashboard.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
-const CLOCK_API = import.meta.env.VITE_CLOCK_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-clock');
 const PREDICTION_API = import.meta.env.VITE_LIVE_PREDICTION_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-current-prediction');
 const SHOWN = 12;
 const OUTCOME_MARK = { WIN: 'W', LOSS: 'L', SKIP: '–' };
@@ -63,12 +64,6 @@ function RuleTag({ r }) {
   </span>;
 }
 
-function countdown(seconds) {
-  if (seconds === null) return '--:--';
-  const s = Math.max(0, seconds);
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
-
 // drawDate "15-DEC-2026 23:4" keeps only the Nigeria hour reliably (the minute is cut short).
 const drawClock = d => {
   const m = /(\d{1,2})-([A-Z]{3})-\d{4} (\d{1,2}):/.exec(String(d || ''));
@@ -78,43 +73,13 @@ const drawClock = d => {
 // The live draw clock and the latest draws with their balls, colours and how each market did.
 // onNewDraw(drawId) is called when a newer settled draw arrives, so the analysis can refresh.
 export default function LiveDraws({ onNewDraw }) {
-  const [clock, setClock] = useState(null);
-  const [now, setNow] = useState(Date.now());
+  const clock = useDrawClock();
   const [draws, setDraws] = useState([]);
   const [error, setError] = useState('');
   const [picks, setPicks] = useState(null);   // { drawId, markets: { market: pick }, rules: { market: rule } }
   const latest = useRef(0), clockDraw = useRef(0), reload = useRef(null);
   const onNew = useRef(onNewDraw);
   onNew.current = onNewDraw;
-
-  useEffect(() => {
-    let active = true, poll, controller;
-    async function refreshClock() {
-      controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(CLOCK_API, { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error('Clock unavailable');
-        const body = await response.json();
-        if (!Number.isFinite(Number(body.timeLeftSeconds)) || !body.drawId) throw new Error('Invalid clock');
-        if (active) {
-          const receivedAt = Date.now(), age = Math.max(0, Number(body.ageMs) || 0);
-          setClock(c => Number(c?.drawId) > Number(body.drawId) ? c
-            : { drawId: Number(body.drawId), receivedAt, deadline: receivedAt - age + Number(body.timeLeftSeconds) * 1000 });
-          // A new draw is open, so the one before has just come out: fetch the draws now.
-          if (Number(body.drawId) > clockDraw.current) { clockDraw.current = Number(body.drawId); reload.current?.(); }
-        }
-      } catch {
-        if (active) setClock(c => c && Date.now() - c.receivedAt < 15000 ? c : null);
-      } finally {
-        clearTimeout(timeout);
-        if (active) poll = setTimeout(refreshClock, 2500);
-      }
-    }
-    refreshClock();
-    const tick = setInterval(() => setNow(Date.now()), 500);
-    return () => { active = false; controller?.abort(); clearTimeout(poll); clearInterval(tick); };
-  }, []);
 
   useEffect(() => {
     let active = true, timer, controller, retries = 0;
@@ -152,6 +117,8 @@ export default function LiveDraws({ onNewDraw }) {
   // The next draw's picks: fetched for every market once the bot has made them for the draw the
   // clock shows, then again when the clock moves on.
   const openDraw = clock?.drawId || 0;
+  // A new draw is open, so the one before has just come out: fetch the draws now.
+  useEffect(() => { if (openDraw > clockDraw.current) { clockDraw.current = openDraw; reload.current?.(); } }, [openDraw]);
   useEffect(() => {
     if (!openDraw || picks?.drawId === openDraw) return undefined;
     let active = true, timer;
@@ -179,18 +146,11 @@ export default function LiveDraws({ onNewDraw }) {
   }, [openDraw, picks?.drawId]);
   const showPicks = picks && picks.drawId === openDraw ? picks : null;
 
-  const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
-  const live = clock && now - clock.receivedAt < 15000;
-
   return <section className="md ld" aria-labelledby="ld-title">
     <div className="ld-top">
       <div><h2 id="ld-title">Draw clock and latest draws</h2>
         <p>The next draw's picks, the draws that came out, and the analysis below all refresh on their own after each draw.</p></div>
-      <div className={`ld-clock${secondsLeft !== null && secondsLeft <= 10 ? ' is-final' : ''}`} aria-label="Time left until the next draw">
-        <span>{clock ? `Next draw #${clock.drawId}` : 'Waiting for the live clock…'}</span>
-        <strong aria-live="off">{countdown(secondsLeft)}</strong>
-        <small className={live ? 'is-live' : ''}><i />{live ? 'Live' : 'Connecting'}</small>
-      </div>
+      <DrawTimer />
     </div>
     <div className="ld-picks" aria-labelledby="ld-picks-title">
       <h3 id="ld-picks-title">Live predictions{openDraw ? ` for draw #${openDraw}` : ''}</h3>

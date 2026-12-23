@@ -25,3 +25,13 @@
   .lb-logic { grid-template-columns: 1fr 1fr; align-items: start; }
   .lb-runs { grid-column: 1 / -1; }
 }
+
+/* The floating draw countdown: always on screen, dragged anywhere. */
+.float-timer { position: fixed; z-index: 40; left: 16px; bottom: 16px; display: flex; align-items: stretch; border: 2px solid #ffd23f; border-radius: 6px; color: var(--ink); background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / .35); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.float-timer:active { cursor: grabbing; }
+.float-timer:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.float-grip { width: 16px; background: radial-gradient(circle, #1d1d1f 1.5px, transparent 2px) center / 7px 7px #ffd23f; }
+.float-timer .ld-clock { display: grid; grid-template-columns: auto auto; gap: 0 12px; padding: 7px 12px; border: 0; background: none; }
+.float-timer .ld-clock span { font-size: 12px; }
+.float-timer .ld-clock strong { font-size: 26px; }
+@media (max-width: 900px) { .float-timer { bottom: calc(74px + env(safe-area-inset-bottom)); } }
