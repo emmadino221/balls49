@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { AgainstLine } from './HistoryGraphs.jsx';
+import './prediction-graphs.css';
+import './prediction-insight.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const OPTIMIZER_API = HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-optimizer');
@@ -14,10 +17,9 @@ export function OptimizerCall({ optimizer }) {
   </div>;
 }
 
-// How PLAY and WAIT draws did against luck over the last 30 days.
-export function OptimizerRecord({ markets }) {
-  const [board, setBoard] = useState(null);
-  const [failed, setFailed] = useState(false);
+// How PLAY and WAIT draws did against luck over the last 30 days, refreshed every minute.
+export function useOptimizerBoard() {
+  const [board, setBoard] = useState(null), [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -32,21 +34,30 @@ export function OptimizerRecord({ markets }) {
     const poll = window.setInterval(load, 60000);
     return () => { active = false; window.clearInterval(poll); };
   }, []);
-  return <section className="content-card optimizer-record" aria-labelledby="optimizer-record-title">
-    <h2 id="optimizer-record-title">AI Optimize record</h2>
-    <p>AI Optimize says PLAY when the signals add up to at least one point in favour: the Summary model, the market’s recent form, the current hour’s record, and its losing run. A signal against cancels one in favour. Draws are random, so this table shows whether PLAY draws really win more often than WAIT draws and luck. Last 30 days.</p>
-    {failed && !board ? <p role="status">The record is not available right now.</p> : !board ? <p role="status">Loading the record…</p> :
-      <div className="optimizer-table-wrap"><table className="optimizer-table">
-        <thead><tr><th scope="col">Market</th><th scope="col">PLAY draws won</th><th scope="col">WAIT draws won</th><th scope="col">Luck</th><th scope="col">Verdict</th></tr></thead>
-        <tbody>{markets.map(market => {
-          const row = board.markets?.[market.id];
-          if (!row) return null;
-          return <tr key={market.id}><th scope="row">{market.name}</th>
-            <td>{pct(row.play.winRate)} <small>of {row.play.draws}</small></td>
-            <td>{pct(row.wait.winRate)} <small>of {row.wait.draws}</small></td>
-            <td>{pct(row.play.luckRate ?? row.wait.luckRate)}</td>
-            <td>{row.verdict}</td></tr>;
-        })}</tbody>
-      </table></div>}
+  const luck = market => { const row = board?.markets?.[market]; return row?.play.luckRate ?? row?.wait.luckRate ?? null; };
+  return { board, failed, luck };
+}
+
+// A win rate as "out of 100 draws". Yellow squares are wins above luck, outlined ones are wins missing.
+function Hundred({ kind, side, luck }) {
+  const name = kind === 'play' ? 'PLAY draws' : 'WAIT draws';
+  if (!side?.draws) return <div className="pi-board"><div className="pi-title"><h3>{name}</h3><p>None finished yet.</p></div></div>;
+  const won = Math.round(side.winRate * 100), usual = Math.round((side.luckRate ?? luck ?? side.winRate) * 100);
+  return <div className="pi-board"><div className="pi-hundred" role="img" aria-label={`${name}: ${won} of 100 won. Luck gives ${usual}.`}>{Array.from({ length: 100 }, (_, i) =>
+    <i key={i} className={i < won ? i < usual ? 'is-won' : 'is-extra' : i < usual ? 'is-short' : ''} />)}</div>
+    <div className="pi-title"><h3>{name}</h3><strong className="pi-big">{pct(side.winRate)}</strong><p>won {side.wins.toLocaleString()} of {side.draws.toLocaleString()}. Luck gives {usual}%.</p></div></div>;
+}
+
+export function OptimizerRecord({ markets, active, record }) {
+  const { board, failed } = record, row = board?.markets?.[active], name = markets.find(m => m.id === active)?.name;
+  const bar = (kind, side) => side.draws && side.luckRate !== null ? { kind, gap: side.winRate - side.luckRate, chance: 1.96 * Math.sqrt(side.luckRate * (1 - side.luckRate) / side.draws) } : null;
+  const rows = markets.map(m => ({ name: m.name, bars: board?.markets?.[m.id] ? [bar('play', board.markets[m.id].play), bar('wait', board.markets[m.id].wait)].filter(Boolean) : [] })).filter(r => r.bars.length);
+  return <section className="content-card optimizer-record pi-optimizer pg" aria-labelledby="optimizer-record-title">
+    <div className="pi-title"><h2 id="optimizer-record-title">AI Optimize record: {name}</h2><p>AI Optimize says PLAY when its signals agree. If it works, PLAY draws should win more often than WAIT draws and luck. This is every draw of the last 30 days.</p></div>
+    {!board ? <p role="status">{failed ? 'The record is not available right now.' : 'Loading the record…'}</p> : <>
+      {row ? <><div className="pi-boards"><Hundred kind="play" side={row.play} luck={row.wait.luckRate} /><Hundred kind="wait" side={row.wait} luck={row.play.luckRate} /></div>
+        <p className="pg-key"><span><i className="is-hundred-won" />Won, out of 100</span><span><i className="is-hundred-extra" />Won above luck</span><span><i className="is-hundred-short" />Short of luck</span></p>
+        <p className="pi-verdict">{row.verdict}.</p></> : <p>No record for this game yet.</p>}
+      {rows.length > 0 && <div><div className="pi-title"><h3>All games against luck</h3><p>A bar to the right did better than luck, to the left did worse. Inside the soft band, the difference is no more than chance usually gives.</p></div><AgainstLine rows={rows} middle="Luck" /></div>}</>}
   </section>;
 }

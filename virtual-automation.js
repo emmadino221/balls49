@@ -173,14 +173,15 @@ function createVirtualAutomation(db, vault, options = {}) {
             overviewCache = null;
             return { queued: true, type };
         },
-        // Owner: issue (or renew) a licence key for an account, valid for `months` x 30 days from today.
+        // Owner: issue (or renew) a licence key for an account, valid for `months` x 30 days. Renewing early
+        // adds them after the current end date unless keepDays is false.
         // An account keeps the same key when renewed, so the member does not need to re-enter it.
-        async issueLicence(account, months) {
+        async issueLicence(account, months, keepDays = true) {
             months = Number.parseInt(months, 10);
             if (!Number.isInteger(months) || months < 1 || months > 12) throw failure('Choose 1 to 12 months.');
             const current = licenceOf(account);
             const key = current && !current.revoked_at ? vault.open(current.encrypted_key) : `vf_${crypto.randomBytes(24).toString('base64url')}`;
-            const expiresAt = Date.now() + months * 30 * DAY_MS;
+            const expiresAt = require('./plan-renewal').endsAt(current?.expires_at, months * 30, { keep: keepDays && !current?.revoked_at });
             const { status, result } = await call('licence', { action: 'grant', key, account, expiresAt });
             if (status !== 200) throw failure(result.error || 'The virtual football service did not accept the licence.', 503);
             db.exec('BEGIN IMMEDIATE');

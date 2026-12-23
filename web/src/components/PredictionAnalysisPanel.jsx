@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
-import '../pages/analysis.css';
+import { Ring } from './Ring.jsx';
+import MarketForm from './MarketForm.jsx';
 
-const percent = value => value === null || value === undefined ? '—' : `${value}%`;
+// How often luck alone supports one picked number: 6 of 49 come out in a draw.
+const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
+const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(value) ? value[0].toUpperCase() + value.slice(1) : String(value);
 
-export default function PredictionAnalysisPanel({ market, hasAccess, signedIn }) {
+export default function PredictionAnalysisPanel({ market, name, luck, drawId, hasAccess, signedIn }) {
+  // Results of finished draws are public, so everyone sees that part.
+  const form = <MarketForm market={market} name={name} luck={luck} drawId={drawId} />;
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (!hasAccess || !signedIn) return undefined;
+    if (!hasAccess || !signedIn || market === 'betzeroSingle') return undefined;
     let active = true;
     let timeout;
     let controller;
@@ -62,19 +67,12 @@ export default function PredictionAnalysisPanel({ market, hasAccess, signedIn })
     return () => window.clearInterval(timer);
   }, []);
 
-  if (!signedIn) {
-    return <section className="content-card analysis-main"><h2>Sign in to view this analysis</h2><p>Sign in to see historical support for this market’s current prediction.</p><div className="analysis-actions"><a className="btn btn-primary" href="login.html">Log in</a></div></section>;
-  }
-
-  if (!hasAccess || error?.status === 403) {
-    return <section className="content-card analysis-main"><h2>Unlock prediction analysis</h2><p>Historical prediction analysis is included with approved Premium and Elite access for this market.</p><div className="analysis-actions"><a className="btn btn-primary" href="pricing.html">View plans</a></div></section>;
-  }
-
-  if (error) {
-    return <section className="content-card analysis-main"><h2>Analysis is temporarily unavailable</h2><p role="alert">{error.message}</p><p>The analysis will retry automatically.</p></section>;
-  }
-
-  if (!payload) return <p role="status">Loading this market’s analysis…</p>;
+  const message = (title, text, action) => <div className="pi-analysis"><section><div className="pi-title"><h3>{title}</h3><p>{text}</p></div>{action && <div className="pi-actions">{action}</div>}</section>{form}</div>;
+  if (market === 'betzeroSingle') return <div className="pi-analysis">{form}</div>;
+  if (!signedIn) return message('Sign in to see the current pick', 'Members see how each number or color of the current pick has done.', <a className="btn btn-primary" href="login.html">Log in</a>);
+  if (!hasAccess || error?.status === 403) return message('Unlock the current pick', 'The current pick is included with Premium and Elite plans for this market.', <a className="btn btn-primary" href="pricing.html">View plans</a>);
+  if (error) return message('The current pick is unavailable right now', `${error.message} It will try again by itself.`);
+  if (!payload) return <div className="pi-analysis"><section><p role="status">Loading the current pick…</p></section>{form}</div>;
 
   const remaining = payload.secondsRemaining == null
     ? 0
@@ -82,24 +80,20 @@ export default function PredictionAnalysisPanel({ market, hasAccess, signedIn })
   const live = payload.status === 'LIVE' && remaining > 0 && now - payload.receivedAt < 20000;
   const selected = live ? payload.analysis.find(item => item.market === market) : null;
 
-  return <section className="analysis-page prediction-inline-analysis" aria-label="Prediction analysis">
-    <div className="content-card analysis-access"><div><span className="overline">{payload.tier} plan</span><h2>{live ? `Analysis for draw #${payload.drawId}` : 'Current market analysis'}</h2></div><span className="analysis-live">{live ? `${remaining}s remaining` : 'Waiting for a fresh prediction'}</span></div>
-    <article className="content-card analysis-main"><h2>Current pick analysis</h2>
-      {!live ? <p role="status">Live data is updating. Analysis will appear when the next current prediction is available.</p>
-        : !selected?.items.length ? <p>No active pick is available for this market on this draw.</p>
-          : <><p className="analysis-explanation">Historical support describes past outcomes, not the probability of winning the next draw. Values use up to 100 completed draws before this prediction.</p>
-            {market === 'rainbow' && <p className="analysis-explanation">Each color is measured by draws containing at least two balls of that color. {selected.items.some(item => item.selected) ? 'The badge marks the live prediction.' : 'There is no active Rainbow prediction for this draw.'}</p>}
-            <div className="analysis-picks">{selected.items.map((item, index) => <article className={`analysis-pick${item.selected ? ' analysis-pick-selected' : ''}`} key={`${item.value}-${index}`}>
-              <span className={item.type === 'number' ? `ball-number ball-${item.color}` : `color-name color-${item.color || 'neutral'}`}>{item.type === 'color' && <i aria-hidden="true" />}{item.value === 'black' ? 'No winning color' : item.value}</span>
-              {item.selected && <span className="analysis-selected-badge">Selected prediction</span>}
-              <strong>{percent(item.support)}</strong><span>Historical support</span>
-              {item.support !== null && <meter min="0" max="100" value={item.support} aria-label={`${item.value}: ${item.description}`} />}
-              <p>{item.description}</p><small>{item.count} of {item.sampleSize} valid draws</small>
-              {item.sampleSize < 20 && <small className="analysis-limited">Limited data — interpret cautiously</small>}
-            </article>)}</div>
-            <p className="analysis-explanation">Individual number or color values are not the combined chance of a multi-pick winning. High historical support does not establish a future advantage.</p>
-          </>}
-    </article>
-    {selected && <article className="content-card"><h2>How this market has performed</h2><div className="analysis-metrics"><div><strong>{percent(selected.recentWinRate)}</strong><span>Historical win rate</span></div><div><strong>{selected.wins} / {selected.losses}</strong><span>Wins / losses</span></div><div><strong>{selected.settled}</strong><span>Settled picks in {selected.historyDraws} draws</span></div></div><div className="analysis-results" aria-label="Latest settled results, newest first">{selected.recentResults.map((outcome, index) => <span className={`outcome-badge ${outcome.toLowerCase()}`} key={index}>{outcome}</span>)}</div><p className="analysis-explanation">Newest result first. Skipped picks are excluded from win rate. These results cover published picks, not a replay of the current selection.</p></article>}
-  </section>;
+  const usual = USUAL[market];
+  return <div className="pi-analysis pg">
+    <section aria-label="Current pick">
+      <div className="pi-title">{live && <span className="pi-live">{remaining}s left</span>}<h3>{live ? `Current pick, draw #${payload.drawId}` : 'Current pick'}</h3>
+        <p>{!live ? 'Waiting for the next prediction.' : !selected?.items.length ? 'No active pick for this market on this draw.'
+          : <>Each ring shows how often it went the right way in the last {selected.items[0].sampleSize} finished draws.{usual ? ' The yellow mark is what luck gives.' : ''} It is not the chance of winning the next draw.</>}</p></div>
+      {live && selected?.items.length > 0 && <ul className="pi-picks">{selected.items.map((item, index) => <li key={`${item.value}-${index}`}>
+        <Ring value={item.support === null ? 0 : item.support / 100} mark={usual} label={`${word(item.value)}: ${item.support ?? 'no'}% of ${item.sampleSize} draws`}>
+          {item.type === 'number' ? <span className={`ball-number ball-${item.color}`}>{item.value}</span> : item.type === 'color' ? <span className={`pi-swatch is-${item.color || item.value}`} /> : <span className="pi-word">{item.value}</span>}</Ring>
+        <strong>{item.support === null ? '--' : `${item.support}%`}</strong>
+        <small>{item.type === 'color' && <b>{word(item.value)}. </b>}{item.description}, {item.count} of {item.sampleSize}{item.sampleSize < 20 ? '. Few draws so far' : ''}</small>
+        {item.selected && selected.items.some(other => !other.selected) && <span className="pi-chosen">Our pick</span>}</li>)}</ul>}
+      {live && market === 'rainbow' && <p className="pi-note">A color counts when at least two of the six balls have it.</p>}
+    </section>
+    {form}
+  </div>;
 }

@@ -83,4 +83,16 @@ test('forgot password and contact messages, end to end', { timeout: 60000 }, asy
     assert.equal((await call('/admin/messages', { id, action: 'constructor' }, owner)).status, 400);
     assert.equal((await call('/admin/messages', { id, action: 'delete' }, owner)).body.total, 0);
     assert.equal((await call('/admin/messages', { id, action: 'delete' }, owner)).status, 404);
+
+    // Renewing the same plan early adds to the days left; another plan, or an unticked box, starts today.
+    const approve = async extra => (await call('/admin/approve', { email, access: 'predictions', tier: 'premium', games: ['betzero', 'hilo'], months: 1, ...extra }, owner));
+    const days = result => Math.round((result.body.user.plan.expiresAt - Date.now()) / 86400000);
+    assert.equal(days(await approve()), 30);
+    assert.equal(days(await approve({ games: ['hilo', 'betzero'], durationUnit: 'week' })), 37);
+    assert.equal(days(await approve({ keepDays: false })), 30);
+    assert.equal(days(await approve({ tier: 'elite' })), 30);
+    assert.equal(days(await approve({ tier: 'elite', months: 2 })), 90);
+    const tooLong = await approve({ tier: 'elite', months: 12 });
+    assert.equal(tooLong.status, 400); assert.match(tooLong.body.error, /year ahead/);
+    assert.equal(days(await approve({ tier: 'elite' })), 120, 'a refused renewal changes nothing');
 });

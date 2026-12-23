@@ -58,7 +58,7 @@ export default function PricingPage() {
 
       <section aria-labelledby="approval-title"><div className="cp-head"><div><h2 id="approval-title">How you get a plan</h2><p className="cp-lead">Plans are approved by hand. Payment processing and automatic Telegram invites are not connected yet.</p></div></div>
         <ol className="cp-steps"><li><h3>Create an account</h3><p>It is free. Confirm your email address, then log in.</p></li><li><h3>Contact the owner</h3><p>Say which plan you want and arrange payment.</p></li><li><h3>Get approved</h3><p>Your markets open once the owner approves the plan.</p></li></ol>
-        <p className="cp-note">Monthly plans last 30 days. Weekly Premium is {naira(PERIODS.week.price)} per selected game for 7 days. Elite with extension is monthly only. Prices are in Nigerian naira.</p></section>
+        <p className="cp-note">Monthly plans last 30 days. Weekly Premium is {naira(PERIODS.week.price)} per selected game for 7 days. Elite with extension is monthly only. Renew the same plan early and you keep the days you have left. Prices are in Nigerian naira. Refunds are explained in the <a href="terms.html">terms of service</a>.</p></section>
 
       <aside className="cp-warning" aria-label="Before you choose a plan"><strong>No guaranteed wins</strong><p>Balls49 results are drawn by the game, and no prediction can promise a win. A plan gives you our predictions, not profits. You can see how each game's real win rate compares with random picks on the <a href="time-analysis.html">Time Analysis</a> page. Only bet money you can afford to lose.</p></aside>
     </div>

@@ -1,7 +1,5 @@
-import '../../../balls49-extension/bet49-staking.js';
 import OwnerTools from '../components/OwnerTools';
 import Bet49Pick, { bet49Numbers } from '../components/Bet49Pick';
-import '../../../balls49-extension/tc1-staking.js';
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import PredictionMarketStats from '../components/PredictionMarketStats.jsx';
@@ -11,7 +9,9 @@ import RuleTag from '../components/RuleTag.jsx';
 import './predictions-page.css';
 import '../components/home-hero.css';
 import './pick-stage.css';
-import { OptimizerCall, OptimizerRecord } from '../components/OptimizerCall.jsx';
+import { OptimizerCall, OptimizerRecord, useOptimizerBoard } from '../components/OptimizerCall.jsx';
+import StakeLadder, { RolloverLadder, TryStake } from '../components/StakeLadder.jsx';
+import { stakeLadder } from '../stake-ladder.js';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const CLOCK_API = import.meta.env.VITE_CLOCK_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-clock');
@@ -51,44 +51,12 @@ function formatStake(value) {
 }
 
 function getRecommendedStake(marketId, baseAmount, step, prediction, bet49ProfitMode = 'fixed') {
-  const market = marketId;
-  if (market === 'betzero' && prediction?.predicted?.betzero?.length !== 4) return null;
-
-  const marketStrategies = {
-    betzero: { odds: 1.65 },
-    bet49: { odds: 7.8, bet49: true, count: bet49Numbers(prediction?.predicted?.bet49).length },
-    rainbow: { odds: 1.5 },
-    hilo: { odds: 2, multiplier: 2 },
-    totalColor: { odds: 3.8, costFactor: 3 },
-  };
-  if (market === 'totalColor1') return globalThis.TC1Staking.stakeAtStep(Number(baseAmount), Math.max(1, Number(step) || 1), 'fixed');
-  const strategy = marketStrategies[market];
-  if (!strategy) return null;
-
-  const base = Number(baseAmount);
-  const safeStep = Number.isSafeInteger(Number(step)) ? Math.max(1, Number(step)) : 1;
-  if (!Number.isFinite(base) || base < 0.01) return null;
-  const roundMoney = value => Math.round((value + Number.EPSILON) * 100) / 100;
-  const targetProfit = base * (strategy.odds - 1);
-  let totalCost = 0;
-  let nextStake = base;
-
-  for (let currentStep = 1; currentStep <= safeStep; currentStep += 1) {
-    if (strategy.bet49) {
-      // Bet49 plays one number; older multi-number records get no recommendation.
-      if (strategy.count !== 1) return null;
-      nextStake = globalThis.Bet49Staking.nextStake(base, totalCost, currentStep - 1, bet49ProfitMode);
-    } else if (strategy.multiplier) {
-      nextStake = roundMoney(currentStep === 1 ? base : nextStake * strategy.multiplier);
-    } else if (strategy.costFactor) {
-      nextStake = roundMoney(currentStep === 1 ? base : totalCost / 0.8);
-    } else {
-      nextStake = roundMoney(currentStep === 1 ? base : (totalCost + targetProfit) / (strategy.odds - 1));
-    }
-    if (!Number.isFinite(nextStake)) return null;
-    totalCost += nextStake * (strategy.count || strategy.costFactor || 1);
-  }
-  return nextStake;
+  if (marketId === 'betzero' && prediction?.predicted?.betzero?.length !== 4) return null;
+  // Bet49 plays one number; older multi-number records get no recommendation.
+  if (marketId === 'bet49' && bet49Numbers(prediction?.predicted?.bet49).length !== 1) return null;
+  const safeStep = Math.max(1, Number.isSafeInteger(Number(step)) ? Number(step) : 1);
+  const ladder = stakeLadder(marketId, baseAmount, safeStep, bet49ProfitMode);
+  return ladder.length === safeStep ? ladder[safeStep - 1].stake : null;
 }
 
 function SummaryModelBadge({ label }) {
@@ -155,6 +123,8 @@ export default function PredictionsPage() {
   const [stakePlans, setStakePlans] = useState({});
   const [bet49ProfitMode, setBet49ProfitMode] = useState('fixed');
   const [stakeDrafts, setStakeDrafts] = useState({});
+  const [tryStake, setTryStake] = useState('100');
+  const optimizerRecord = useOptimizerBoard();
   const [stakePlanNotice, setStakePlanNotice] = useState('');
   const [stakePlanError, setStakePlanError] = useState('');
   const [stakePlansLoading, setStakePlansLoading] = useState(false);
@@ -405,16 +375,14 @@ export default function PredictionsPage() {
             </div>
             <div id={`prediction-detail-panel-${activeGame.id}`} className="prediction-detail-panel" role="tabpanel" aria-labelledby={`${activeDetailTab === 'analysis' ? 'analysis' : 'prediction'}-detail-tab-${activeGame.id}`}>
             {activeDetailTab === 'analysis'
-              ? activeGame.id === 'betzeroSingle'
-                ? <p className="prediction-market-description">BetZero Single follows the saved 1-Number BetZero Lab prediction. It skips when no valid Lab prediction is available for this draw.</p>
-                : <PredictionAnalysisPanel market={activeGame.id} hasAccess={activeMarketHasAccess} signedIn={sessionKind === 'account' || sessionKind === 'admin'} />
+              ? <PredictionAnalysisPanel market={activeGame.id} name={activeGame.name} luck={optimizerRecord.luck(activeGame.id)} drawId={clock?.drawId} hasAccess={activeMarketHasAccess} signedIn={sessionKind === 'account' || sessionKind === 'admin'} />
               : <>
             {activeGame.id === 'betzeroSingle'
-              ? <p className="prediction-market-description">BetZero Single is played with rollover stakes, not a stake plan. Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</p>
+              ? <><RolloverLadder luck={optimizerRecord.luck('betzeroSingle')} /><p className="pi-note">BetZero Single is played with rollover stakes, not a stake plan. Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</p></>
               : <section className="prediction-stake-plan" aria-label={`${activeGame.name} personal stake plan`}>
               <div className="prediction-stake-plan-heading"><div><strong>Personal stake plan</strong></div>{stakePlans[activeGame.id]?.locked && <span className="stake-plan-lock-state">Locked</span>}</div>
               {sessionKind !== 'account'
-                ? <p className="stake-plan-message">Sign in to save a personal base stake and track this market’s steps.</p>
+                ? <><p className="stake-plan-message">{sessionKind === 'admin' ? 'Members save their own base stake here. Try any amount below.' : 'Sign in to save your base stake and follow your step. Try any amount below.'}</p><TryStake value={tryStake} onChange={setTryStake} /></>
                 : !activeMarketHasAccess
                   ? <p className="stake-plan-message">Your plan needs access to this market before a personal stake plan can be set.</p>
                   : stakePlansLoading
@@ -434,11 +402,13 @@ export default function PredictionsPage() {
                         <input id={`stake-base-${activeGame.id}`} type="number" min="0.01" max="1000000000" step="0.01" inputMode="decimal" value={stakeDrafts[activeGame.id] ?? stakePlans[activeGame.id]?.baseAmount ?? ''} onChange={event => setStakeDrafts(current => ({ ...current, [activeGame.id]: event.target.value }))} placeholder="Enter your base stake" required />
                         <button className="btn btn-primary" type="submit" disabled={savingStakePlan}>{savingStakePlan ? 'Saving…' : 'Lock base stake'}</button>
                       </form>}
+              <StakeLadder market={activeGame.id} base={sessionKind !== 'account' ? tryStake : stakeDrafts[activeGame.id] && !stakePlans[activeGame.id]?.locked ? stakeDrafts[activeGame.id] : stakePlans[activeGame.id]?.baseAmount ?? 100}
+                step={stakePlans[activeGame.id]?.locked ? stakePlans[activeGame.id].step : null} profitMode={bet49ProfitMode} luck={optimizerRecord.luck(activeGame.id)} worst={activeMarketReveal ? activeMarketPrediction.marketStats?.maxLosingStreak : null} />
               {activeGame.id === 'totalColor1' && <p className="stake-plan-disclaimer">Fixed-profit estimate at 3.80 odds, rounded up to whole naira. Both recovery modes are available in the calculator and extension settings.</p>}
               {stakePlanError && sessionKind === 'account' && <p className="stake-plan-error" role="alert">{stakePlanError}</p>}
               {stakePlanNotice && <p className="stake-plan-notice" role="status">{stakePlanNotice}</p>}
               {activeGame.id === 'bet49' && <label>Estimate profit mode<select value={bet49ProfitMode} onChange={e=>setBet49ProfitMode(e.target.value)}><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select><small>Preview only. Choose the execution mode separately in Automation or the extension. Accumulating mode applies to single-number predictions.</small></label>}
-              <p className="stake-plan-disclaimer">A loss advances this market’s step; a win returns it to Step 1. Skips do not change the step. Stakes are estimates only and do not place bets. Bet49 estimates assume the current number count at every step; actual recovery costs can differ when that count changes.</p>
+              <p className="stake-plan-disclaimer">Skipped draws do not change your step. These are estimates and do not place bets.</p>
             </section>}
             <div className="prediction-card-meta">
             {activeMarketReveal && <SummaryModelBadge label={activeMarketPrediction.summaryLabel} />}
@@ -461,7 +431,7 @@ export default function PredictionsPage() {
 
       <details className="owner-tools-disclosure"><summary>Site owner tools</summary><OwnerTools games={games} onSession={(kind, plan) => { setSessionKind(kind); setPreviewPlan(plan || null); if (kind !== 'account') setAccountPlan(null); }} /></details>
 
-      <OptimizerRecord markets={games} />
+      <OptimizerRecord markets={games} active={activeGame.id} record={optimizerRecord} />
 
       <aside className="prediction-responsibility"><strong>Predictions are uncertain.</strong> Review the public track record, make your own decisions, and bet responsibly.</aside>
       </div>

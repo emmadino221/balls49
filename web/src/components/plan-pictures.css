@@ -1,0 +1,52 @@
+/* The game plan as pictures, in a pop-up. */
+.pp-dialog { width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 10px; color: var(--ink); background: var(--surface); }
+.pp-dialog::backdrop { background: rgba(3, 8, 6, .66); }
+.pp-body { display: grid; gap: 22px; padding: 24px; }
+.pp-body > * { min-width: 0; }
+.pp-body header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.site.site.site.cinematic-site .app-main-content .pp-body h2 { margin: 0; font-size: 20px; }
+.site .pp-body .pp-close { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 6px; color: var(--ink); background: none; cursor: pointer; }
+.site .pp-body .pp-close:hover { background: var(--surface-soft); }
+.pp-body svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pp-close svg { width: 22px; height: 22px; }
+.pp-body nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.site .pp-body nav button { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0 0 8px; border: 0; border-bottom: 4px solid var(--line); border-radius: 0; color: var(--text-secondary); background: none; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.pp-body nav span { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: var(--surface-soft); font-weight: 800; }
+.site .pp-body nav .is-done { border-color: #11773f; }
+.site .pp-body nav [aria-current] { border-color: #ffd23f; color: var(--ink); }
+.pp-body nav [aria-current] span { color: #1d1a05; background: #ffd23f; }
+.pp-body button:focus-visible { outline: 3px solid var(--focus, var(--green-bright)); outline-offset: 2px; }
+
+.pp-scene { display: grid; grid-template-rows: auto 1fr auto; gap: 22px; min-height: 330px; text-align: center; }
+.site.site.site.cinematic-site .app-main-content .pp-scene h3 { margin: 0; font-size: clamp(22px, 4vw, 28px); line-height: 1.2; text-wrap: balance; }
+.site .pp-scene > p { max-width: 46ch; min-height: 3em; margin: 0 auto; color: var(--text-secondary); font-size: 17px; line-height: 1.5; text-wrap: balance; }
+.site .pp-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; text-align: center; }
+
+.pp-draws { display: flex; align-items: start; justify-content: center; align-self: center; margin: 0; padding: 0; list-style: none; }
+.pp-draws li { position: relative; display: grid; flex: 0 1 104px; justify-items: center; gap: 3px; min-width: 0; color: var(--text-secondary); font-size: clamp(12px, 2.4vw, 15px); line-height: 1.25; animation: pp-in .3s calc(var(--turn) * .12s) backwards; }
+.pp-draws li + li::before { position: absolute; top: calc(min(64px, 11.5vw) / 2 - 1px); right: 50%; width: 100%; height: 3px; background: var(--line); content: ''; }
+.pp-draws svg { position: relative; z-index: 1; width: min(64px, 11.5vw); height: min(64px, 11.5vw); margin-bottom: 5px; padding: min(12px, 2vw); border: 3px solid; border-radius: 50%; background: var(--surface); }
+.pp-draws .is-win svg { color: var(--win); }
+.pp-draws .is-loss svg { color: var(--loss); }
+.pp-draws .is-lost svg { border-color: #c62f27; color: #fff; background: #c62f27; }
+.pp-draws .is-pause svg { border-color: var(--ink); color: var(--surface); background: var(--ink); }
+.pp-draws .is-bet svg { border-color: #ffd23f; color: #1d1a05; background: #ffd23f; box-shadow: 0 0 0 5px color-mix(in srgb, #ffd23f 30%, transparent); }
+.pp-draws :is(.is-bet, .is-lost, .is-pause) { color: var(--ink); }
+.pp-draws span { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.pp-stakes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 72px); justify-content: center; gap: clamp(3px, 1vw, 10px); height: 190px; margin: 0; padding: 0; list-style: none; }
+.pp-stakes li { position: relative; font-variant-numeric: tabular-nums; animation: pp-in .3s calc(var(--turn) * .07s) backwards; }
+.pp-stakes li > * { position: absolute; right: 0; left: 0; text-align: center; }
+.pp-stakes i { bottom: 28px; height: calc((100% - 52px) * var(--share)); border-radius: 5px 5px 0 0; background: #ffd23f; }
+.site:not(.dark-theme) .pp-stakes i { background: #e9b400; }
+.pp-stakes span { bottom: calc(31px + (100% - 52px) * var(--share)); margin-inline: -6px; font-size: clamp(11px, 2vw, 14px); font-weight: 700; }
+.pp-stakes b { bottom: 0; color: var(--text-secondary); font-size: 15px; }
+
+.pp-body footer { display: flex; justify-content: space-between; gap: 12px; }
+.pp-body footer .btn { min-width: 120px; }
+.site .pp-body footer .btn:disabled { opacity: .4; cursor: default; }
+.site.site.site.cinematic-site .app-main-content .pp-next { border-color: transparent; color: #1d1a05; background: #ffd23f; }
+.site.site.site.cinematic-site .app-main-content .pp-next:hover { background: #ffdc66; }
+@keyframes pp-in { from { opacity: 0; transform: scale(.7); } }
+@media (max-width: 600px) { .pp-body { gap: 18px; padding: 18px 16px; } .pp-scene { min-height: 310px; } .site .pp-scene > p { font-size: 16px; } .pp-body footer .btn { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .pp-draws li, .pp-stakes li { animation: none; } }

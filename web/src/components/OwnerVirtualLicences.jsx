@@ -10,6 +10,7 @@ export default function OwnerVirtualLicences({ users = [] }) {
   const [months, setMonths] = useState('1');
   const [issued, setIssued] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [keepDays, setKeepDays] = useState(true);
   const [notice, setNotice] = useState('');
 
   async function load() {
@@ -17,18 +18,20 @@ export default function OwnerVirtualLicences({ users = [] }) {
     catch (error) { setNotice(error.message); }
   }
   useEffect(() => { load(); }, []);
+  const active = licences?.find(l => l.email === email.trim().toLowerCase() && l.status === 'active');
 
   async function issue(event) {
     event.preventDefault();
     setIssued(null);
     const target = email.trim().toLowerCase();
     const renewing = licences?.some(l => l.email === target && l.status !== 'revoked');
-    if (!window.confirm(`${renewing ? 'Renew' : 'Issue'} a virtual football licence for ${target} for ${months} ${months === '1' ? 'month' : 'months'}, starting today?${renewing ? ' Their key stays the same.' : ''} Have you confirmed this person through a contact you already trust?`)) return;
+    if (!window.confirm(`${renewing ? 'Renew' : 'Issue'} a virtual football licence for ${target} for ${months} ${months === '1' ? 'month' : 'months'}, ${active && keepDays ? `added after ${date(active.expiresAt)}` : 'starting today'}?${renewing ? ' Their key stays the same.' : ''} Have you confirmed this person through a contact you already trust?`)) return;
     setBusy(true); setNotice('');
     try {
-      const result = await apiRequest('/admin/virtual-licence', { method: 'POST', body: JSON.stringify({ action: 'issue', email: target, months, identityConfirmed: true }) });
+      const result = await apiRequest('/admin/virtual-licence', { method: 'POST', body: JSON.stringify({ action: 'issue', email: target, months, keepDays, identityConfirmed: true }) });
       setIssued(result);
       setNotice(`${result.email}: virtual football licence active until ${date(result.expiresAt)}.`);
+      setEmail(''); setKeepDays(true);   // a second press must not add the days twice
       await load();
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
@@ -49,7 +52,8 @@ export default function OwnerVirtualLicences({ users = [] }) {
       <label className="owner-full">Registered email<input type="email" list="owner-virtual-emails" value={email} onChange={e => setEmail(e.target.value)} placeholder="user@example.com" required /></label>
       <datalist id="owner-virtual-emails">{users.map(u => <option key={u.email} value={u.email} />)}</datalist>
       <label>Duration<select value={months} onChange={e => setMonths(e.target.value)}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1} {i === 0 ? 'month' : 'months'} ({(i + 1) * 30} days)</option>)}</select></label>
-      <div className="owner-form-footer owner-full"><span>The licence starts today. Renewing keeps the member's key.</span><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Issue licence'}</button></div>
+      {active && <label className="owner-keep-days owner-full"><input type="checkbox" checked={keepDays} onChange={e => setKeepDays(e.target.checked)} /><span>Keep the days they have left (until {date(active.expiresAt)})</span></label>}
+      <div className="owner-form-footer owner-full"><span>{active && keepDays ? 'The new days are added after the days left.' : 'The licence starts today.'} Renewing keeps the member's key.</span><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Issue licence'}</button></div>
     </form>
     {issued && <div className="owner-issued-key auth-form"><label>Virtual football licence key for {issued.email}<input readOnly value={issued.key} onFocus={e => e.target.select()} /></label>
       <small>Share privately. The member enters it in the virtual football extension popup.</small>

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import '../../../balls49-extension/bet49-staking.js';
+import { ECONOMICS, planRows } from '../plan-pictures.js';
 import { GameTabs } from './PageBand.jsx';
+import PlanPictures from './PlanPictures.jsx';
 
-const ECONOMICS = { betzero: [1.65, 1], rainbow: [1.5, 1], hilo: [2, 1], totalColor: [3.8, 3], totalColor1: [3.8, 1], bet49: [7.8, 1] };
 const money = n => `NGN ${n.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const rate = n => n == null ? '--' : `${n}%`;
 
 export default function GameplayPlan({ markets, game, onGameChange, base, onBaseChange, automationWindow, automationDisabled }) {
-  const [bet49ProfitMode, setBet49ProfitMode] = useState('fixed');
+  const [bet49ProfitMode, setBet49ProfitMode] = useState('fixed'), [pictures, setPictures] = useState(false);
   const market = markets.find(m => m.key === game);
   if (!market) return null;
   const plan = market.gameplay, economics = ECONOMICS[game];
@@ -16,20 +16,13 @@ export default function GameplayPlan({ markets, game, onGameChange, base, onBase
   const hasRule = Number.isInteger(plan?.waitLosses);
   const worst = hasRule ? Math.max(plan.training.worstPlayedRun, plan.validation.worstPlayedRun) : 0;
   // One extra attempt after the observed recovery run. This is a display bound, not a risk guarantee.
-  const steps = Math.min(12, worst + 1), rows = [];
-  if (validBase && economics && hasRule) {
-    const [odds, count] = economics, target = Number(base) * (odds - count);
-    let lost = 0;
-    for (let i = 0; i < steps; i++) {
-      const stake = game === 'bet49' ? globalThis.Bet49Staking.nextStake(Number(base), lost, i, bet49ProfitMode) : i === 0 ? Number(base) : Math.ceil((lost + target) / (odds - count));
-      const total = stake * count;
-      lost += total;
-      rows.push({ step: i + 1, stake, total, reserve: lost });
-    }
-  }
+  const steps = Math.min(12, worst + 1), ready = validBase && economics && hasRule;
+  const rows = ready ? planRows(game, base, steps, bet49ProfitMode) : [];
   const biggest = rows.at(-1)?.total || 1;
   return <section className="gameplan" aria-labelledby="gameplan-title">
-    <div className="cp-head"><div><h2 id="gameplan-title">Game plan</h2><p className="cp-lead"><strong className={supported ? 'cp-win' : undefined}>{supported ? 'History-based plan to review.' : plan?.status === 'weaker' ? 'This plan did not improve newer results.' : 'More results needed.'}</strong>{!supported && ' Observe longer. Any plan below is an illustration only.'}</p></div></div>
+    <div className="cp-head"><div><h2 id="gameplan-title">Game plan</h2><p className="cp-lead"><strong className={supported ? 'cp-win' : undefined}>{supported ? 'History-based plan to review.' : plan?.status === 'weaker' ? 'This plan did not improve newer results.' : 'More results needed.'}</strong>{!supported && ' Observe longer. Any plan below is an illustration only.'}</p></div>
+      {ready && <button type="button" className="btn cp-btn-main" onClick={() => setPictures(true)}>Show me in pictures</button>}</div>
+    {ready && pictures && <PlanPictures name={market.name} plan={plan} rows={rows} path={planRows(game, base, plan.pauseLosses + 1, bet49ProfitMode).map(row => row.total)} supported={supported} onClose={() => setPictures(false)} />}
     <GameTabs items={markets.map(m => [m.key, m.name])} value={game} onChange={onGameChange} />
     {hasRule && <ol className="cp-steps gameplan-rules">
       <li><h3>Enter</h3><strong>{plan.waitLosses ? `After ${plan.waitLosses} losses in a row` : 'After a result wins'}</strong><p>Count from a fresh win. Play the next available pick. Entry step: {plan.waitLosses + 1}.</p></li>

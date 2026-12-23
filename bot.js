@@ -37,6 +37,7 @@ const { createSiteWatchdog } = require('./site-watchdog');
 const { createSupportMessages } = require('./support-messages');
 const { createPasswordReset } = require('./password-reset');
 const betInFlight = require('./bet-in-flight');
+const planRenewal = require('./plan-renewal');
 ﻿'use strict';
 
 const https = require('https');
@@ -5072,7 +5073,7 @@ async function handleHttpRequest(req, res) {
             if (user.emailVerified !== true && data.identityConfirmed !== true) {
                 return sendJson(res, 400, { error: 'Confirm this person through a known contact method before issuing a licence.' });
             }
-            return sendJson(res, 200, { email, ...await virtualAutomation.issueLicence(email, data.months) });
+            return sendJson(res, 200, { email, ...await virtualAutomation.issueLicence(email, data.months, data.keepDays !== false) });
         } catch (error) { return sendJson(res, error.status || 400, { error: error.status ? error.message : 'Invalid licence request.' }); }
     }
 
@@ -5099,12 +5100,16 @@ async function handleHttpRequest(req, res) {
             }
             if (access !== 'extension' && !['trial', 'premium', 'elite'].includes(tier)) return sendJson(res, 400, { error: 'Choose Trial, Premium, or Elite.' });
             if (access !== 'extension' && tier === 'premium' && !games.length) return sendJson(res, 400, { error: 'Select at least one Premium game.' });
-            const expiresAt = Date.now() + (durationUnit === 'week' ? 7 : months * 30) * 86400000;
+            // Renewing early keeps the days left, unless the owner unticked it. A different plan starts today.
+            const days = durationUnit === 'week' ? 7 : months * 30, keepDays = data.keepDays !== false;
+            const expiresAt = access === 'extension' ? null
+                : planRenewal.endsAt(user.expiresAt, days, { keep: keepDays && planRenewal.samePlan(user.plan, tier, games) });
+            const extensionExpiresAt = access === 'predictions' ? null : planRenewal.endsAt(user.extensionExpiresAt, days, { keep: keepDays });
             let extensionKey;
             if (access !== 'predictions') {
-                try { extensionKey = (await automationBridge.subscription(email, expiresAt)).key; }
+                try { extensionKey = (await automationBridge.subscription(email, extensionExpiresAt)).key; }
                 catch (error) { return sendJson(res, 503, { error: error.message }); }
-                user.extensionExpiresAt = expiresAt;
+                user.extensionExpiresAt = extensionExpiresAt;
             }
             user.emailVerified = true;
             if (access !== 'extension') {
@@ -5119,7 +5124,7 @@ async function handleHttpRequest(req, res) {
             }
             saveSiteUser(user);
             return sendJson(res, 200, { ok: true, extensionKey, user: { email, plan: user.plan, extensionExpiresAt: user.extensionExpiresAt || null } });
-        } catch { return sendJson(res, 400, { error: 'Invalid approval request.' }); }
+        } catch (error) { return sendJson(res, 400, { error: error.status ? error.message : 'Invalid approval request.' }); }
     }
 
     if (parsedUrl.pathname === '/admin/preview' && req.method === 'POST') {

@@ -98,6 +98,10 @@ test('the owner issues, renews and revokes licences; members see only their own 
     const renewed = await automation.issueLicence('m@example.test', 3);
     assert.equal(renewed.key, first.key);
     assert.ok(renewed.expiresAt > first.expiresAt);
+    const daysLeft = Math.round((renewed.expiresAt - Date.now()) / 86400000);
+    assert.equal(daysLeft, 120, 'the 30 days left are kept');
+    await assert.rejects(automation.issueLicence('m@example.test', 12), /year ahead/);
+    assert.equal(Math.round(((await automation.issueLicence('m@example.test', 1, false)).expiresAt - Date.now()) / 86400000), 30, 'the owner can start it today');
     assert.deepEqual(automation.licences().map(l => [l.email, l.status, l.keyHint]), [['m@example.test', 'active', first.key.slice(-4)]]);
 
     // Revocation reaches the service, unlinks the dashboard and hides the key.
