@@ -35,6 +35,7 @@ export default function LoginPage() {
       <PasswordInput id="login-password" name="password" placeholder="Enter your password" autoComplete="current-password" required />
       <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Log in'}</button>
       {message && <p className="auth-feedback" role="alert">{message}</p>}
+      <p className="auth-password-hint"><a href="reset-password.html">Forgot password?</a></p>
       <p className="auth-password-hint">Need to verify your email? <a href="verify-email.html">Enter or request a code</a>.</p>
     </form>
   </AuthLayout>;

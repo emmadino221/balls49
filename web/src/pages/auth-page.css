@@ -50,3 +50,4 @@
   .auth-card { padding: 26px 20px 22px; }
   .auth-stage .hero-board { -webkit-mask-image: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)); mask-image: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)); }
 }
+.site.site.cinematic-site .auth-card .auth-text-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

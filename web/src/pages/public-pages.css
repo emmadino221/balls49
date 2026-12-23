@@ -15,6 +15,10 @@
 .contact-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
 .contact-message { grid-column: 1 / -1; }
 .contact-fields .btn { min-height: 50px; justify-self: start; padding-inline: 28px; font-size: 16px; }
+.contact-again { margin-top: 20px; }
+.contact-fields :is(.contact-error, .contact-keep) { margin: 0; font-size: 15px; }
+.contact-error { padding: 12px 14px; border: 1px solid var(--loss); border-radius: 6px; color: var(--ink); }
+.contact-keep { color: var(--muted); }
 .contact-help > p { margin: 0; color: var(--text-secondary); font-size: 16px; }
 .contact-help ul { margin: 14px 0 0; padding: 0; list-style: none; }
 .contact-help li { border-top: 1px solid var(--line); }

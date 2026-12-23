@@ -126,3 +126,7 @@
 
 /* AI assistant section */
 .owner-assistant-switch { margin: 4px 0 24px; }
+.owner-console .owner-messages { margin-top: 18px; }
+.owner-console .owner-messages h4 { margin: 0 0 4px; }
+.owner-console .owner-messages p { margin: 14px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.owner-console .owner-messages .owner-account-actions { flex-wrap: wrap; justify-content: flex-start; }

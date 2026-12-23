@@ -73,6 +73,13 @@ function createSiteEmail(db, { apiKey, from, publicUrl }) {
             `Welcome, ${name}!\nYour email is verified and your account is ready.\nView your account: ${url}\nPremium and Elite plans still require owner approval.`,
             `<div style="font-family:Arial,sans-serif;max-width:520px;padding:28px;background:#f3f8f5;color:#173a2b;border-radius:18px"><h2>Welcome to Emmy-Bet</h2><p>Hi ${escapeHtml(name)}, your email is verified and your account is ready.</p><p><a href="${escapeHtml(url)}">View your account</a></p><p>Premium and Elite plans still require owner approval.</p></div>`);
     }
+    async function passwordReset(email, name, token) {
+        const url = new URL('/reset-password.html', publicUrl);
+        url.hash = token;
+        await send(email, 'Choose a new Emmy-Bet password',
+            `Hi ${name},\n\nOpen this link to choose a new password. It works once, for 30 minutes.\n${url}\n\nIf you did not ask for this, ignore this email. Your password stays the same. Never share this link.`,
+            `<div style="font-family:Arial,sans-serif;max-width:520px;padding:28px;background:#f3f8f5;color:#173a2b;border-radius:18px"><h2>Choose a new password</h2><p>Hi ${escapeHtml(name)},</p><p><a href="${escapeHtml(url.toString())}">Choose a new password</a></p><p>The link works once, for 30 minutes.</p><p>If you did not ask for this, ignore this email. Your password stays the same. Never share this link.</p></div>`);
+    }
     async function report(to, r, id) {
         const money = value => value == null ? 'Not available' : `NGN ${Number(value).toLocaleString('en-NG')}`;
         const lines = [
@@ -92,6 +99,6 @@ function createSiteEmail(db, { apiKey, from, publicUrl }) {
         await send(to, 'Your Emmy-Bet automation progress', lines.join('\n'),
             `<div style="font-family:Arial,sans-serif;max-width:560px">${lines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}</div>`, `automation-report-${id}`);
     }
-    return { issue, read, check, consume, welcome, report, configured: !!(apiKey && from), pending: email => byEmail.get(email) };
+    return { issue, read, check, consume, welcome, passwordReset, report, configured: !!(apiKey && from), pending: email => byEmail.get(email) };
 }
 module.exports = { createSiteEmail };

@@ -4,6 +4,7 @@ import AutomationPage from './pages/AutomationPage.jsx';
 import PrivacyPage from './pages/PrivacyPage.jsx';
 import TermsPage from './pages/TermsPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import FootballPage from './pages/FootballPage.jsx';
 import VirtualFootballPage from './pages/VirtualFootballPage.jsx';
 import VirtualAutomationPage from './pages/VirtualAutomationPage.jsx';
@@ -56,6 +57,7 @@ export function getPageName() {
   if (route === 'contact.html') return 'contact';
   if (route === 'login.html') return 'login';
   if (route === 'verify-email.html') return 'verify-email';
+  if (route === 'reset-password.html') return 'reset-password';
   if (route === 'signup.html') return 'signup';
   if (route === 'account.html') return 'account';
   if (route === 'analysis.html') return 'analysis';
@@ -98,6 +100,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'contact') return <ContactPage />;
   if (page === 'login') return <LoginPage />;
   if (page === 'verify-email') return <VerifyEmailPage />;
+  if (page === 'reset-password') return <ResetPasswordPage />;
   if (page === 'signup') return <SignupPage />;
   return <HomePage />;
 }

@@ -19,7 +19,7 @@ function worker() {
         automationStrategy: { warningOnly: s => s.warningOnly === true },
         bet49Numbers: require('./bet49').bet49Numbers,
         sendPersonalDM: async (chat, text) => { sent.push(text); },
-        JSON
+        betInFlight: require('./bet-in-flight'), JSON
     });
     vm.runInContext(['getBetPayloadExposure', 'enforceSessionLimits', 'haltForDailyLossLimit', 'snapshotSession'].map(fn).join('\n'), context);
     return { context, sent };

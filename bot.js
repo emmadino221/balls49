@@ -33,6 +33,10 @@ const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
 const { createPredictionWatchdog } = require('./prediction-watchdog');
+const { createSiteWatchdog } = require('./site-watchdog');
+const { createSupportMessages } = require('./support-messages');
+const { createPasswordReset } = require('./password-reset');
+const betInFlight = require('./bet-in-flight');
 ﻿'use strict';
 
 const https = require('https');
@@ -132,6 +136,9 @@ const timeHistory = createTimeHistory(siteDb);
 const lossReview = createLossReview(siteDb);
 // Each member's own betting journal.
 const tradeJournal = createTradeJournal(siteDb);
+// Messages from the Contact page, and "Forgot password?" links.
+const supportMessages = createSupportMessages(siteDb);
+const passwordReset = createPasswordReset(siteDb);
 let timeHistoryBackfilled = false;
 function publicOutcomes(p) {
     return { betzero: p.result?.betzero || 'SKIP', bet49: p.result?.bet49 || 'SKIP',
@@ -242,18 +249,23 @@ const siteSessions = {
 };
 siteDb.prepare('DELETE FROM site_sessions WHERE expires_at <= ?').run(Date.now());
 const siteAuthRateLimits = new Map();
+let lastContactAlertAt = 0;
 const siteMarkets = ['betzero', 'bet49', 'rainbow', 'totalColor', 'totalColor1', 'hilo'];
 // Public hosting should expose only the account and read-only website API routes.
 const SITE_PUBLIC_MODE = process.env.SITE_PUBLIC_MODE === 'true';
+// The owner's own Telegram chat, for alerts about the service.
+const OWNER_ALERT_CHAT_ID = String(process.env.TELEGRAM_ALERT_CHAT_ID || process.env.TELEGRAM_OWNER_CHAT_ID || '').trim();
+const sendOwnerAlert = async text => TOKEN && OWNER_ALERT_CHAT_ID ? sendTelegramToChat(OWNER_ALERT_CHAT_ID, 'owner alert', text) : false;
+// Worker only: message the owner when the website has not accepted an update for SITE_DOWN_ALERT_MINUTES (default 5).
+const siteWatchdog = SITE_PUBLIC_MODE ? null : createSiteWatchdog({ minutes: process.env.SITE_DOWN_ALERT_MINUTES, send: sendOwnerAlert });
 // Website only: message the owner on Telegram when no new prediction arrives from the worker for
 // PREDICTION_STALL_ALERT_MINUTES (default 10), and again when predictions come back.
 const predictionWatchdog = (() => {
     if (!SITE_PUBLIC_MODE) return null;
-    const chatId = String(process.env.TELEGRAM_ALERT_CHAT_ID || process.env.TELEGRAM_OWNER_CHAT_ID || '').trim();
-    if (!TOKEN || !chatId) console.warn('[PredictionWatchdog] TELEGRAM_BOT_TOKEN or TELEGRAM_OWNER_CHAT_ID is not set; stalls are only logged.');
+    if (!TOKEN || !OWNER_ALERT_CHAT_ID) console.warn('[PredictionWatchdog] TELEGRAM_BOT_TOKEN or TELEGRAM_OWNER_CHAT_ID is not set; stalls are only logged.');
     const watchdog = createPredictionWatchdog({
         minutes: process.env.PREDICTION_STALL_ALERT_MINUTES,
-        send: text => TOKEN && chatId ? sendTelegramToChat(chatId, 'owner alert', text) : false
+        send: sendOwnerAlert
     });
     setInterval(() => watchdog.check(), 60000).unref();
     return watchdog;
@@ -324,6 +336,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
     'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
+    'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
@@ -944,6 +957,7 @@ function snapshotSession(session) {
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
         lastBetDetails: session.lastBetDetails,
+        betInFlight: betInFlight.snapshot(session),
         balanceVerification: {
             ...session.balanceVerification,
             pendingWinSync: false,
@@ -1002,7 +1016,7 @@ function restoreSession(session, clientId) {
         ['current', 'alternative'].includes(saved.config?.strategyFilters?.[key]) ? saved.config.strategyFilters[key] : 'follow']));
     session.lastBetDrawId = saved.lastBetDrawId || null;
     session.lastBetDetails = saved.lastBetDetails || null;
-    session.pendingBetPayload = null;
+    betInFlight.restore(session, saved.betInFlight);
     session.failedBetRecovery = null;
 }
 
@@ -1426,6 +1440,8 @@ async function publishPredictionSnapshotOnce() {
                     if (responseBody.length < 8192) responseBody += chunk.slice(0, 8192 - responseBody.length);
                 });
                 response.on('end', () => {
+                    // Any answer from the website itself means it is up; 5xx is the proxy or a crash.
+                    siteWatchdog?.note(response.statusCode < 500);
                     if (response.statusCode >= 200 && response.statusCode < 300) {
                         try { syncMarketStatsReset(JSON.parse(responseBody).marketStatsResetAt); } catch { /* Retry synchronization on the next snapshot. */ }
                         for (const [drawId, recordHash] of batchHistoryHashes) lastPublishedHistoryHashes.set(drawId, recordHash);
@@ -1439,6 +1455,7 @@ async function publishPredictionSnapshotOnce() {
             request.setTimeout(10000, () => request.destroy(new Error('Prediction feed request timed out')));
             request.on('error', error => {
                 console.error(`[PredictionFeed] Publish failed (${error.code || 'network error'}).`);
+                siteWatchdog?.note(false);
                 resolve(false);
             });
             request.end(body);
@@ -4519,6 +4536,84 @@ async function handleHttpRequest(req, res) {
         } catch { return sendJson(res, 400, { error: 'Invalid login request.' }); }
     }
 
+    // "Forgot password?": emails a link that works once. The answer is the same whether or not the
+    // account exists, and it does not wait for the email, so it does not reveal who has an account.
+    if (parsedUrl.pathname === '/auth/forgot-password' && req.method === 'POST') {
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+        const email = String(data?.email || '').trim().toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return sendJson(res, 400, { error: 'Enter a valid email address.' });
+        if (!siteEmail.configured) return sendJson(res, 503, { error: 'We cannot send emails right now. Please contact support.' });
+        if (!allowSiteAuthAttempt(req, res, [
+            { scope: 'forgot-ip', limit: 20, windowMs: 60 * 60 * 1000 },
+            { scope: 'forgot-email', identity: email, limit: 3, windowMs: 60 * 60 * 1000 }
+        ])) return;
+        const user = getSiteUser(email);
+        if (user && user.emailVerified !== false) {
+            siteEmail.passwordReset(email, user.name || 'there', passwordReset.issue(email))
+                .catch(() => console.error('[SiteEmail] Password reset email delivery failed.'));
+        }
+        return sendJson(res, 200, { message: 'If this email has an account, a link to choose a new password is on its way. It works for 30 minutes.' });
+    }
+
+    if (parsedUrl.pathname === '/auth/reset-password' && req.method === 'POST') {
+        if (!allowSiteAuthAttempt(req, res, [{ scope: 'reset-ip', limit: 20, windowMs: 60 * 60 * 1000 }])) return;
+        const oldLink = 'This link has expired or was already used. Ask for a new one.';
+        try {
+            const data = await readRequestJson(req);
+            const password = String(data.password || ''), token = String(data.token || '');
+            if (password.length < 10 || password.length > 1024) return sendJson(res, 400, { error: 'Choose a password between 10 and 1024 characters.' });
+            if (!passwordReset.email(token)) return sendJson(res, 400, { error: oldLink });
+            const salt = crypto.randomBytes(16).toString('hex');
+            const passwordHash = await new Promise((resolve, reject) => crypto.scrypt(password, salt, 64,
+                (error, key) => error ? reject(error) : resolve(key.toString('hex'))));
+            siteDb.exec('BEGIN IMMEDIATE');
+            try {
+                // Read again after hashing: another request may have used or replaced this link.
+                const email = passwordReset.email(token), user = email && getSiteUser(email);
+                if (!user) { siteDb.exec('ROLLBACK'); return sendJson(res, 400, { error: oldLink }); }
+                saveSiteUser({ ...user, salt, passwordHash });
+                passwordReset.forget(email);
+                // Signs out every device, in case someone else knew the old password.
+                siteDb.prepare("DELETE FROM site_sessions WHERE json_extract(session_json, '$.email') = ? AND COALESCE(json_extract(session_json, '$.admin'), 0) = 0").run(email);
+                siteDb.exec('COMMIT');
+                siteAuthRateLimits.delete(`login-email:${email}`);
+            } catch (error) { siteDb.exec('ROLLBACK'); throw error; }
+            return sendJson(res, 200, { ok: true });
+        } catch (error) {
+            console.error('[SiteAuth] Password reset failed:', error.message);
+            return sendJson(res, 500, { error: 'Your password could not be changed. Please try again.' });
+        }
+    }
+
+    // Contact page. The owner gets a Telegram note without the sender's details, and reads it in Owner Tools.
+    if (parsedUrl.pathname === '/public-contact' && req.method === 'POST') {
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The message could not be read.' }); }
+        if (!allowSiteAuthAttempt(req, res, [{ scope: 'contact-ip', limit: 10, windowMs: 60 * 60 * 1000 }])) return;
+        try {
+            const saved = supportMessages.add(data);
+            if (!saved.repeated && Date.now() - lastContactAlertAt > 10 * 60000) {
+                lastContactAlertAt = Date.now();
+                sendOwnerAlert('✉️ <b>New support message</b>\nOpen Messages in Owner Tools on the website to read it.').catch(() => {});
+            }
+            return sendJson(res, 201, { ok: true });
+        } catch (error) {
+            if (!error.status) console.error('[Contact] Message could not be saved:', error.message);
+            return sendJson(res, error.status || 500, { error: error.status ? error.message : 'Your message could not be sent. Please try again.' });
+        }
+    }
+    if (parsedUrl.pathname === '/admin/messages') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        try {
+            if (req.method === 'POST') {
+                const data = await readRequestJson(req);
+                supportMessages.change(String(data.id || ''), String(data.action || ''));
+            }
+            return sendJson(res, 200, supportMessages.list());
+        } catch (error) { return sendJson(res, error.status || 400, { error: error.status ? error.message : 'The messages could not be updated.' }); }
+    }
+
     if (parsedUrl.pathname === '/auth/me' && req.method === 'GET') {
         const session = siteSession(req);
         if (!session || session.admin) return sendJson(res, 401, { error: 'Sign in to view your plan.' });
@@ -4920,6 +5015,8 @@ async function handleHttpRequest(req, res) {
             try {
                 siteDb.prepare("DELETE FROM site_sessions WHERE json_extract(session_json, '$.email') = ? AND COALESCE(json_extract(session_json, '$.admin'), 0) = 0").run(email);
                 deleteEmailVerificationStatement.run(email);
+                passwordReset.forget(email);
+                supportMessages.forget(email);
                 siteDb.prepare('DELETE FROM site_automation_reports WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_automation_links WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_virtual_automation_links WHERE account = ?').run(email);

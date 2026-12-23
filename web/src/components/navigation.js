@@ -62,6 +62,7 @@ const pageTitles = {
   suggestions: 'Strategy Suggestions',
   terms: 'Terms of Service',
   'verify-email': 'Verify email',
+  'reset-password': 'Reset password',
   'virtual-football': 'Virtual Football',
   'virtual-results': 'Virtual football results',
   'virtual-automation': 'Virtual automation',
