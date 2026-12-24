@@ -56,13 +56,29 @@ test('colour totals use the last 100 draws of the day', () => {
 
 test('refuses rather than guesses when history is incomplete', () => {
     assert.equal(fromDraws([draw(100, RED, -40), draw(101, RED, 10)], 103).reason, 'SOURCE_DRAW_MISSING');
-    assert.equal(fromDraws([draw(100, RED, -40), draw(101, RED, 10), draw(103, RED, 110)], 104).reason, 'MISSING_DRAWS');
-    // Collector history starting hours after midnight: today's early draws are missing.
-    assert.equal(fromDraws([draw(500, RED, 7200), draw(501, RED, 7250)], 502).reason, 'DAY_START_MISSING');
     // Collector history starting at midnight (yesterday's draws already cleared) is complete.
     assert.equal(fromDraws([draw(101, RED, 40), draw(102, RED, 90)], 103).available, true);
     assert.equal(fromDraws([draw(100, RED, -40), draw(101, RED, 10), { id: '101', dr: TIE.join(','), timestamp: at(10) }], 102).reason, 'CONFLICTING_DRAW');
     assert.equal(fromDraws([{ id: '101', dr: RED.join(',') }], 102).reason, 'SOURCE_RESULT_TIME_MISSING');
+});
+
+test('missed draws restart the counting instead of stopping every pick until midnight', () => {
+    // 200 draws, 126 missed (24 December 2026), then new ones: only the draws after the gap count.
+    const before = Array.from({ length: 200 }, (_, i) => draw(1000 + i, GREEN_HIGH, 10 + i * 50));
+    const after = Array.from({ length: 120 }, (_, i) => draw(1326 + i, RED, 10 + (326 + i) * 50));
+    const one = fromDraws([...before, after[0]], 1327);
+    assert.equal(one.available, true);
+    assert.deepEqual([one.colourTotals.windowSize, one.colourTotals.red, one.colourTotals.green], [1, 1, 0]);
+    assert.equal(one.highLow.firstDrawId, 1326);
+    const live = require('./adaptive-rules').picks(one, 1327);
+    assert.equal(live.betzero.length, 4);
+    assert.ok(live.betzero.every(n => !RED.includes(n)));
+    // 100 draws after the gap: the same values as if nothing had been missed.
+    const full = fromDraws([...before, ...after], 1446), whole = fromDraws(after, 1446);
+    assert.equal(full.colourTotals.windowSize, 100);
+    assert.deepEqual(full, whole);
+    // The draw just before the target is still required.
+    assert.equal(fromDraws([...before, after[0]], 1328).reason, 'SOURCE_DRAW_MISSING');
 });
 
 // Optional check against Bet9ja's own values saved with past predictions (local data only).
@@ -78,6 +94,13 @@ test('matches saved Bet9ja colour and High/Low values', { skip: !fs.existsSync(p
         }
     }
     const all = [...draws.values()];
+    // Whether our count reaches back to midnight. After missed draws it starts later than Bet9ja's, so
+    // High/Low is compared only on complete days and colours only on those or with a full window.
+    const wholeDay = stats => {
+        const first = stats.highLow.firstDrawId, dayStart = Date.parse(stats.dayStart), time = d => Date.parse(d.timestamp);
+        return draws.has(first - 1) || (time(draws.get(first)) - dayStart <= 3 * 60 * 1000
+            && !all.some(d => Number(d.id) < first && time(d) >= dayStart));
+    };
     let colour = 0, hilo = 0;
     // Every 5th saved prediction keeps the run short; the full set was checked when the rule was set.
     for (const [index, r] of log.entries()) {
@@ -85,11 +108,12 @@ test('matches saved Bet9ja colour and High/Low values', { skip: !fs.existsSync(p
         if (!f || index % 5) continue;
         const ours = fromDraws(all, r.drawId);
         if (!ours.available) continue;
-        if (f.red + f.blue + f.green > 0) {
+        const whole = wholeDay(ours);
+        if (f.red + f.blue + f.green > 0 && (whole || ours.colourTotals.windowSize === 100)) {
             assert.deepEqual([ours.colourTotals.red, ours.colourTotals.blue, ours.colourTotals.green], [f.red, f.blue, f.green], `colour for draw ${r.drawId}`);
             colour++;
         }
-        if (h?.oppositeStreakLimit) {
+        if (h?.oppositeStreakLimit && whole) {
             assert.equal(ours.highLow[h.targetLock === 'HIGH' ? 'l' : 'h'], h.oppositeStreakLimit, `High/Low for draw ${r.drawId}`);
             hilo++;
         }

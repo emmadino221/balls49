@@ -1,5 +1,11 @@
 # Own statistics (Streak 1 v4, colour and High/Low)
 
+> **Update, 24 December 2026: missed draws no longer stop the predictions.** On 24 December 126
+> draws were missed (5975268-5975393) and every market then skipped, because one missing draw made
+> the statistics unavailable until midnight. Now counting starts again at the first draw after the
+> gap, as it does after midnight; after 100 draws the window is full again. Missing draws are still
+> never guessed, and the draw just before the prediction is still required.
+
 > **Update, 15 December 2026 (later): the BetZero Lab is removed.** The worker now makes every
 > live pick itself (`own-picks.js`) from our own statistics (`own-draw-statistics.js`), with the
 > same rules as Streak 1 v4, Smallest +10 and MIN/MAX v2. It no longer requests any Bet9ja

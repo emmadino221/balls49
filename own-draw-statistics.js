@@ -8,12 +8,12 @@
 //   number statistics, btc 11090).
 // - High/Low streaks: longest run of HIGH (sum > 151) and LOW (sum <= 148) draws since the start of
 //   the Nigeria day, up to the source draw. A MID draw ends both runs.
+// - Missed draws (the collector or the game site was down): counting starts again at the first draw
+//   after the gap, as it does after midnight. No draw is guessed and none is counted across a gap.
 const { nigeriaDayStart, longestRuns } = require('./own-number-statistics');
 
 const SOURCE = 'OWN_DRAWS';
 const COLOUR_WINDOW = 100;
-// The first draw of a day finishes within one draw cycle (about 50 seconds) of midnight.
-const FIRST_DRAW_GRACE_MS = 3 * 60 * 1000;
 
 function colourOf(n) {
     if (n === 49) return null;
@@ -62,25 +62,13 @@ function fromDraws(draws, targetDrawId) {
     if (!Number.isFinite(source.time)) return unavailable(sourceDrawId, 'SOURCE_RESULT_TIME_MISSING');
     const dayStart = nigeriaDayStart(source.time);
     const day = [];
-    let id = sourceDrawId, reachedYesterday = false;
-    for (; byId.has(id); id--) {
+    for (let id = sourceDrawId; byId.has(id); id--) {
         const draw = byId.get(id);
         if (!Number.isFinite(draw.time)) return unavailable(sourceDrawId, 'RESULT_TIME_MISSING', id);
-        if (draw.time < dayStart) { reachedYesterday = true; break; }
+        if (draw.time < dayStart) break;
         day.push(draw);
     }
-    // A draw from today below the gap means a draw is missing inside today's history.
-    for (const draw of byId.values()) {
-        if (draw.id < id && Number.isFinite(draw.time) && draw.time >= dayStart) {
-            return unavailable(sourceDrawId, 'MISSING_DRAWS', id);
-        }
-    }
     day.reverse();
-    // Without yesterday's last draw, today's history must start with the first draw after midnight
-    // (the collector keeps today's draws only). Otherwise earlier draws of today are missing.
-    if (!reachedYesterday && day[0].time - dayStart > FIRST_DRAW_GRACE_MS) {
-        return unavailable(sourceDrawId, 'DAY_START_MISSING', day[0].id);
-    }
     const colourTotals = { red: 0, blue: 0, green: 0, black: 0, windowSize: 0, windowFirstDrawId: null };
     const window = day.slice(-COLOUR_WINDOW);
     for (const draw of window) colourTotals[winningColour(draw.balls)]++;
