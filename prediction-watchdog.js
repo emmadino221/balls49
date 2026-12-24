@@ -1,14 +1,17 @@
 'use strict';
 // Tells the owner on Telegram when the website stops receiving new predictions from the worker,
 // and again when they come back. One message per stall, so a long outage does not spam.
-//   noteSnapshot(drawId): call on every accepted prediction snapshot from the worker.
+// It also tells the owner when predictions arrive but every game says SKIP for several draws in a row.
+//   noteSnapshot(drawId, hasPick): call on every accepted prediction snapshot from the worker;
+//   hasPick is false when every game skipped that draw.
 //   check(): call about once a minute.
-function createPredictionWatchdog({ send, minutes = 10, now = () => Date.now(), log = console } = {}) {
+function createPredictionWatchdog({ send, minutes = 10, skipDraws = 5, now = () => Date.now(), log = console } = {}) {
     const limit = Math.max(1, Number(minutes) || 10) * 60000;
     const startedAt = now();
     let lastSnapshotAt = null, lastDrawId = null, lastNewAt = startedAt, alerted = null;
+    let skipped = 0, skipAlerted = false;   // draws in a row without a pick in any game
 
-    function noteSnapshot(drawId) {
+    function noteSnapshot(drawId, hasPick = true) {
         const at = now(), id = drawId === undefined || drawId === null ? null : String(drawId);
         lastSnapshotAt = at;
         if (id === null || id === lastDrawId) return;
@@ -18,6 +21,19 @@ function createPredictionWatchdog({ send, minutes = 10, now = () => Date.now(), 
             alerted = null;
             notify(`✅ <b>Predictions are back</b>\nNew prediction for draw ${id} after about ${down} minutes without one.`);
         }
+        noteSkips(id, hasPick);
+    }
+
+    function noteSkips(id, hasPick) {
+        if (hasPick) {
+            if (skipAlerted) notify(`✅ <b>Picks are back</b>\nDraw ${id} has picks again after ${skipped} draws where every game skipped.`);
+            skipped = 0; skipAlerted = false;
+            return;
+        }
+        skipped++;
+        if (skipAlerted || skipped < skipDraws) return;
+        skipAlerted = true;
+        notify(`⚠️ <b>Every game is skipping</b>\nThe last ${skipped} draws had no pick in any game (latest: draw ${id}), so members see no 49ja predictions. Draws may be missing: check the balls49-collector and balls49-bot logs.`);
     }
 
     function check() {

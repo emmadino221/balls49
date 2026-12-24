@@ -34,5 +34,29 @@ const { createPredictionWatchdog } = require('./prediction-watchdog');
     let t3 = 0;
     const broken = createPredictionWatchdog({ send: async () => { throw new Error('offline'); }, now: () => t3, log: quiet });
     t3 = 20 * minute; assert.equal(broken.check(), true); await flush();
+
+    // Predictions keep arriving but every game skips: one alert after 5 draws, one message when picks return.
+    const sent4 = [];
+    const skips = createPredictionWatchdog({ send: async x => sent4.push(x), now: () => 0, log: quiet });
+    skips.noteSnapshot(1, true);
+    for (let id = 2; id <= 5; id++) { skips.noteSnapshot(id, false); skips.noteSnapshot(id, false); }
+    skips.noteSnapshot(undefined, false);
+    await flush(); assert.equal(sent4.length, 0, 'four skipped draws, repeats and the wait between draws do not count');
+    for (let id = 6; id <= 40; id++) skips.noteSnapshot(id, false);
+    await flush(); assert.equal(sent4.length, 1); assert.match(sent4[0], /Every game is skipping/); assert.match(sent4[0], /draw 6/);
+    skips.noteSnapshot(41, true); skips.noteSnapshot(42, true);
+    await flush(); assert.equal(sent4.length, 2); assert.match(sent4[1], /after 39 draws/);
+
+    // bot.js: which live predictions count as "every game skips".
+    const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
+    const cut = name => { const at = source.indexOf(`function ${name}(`); return source.slice(at, source.indexOf('\n}\n', at) + 3); };
+    const betzeroSingle = require('./betzero-single');
+    const hasAnyPick = new Function('betzeroSingle', 'bet49Numbers', `${cut('publicLivePicks')}\n${cut('hasAnyPick')}\nreturn hasAnyPick;`)(betzeroSingle, v => Array.isArray(v) ? v : []);
+    const none = { betzeroStatus: 'SKIP', unlikely4: [], bet49Pick: [], betzeroSinglePick: 'SKIP', rainbowStatus: 'SKIP', topColor: null,
+        totalColorPred: { status: 'SKIP' }, totalColor1Pred: { status: 'SKIP' }, hiloStatus: 'SKIP', sumRange: 'SKIP' };
+    assert.equal(hasAnyPick(none), false); assert.equal(hasAnyPick(undefined), false);
+    for (const one of [{ betzeroStatus: 'ACTIVE', unlikely4: [{ number: 4 }] }, { bet49Pick: [47] }, { betzeroSinglePick: 18 }, { rainbowStatus: 'ACTIVE', topColor: { name: 'red' } },
+        { totalColorPred: { status: 'ACTIVE' } }, { totalColor1Pred: { status: 'ACTIVE' } }, { hiloStatus: 'ACTIVE', sumRange: 'LOW' }])
+        assert.equal(hasAnyPick({ ...none, ...one }), true, JSON.stringify(one));
     console.log('prediction watchdog tests passed');
 })().catch(error => { console.error(error); process.exit(1); });

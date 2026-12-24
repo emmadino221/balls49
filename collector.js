@@ -9,6 +9,7 @@ const https = require('https');
 const fs    = require('fs');
 const path  = require('path');
 const { nigeriaMidnightBoundary } = require('./daily-reset');
+const health = require('./collector-health').createCollectorHealth(); // logs why draws stop coming
 const RESET_FILE = path.join(__dirname, 'collector_daily_reset.json');
 
 const PROXY_PORT  = 3000;
@@ -106,8 +107,10 @@ function fetchDrawHistory(callback) {
     let data = '';
     res.on('data', chunk => data += chunk);
     res.on('end', () => {
-      if (res.statusCode !== 200) return callback(new Error('HTTP ' + res.statusCode));
-      try { callback(null, JSON.parse(data)); } catch(e) { callback(e); }
+      if (res.statusCode !== 200) return callback(new Error('HTTP ' + res.statusCode + ': ' + data.slice(0, 300)));
+      let parsed;
+      try { parsed = JSON.parse(data); } catch(e) { return callback(new Error('the answer was not data: ' + data.slice(0, 300))); }
+      callback(null, parsed);
     });
   });
 
@@ -130,8 +133,8 @@ function collectDraws() {
     collecting = false;
     checkDailyReset();
     if (requestedEpoch !== resetState.resetAt) return;
-    if (err) return;
-    if (!result || !result.data || !Array.isArray(result.data.draws)) return;
+    if (err) return health.problem(err.message);
+    if (!result || !result.data || !Array.isArray(result.data.draws)) return health.problem('the answer had no draws: ' + JSON.stringify(result).slice(0, 300));
 
     const incoming = result.data.draws;
     recentResults = incoming;
@@ -171,6 +174,7 @@ function collectDraws() {
       }
     });
 
+    health.answered(incoming.reduce((most, draw) => Math.max(most, Number(draw.id) || 0), 0) || null, newCount);
     if (newCount > 0) {
       storedDraws = storedDraws.sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_DRAWS);
       saveDraws(storedDraws);

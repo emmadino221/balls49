@@ -514,6 +514,13 @@ function publicLivePicks(live) {
         hilo: live.hiloStatus === 'ACTIVE' ? live.sumRange || 'SKIP' : 'SKIP'
     };
 }
+// Whether any game has a pick in a live prediction (false: every game says SKIP).
+function hasAnyPick(live) {
+    if (!live) return false;
+    const p = publicLivePicks(live);
+    return p.betzero.length > 0 || p.bet49.length > 0 || Number.isInteger(p.betzeroSingle) || p.rainbow !== 'SKIP'
+        || p.totalColor.status === 'ACTIVE' || p.totalColor1.status === 'ACTIVE' || p.hilo !== 'SKIP';
+}
 // Markets whose live picks this signed-in session may see: the owner and Elite get all; Premium gets
 // its chosen games (BetZero Single comes with Bet49, as on the predictions page).
 const ASSISTANT_MARKETS = ['betzero', 'bet49', 'betzeroSingle', 'rainbow', 'totalColor', 'totalColor1', 'hilo'];
@@ -4404,7 +4411,7 @@ async function handleHttpRequest(req, res) {
             lastPrediction = snapshot.current;
             keepOwnerBoards();
             publicClock = snapshot.clock;
-            predictionWatchdog?.noteSnapshot(snapshot.current?.drawId);
+            predictionWatchdog?.noteSnapshot(snapshot.current?.drawId, hasAnyPick(snapshot.current?.pred));
             if (normalizedHistoryUpdates.length) {
                 const historyByDrawId = new Map(predictionLog.map(record => [String(record.drawId), record]));
                 for (const item of normalizedHistoryUpdates) historyByDrawId.set(item.drawId, betzeroSingle.enrich(item.record));
