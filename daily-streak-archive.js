@@ -53,6 +53,18 @@ function createDailyStreakArchive(db, keys, optional = []) {
         closeBefore(time) { db.prepare('UPDATE daily_streak_archive SET outcomes_json = NULL WHERE day < ?').run(nigeriaDay(time)); },
         dates() { return list.all().map(row => row.day).filter(day => day < nigeriaDay(Date.now())); },
         read(day) { const row = get.get(day); return row ? JSON.parse(row.summary_json) : null; },
+        // Each market's average worst losing streak a day, over the latest finished days with nearly all their
+        // draws (a full day has about 1,728). Days cut short would make the average too low.
+        averages({ days = 30, leastDraws = 1296, now = Date.now() } = {}) {
+            const today = nigeriaDay(now);
+            const full = list.all().filter(row => row.day < today).map(row => JSON.parse(row.summary_json)).filter(item => item.draws >= leastDraws).slice(0, days);
+            const markets = {};
+            for (const key of keys) {
+                const worst = full.map(item => item.markets[key]).filter(m => m && m.wins + m.losses).map(m => m.worstLosses);
+                if (worst.length) markets[key] = { average: Math.round(worst.reduce((sum, value) => sum + value, 0) / worst.length * 10) / 10, days: worst.length };
+            }
+            return { days: full.length, from: full.at(-1)?.day || null, to: full[0]?.day || null, markets };
+        },
         batch() {
             const rows = list.all();
             if (cursor >= rows.length) cursor = 0;

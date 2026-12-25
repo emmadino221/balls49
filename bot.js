@@ -336,7 +336,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -5345,6 +5345,11 @@ async function handleHttpRequest(req, res) {
         const dates = dailyStreakArchive.dates();
         const day = parsedUrl.searchParams.get('day') || dates[0];
         return sendJson(res, 200, { dates, selected: dates.includes(day) ? dailyStreakArchive.read(day) : null });
+    }
+
+    // Home page: the average worst losing streak a day in each game, never the single worst one.
+    if (parsedUrl.pathname === '/public-streak-averages' && req.method === 'GET') {
+        return sendJson(res, 200, dailyStreakArchive.averages());
     }
 
     // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].

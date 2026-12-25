@@ -1,0 +1,25 @@
+/* Home: the average worst losing streak a day, as rows of balls. */
+.average-band { padding-block: 48px; scroll-margin-top: 100px; }
+.site.site.cinematic-site .app-main-content .average-band h2 { margin: 0; font-size: clamp(23px, 2.8vw, 32px); line-height: 1.2; }
+.average-band p { max-width: 68ch; margin: 8px 0 0; color: var(--text-secondary); font-size: 16px; line-height: 1.5; }
+.sa-rows { display: grid; margin: 26px 0 0; padding: 0; list-style: none; }
+.sa-rows li { display: grid; position: relative; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 20px; min-height: 62px; border-bottom: 1px solid var(--line); }
+.sa-name { color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.25; }
+.sa-name small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.sa-defs { position: absolute; width: 0; height: 0; }
+.sa-track { --room: 92px; position: relative; padding-right: var(--room); }
+.sa-track svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sa-track path { fill: none; stroke: #fff; stroke-width: .75; stroke-linecap: round; }
+.sa-rows strong { position: absolute; top: 50%; left: calc((100% - var(--room)) * var(--at) + 14px); translate: 0 -50%; color: var(--muted); font-size: 32px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; transition: color .3s; }
+.sa-rows .is-done strong { color: var(--ink); }
+.average-band .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.average-band .sa-note { margin-top: 16px; font-size: 15px; }
+
+@media (max-width: 767px) {
+  .average-band { padding-block: 34px; }
+  .sa-rows { margin-top: 16px; }
+  .sa-rows li { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 14px; }
+  .sa-name { min-height: 28px; padding-right: 90px; }
+  .sa-track { position: static; padding-right: 0; }
+  .sa-rows strong { top: 14px; right: 0; left: auto; translate: none; font-size: 28px; }
+}
