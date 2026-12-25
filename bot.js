@@ -38,6 +38,7 @@ const { createSupportMessages } = require('./support-messages');
 const { createPasswordReset } = require('./password-reset');
 const betInFlight = require('./bet-in-flight');
 const planRenewal = require('./plan-renewal');
+const { createPlanReminders, when: endsWhen } = require('./plan-reminders');
 ﻿'use strict';
 
 const https = require('https');
@@ -340,6 +341,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
     'GET /auth/verification-status', 'POST /auth/verify-email', 'POST /auth/resend-verification',
+    'POST /account/plan-reminders', 'GET /admin/plan-reminders', 'POST /admin/plan-reminders',
     'GET /account/stake-plans', 'POST /account/stake-plan', 'GET /account/analysis',
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
     'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /account/loss-runs', 'GET /admin/assistant', 'POST /admin/assistant',
@@ -364,6 +366,8 @@ function getSiteUsers() {
 }
 const siteEmail = createSiteEmail(siteDb, { apiKey: RESEND_API_KEY, from: SITE_EMAIL_FROM, publicUrl: SITE_PUBLIC_URL });
 const automationReports = createAutomationReports(siteDb, automationBridge, getSiteUser, siteEmail);
+const planReminders = createPlanReminders(siteDb, { users: getSiteUsers, getUser: getSiteUser, licences: () => virtualAutomation.licences(), email: siteEmail,
+    settings: { get: key => getSiteSettingStatement.get(key)?.setting_value, set: (key, value) => setSiteSettingStatement.run(key, value) } });
 // Large JSON responses are gzipped when the browser accepts it:
 // about ten times smaller, so slow connections finish before the page's refresh timeout.
 function sendJson(res, status, data) {
@@ -490,6 +494,8 @@ function publicAccount(session) {
         expiresAt: Number(user?.expiresAt) || null,
         approvalStatus: user?.expiresAt > Date.now() ? 'approved' : user?.expiresAt > 0 ? 'expired' : 'pending',
         extensionExpiresAt: user?.extensionExpiresAt || null,
+        endingSoon: planReminders.ending(user).map(item => ({ ...item, when: endsWhen(item.endsAt) })),
+        planReminders: user?.planReminders !== false,
         plan
     };
 }
@@ -4995,6 +5001,31 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { users });
     }
 
+    // Reminder emails before a plan ends: the owner's switch, and each member's own.
+    if (parsedUrl.pathname === '/admin/plan-reminders' && ['GET', 'POST'].includes(req.method)) {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        if (req.method === 'POST') {
+            let data;
+            try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+            if (typeof data?.on !== 'boolean') return sendJson(res, 400, { error: 'Choose on or off.' });
+            planReminders.set(data.on);
+            if (data.on) planReminders.tick().catch(error => console.error('[PlanReminders]', error.message));
+        }
+        return sendJson(res, 200, planReminders.view());
+    }
+    if (parsedUrl.pathname === '/account/plan-reminders' && req.method === 'POST') {
+        const session = siteSession(req);
+        if (!session || session.admin || !getSiteUser(session.email)) return sendJson(res, 401, { error: 'Sign in to change your reminders.' });
+        let data;
+        try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+        if (typeof data?.on !== 'boolean') return sendJson(res, 400, { error: 'Choose on or off.' });
+        const user = getSiteUser(session.email);
+        if (!user) return sendJson(res, 401, { error: 'Sign in to change your reminders.' });
+        user.planReminders = data.on;
+        saveSiteUser(user);
+        return sendJson(res, 200, { planReminders: data.on });
+    }
+
     if (parsedUrl.pathname === '/admin/reset-history-streaks' && req.method === 'POST') {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
         const cutoff = { resetAt: Date.now(), lastDrawId: latestSettledPredictionDrawId() };
@@ -5025,6 +5056,7 @@ async function handleHttpRequest(req, res) {
                 deleteEmailVerificationStatement.run(email);
                 passwordReset.forget(email);
                 supportMessages.forget(email);
+                planReminders.forget(email);
                 siteDb.prepare('DELETE FROM site_automation_reports WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_automation_links WHERE account = ?').run(email);
                 siteDb.prepare('DELETE FROM site_virtual_automation_links WHERE account = ?').run(email);
@@ -6798,6 +6830,7 @@ setInterval(() => {
        
 if (SITE_PUBLIC_MODE) {
     automationReports.start();
+    planReminders.start();
     footballService.start();
     console.log('[PredictionFeed] Public API ready; waiting for authenticated worker snapshots.');
 } else {

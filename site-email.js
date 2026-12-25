@@ -80,6 +80,19 @@ function createSiteEmail(db, { apiKey, from, publicUrl }) {
             `Hi ${name},\n\nOpen this link to choose a new password. It works once, for 30 minutes.\n${url}\n\nIf you did not ask for this, ignore this email. Your password stays the same. Never share this link.`,
             `<div style="font-family:Arial,sans-serif;max-width:520px;padding:28px;background:#f3f8f5;color:#173a2b;border-radius:18px"><h2>Choose a new password</h2><p>Hi ${escapeHtml(name)},</p><p><a href="${escapeHtml(url.toString())}">Choose a new password</a></p><p>The link works once, for 30 minutes.</p><p>If you did not ask for this, ignore this email. Your password stays the same. Never share this link.</p></div>`);
     }
+    // items: [{ name, when, date }], everything of this member's that ends in the next days.
+    async function planEnding(to, name, items, id) {
+        const page = path => new URL(path, publicUrl).toString(), one = items.length === 1;
+        const subject = one ? `Your Emmy-Bet ${items[0].name} ends ${items[0].when}` : `Your Emmy-Bet access ends ${items[0].when}`;
+        const ends = items.map(item => `Your ${item.name} ends ${item.when}: ${item.date}.`);
+        const facts = ['If you want to continue, message the owner before then. Renew the same plan early and you keep the days you have left.',
+            'Nothing renews by itself, and we never take money automatically. If you do not want to continue, you do not need to do anything.',
+            'Only bet money you can afford to lose. 18+.'];
+        const hi = `Hi ${name || 'there'},`, off = 'You can turn these reminders off on your account page';
+        await send(to, subject, [hi, ...ends, ...facts, `Plans and prices: ${page('/pricing.html')}\nContact the owner: ${page('/contact.html')}`, `${off}: ${page('/account.html')}`].join('\n\n'),
+            `<div style="font-family:Arial,sans-serif;max-width:520px;padding:28px;background:#f3f8f5;color:#173a2b;border-radius:18px"><h2 style="margin-top:0">${one ? escapeHtml(`Your ${items[0].name} ends ${items[0].when}`) : 'Your access ends soon'}</h2><p>${escapeHtml(hi)}</p>${ends.map(line => `<p style="font-size:17px;font-weight:bold">${escapeHtml(line)}</p>`).join('')}${facts.map(line => `<p>${escapeHtml(line)}</p>`).join('')}<p><a href="${escapeHtml(page('/contact.html'))}" style="display:inline-block;padding:13px 22px;background:#0b5d38;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px">Contact the owner to renew</a></p><p><a href="${escapeHtml(page('/pricing.html'))}" style="color:#0b5d38">See plans and prices</a></p><p style="font-size:13px;color:#4d665a">${off}: <a href="${escapeHtml(page('/account.html'))}" style="color:#0b5d38">open your account</a>.</p></div>`,
+            `plan-ending-${hash(`${to}:${id}`)}`);
+    }
     async function report(to, r, id) {
         const money = value => value == null ? 'Not available' : `NGN ${Number(value).toLocaleString('en-NG')}`;
         const lines = [
@@ -99,6 +112,6 @@ function createSiteEmail(db, { apiKey, from, publicUrl }) {
         await send(to, 'Your Emmy-Bet automation progress', lines.join('\n'),
             `<div style="font-family:Arial,sans-serif;max-width:560px">${lines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}</div>`, `automation-report-${id}`);
     }
-    return { issue, read, check, consume, welcome, passwordReset, report, configured: !!(apiKey && from), pending: email => byEmail.get(email) };
+    return { issue, read, check, consume, welcome, passwordReset, planEnding, report, configured: !!(apiKey && from), pending: email => byEmail.get(email) };
 }
 module.exports = { createSiteEmail };

@@ -12,6 +12,26 @@ export function DaysLeft({ end }) {
     <b>{days ? `${days} ${days === 1 ? 'day' : 'days'} left` : 'Not active'}</b></span>;
 }
 
+// Emails to members before their plan ends: nothing is sent until the owner switches them on.
+function Reminders() {
+  const [state, setState] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(() => { apiRequest('/admin/plan-reminders').then(setState).catch(e => setError(e.message)); }, []);
+  const people = n => `${n} ${n === 1 ? 'member' : 'members'}`;
+  async function change(on) {
+    if (on && !window.confirm(`Switch on reminder emails? ${state.waiting ? `${people(state.waiting)} will get one now. Emails go out only between 8 am and 8 pm.` : 'No member needs one right now.'}`)) return;
+    setBusy(true); setError('');
+    try { setState(await apiRequest('/admin/plan-reminders', { method: 'POST', body: JSON.stringify({ on }) })); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <section className="owner-tile owner-reminders"><h3>Reminder emails before a plan ends</h3>
+    <p>Each member gets one email 3 days before their plan ends, or about a day before for a weekly plan. Members can turn it off on their account page.</p>
+    {state && <div><strong>{state.on ? 'On' : 'Off'}</strong><span>{state.on ? `${people(state.sent)} reminded in the last 30 days${state.failed ? `. ${people(state.failed)} not reached yet` : ''}` : `${people(state.waiting)} would get one now`}</span>
+      <button type="button" className="btn btn-secondary" disabled={busy || (!state.on && !state.configured)} onClick={() => change(!state.on)}>{state.on ? 'Switch off' : 'Switch on'}</button></div>}
+    {state && !state.configured && <p>Email sending is not set up on this server.</p>}
+    {error && <p role="alert">{error}</p>}</section>;
+}
+
 // The first thing the owner sees: what needs doing, who the members are, and which plans end next.
 export default function OwnerOverview({ users, loaded, onOpen, onRenew }) {
   const [waiting, setWaiting] = useState(null);
@@ -31,5 +51,6 @@ export default function OwnerOverview({ users, loaded, onOpen, onRenew }) {
     <section className="owner-tile"><h3>Plans ending next</h3>
       {!ending.length ? <p>No paid plans are active.</p> : <ul className="owner-ending">{ending.slice(0, 6).map(user => <li key={user.email}><span className="owner-ending-name"><b>{user.email}</b><small>{user.plan.tier === 'elite' ? 'Elite' : 'Premium'}</small></span>
         <DaysLeft end={user.expiresAt} /><button type="button" className="btn btn-secondary" onClick={() => onRenew(user)}>Renew</button></li>)}</ul>}</section>
+    <Reminders />
   </div>;
 }

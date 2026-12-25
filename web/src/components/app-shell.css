@@ -74,3 +74,19 @@
   .app-mobile-more-links a.is-active { color: var(--green); font-weight: 700; }
   .app-mobile-account-cta { display: flex; min-height: 46px; align-items: center; justify-content: center; margin-top: 14px; border-radius: 4px; color: #1d1a05; background: #ffd23f; font-size: 15px; font-weight: 700; }
 }
+
+/* A member's plan ends in the next days. */
+.plan-ending { color: #1d1a05; background: #ffd23f; }
+.plan-ending .page-container { display: flex; align-items: center; gap: 6px 20px; }
+.plan-ending p { margin: 0; padding-block: 11px; color: inherit; font-size: 16px; line-height: 1.4; }
+.plan-ending a { flex: 0 0 auto; padding-block: 11px; color: inherit; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.site.site .plan-ending button { display: grid; flex: 0 0 44px; width: 44px; height: 44px; min-height: 0; margin: 0 -10px 0 auto; padding: 0; place-items: center; border: 0; border-radius: 6px; color: inherit; background: none; cursor: pointer; }
+.site.site .plan-ending button:hover { background: rgba(0, 0, 0, .1); }
+.plan-ending svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.plan-ending :is(a, button):focus-visible { outline: 3px solid #1d1a05; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .plan-ending .page-container { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+  .plan-ending p { padding-bottom: 0; }
+  .plan-ending a { grid-row: 2; padding-top: 6px; }
+  .site.site .plan-ending button { grid-row: 1; grid-column: 2; }
+}

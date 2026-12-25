@@ -184,3 +184,7 @@
   .owner-console .owner-account-card dl > div:has(.owner-days) dd { display: contents; }
   .owner-console .owner-account-card dl .owner-days { grid-column: 1 / -1; }
 }
+
+.owner-reminders > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
+.owner-reminders > div strong { font-size: 20px; }
+.owner-reminders > div span { flex: 1 1 200px; color: var(--text-secondary); }

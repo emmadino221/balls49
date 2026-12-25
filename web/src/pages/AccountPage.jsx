@@ -47,6 +47,12 @@ export default function AccountPage() {
     return () => { active = false; controller.abort(); };
   }, [refresh]);
 
+  async function setReminders(on) {
+    setState(current => ({ ...current, remindersError: '', account: { ...current.account, planReminders: on } }));
+    try { await apiRequest('/account/plan-reminders', { method: 'POST', body: JSON.stringify({ on }) }); }
+    catch (error) { setState(current => ({ ...current, remindersError: error.message, account: { ...current.account, planReminders: !on } })); }
+  }
+
   const account = state.account;
   const expiry = Number(account?.expiresAt || account?.plan?.expiresAt) || null;
   const expired = account?.approvalStatus === 'expired' || (expiry && expiry <= Date.now());
@@ -81,6 +87,8 @@ export default function AccountPage() {
           </article>
           <article className="cp-panel member-details"><h2>Membership details</h2>
             <dl><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>{expired ? 'Expired on' : 'Access expires'}</dt><dd>{expiryLabel}</dd></div><div><dt>Approved markets</dt><dd>{available.length ? `${available.length} of ${markets.length}` : 'Free trial selection'}</dd></div><div><dt>Telegram predictions</dt><dd>{paid && account.plan?.telegram ? 'Included. Contact the owner for access' : 'Not included in current access'}</dd></div></dl>
+            <label className="member-reminders"><input type="checkbox" checked={account.planReminders !== false} onChange={event => setReminders(event.target.checked)} /><span>Email me before my plan ends</span></label>
+            {state.remindersError && <p className="cp-note" role="alert">{state.remindersError}</p>}
             <button className="btn btn-secondary" onClick={() => setRefresh(value => value + 1)}>Refresh account details</button>
             <p className="cp-note">Dates are shown in your local time.</p></article>
         </section>
