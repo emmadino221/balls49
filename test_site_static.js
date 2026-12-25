@@ -50,6 +50,10 @@ test('serves a sitemap of the public pages and a robots.txt that points to it', 
         assert.ok(listed.every(page => page === '' || pages.has(page)), 'every listed page exists');
         assert.ok(!listed.some(page => /account|journal|monitor|automation|statistics-analysis|pick-videos|login|verify|reset/.test(page)), 'no private pages');
         assert.match((await get('/robots.txt')).body, /^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/example\.test\/sitemap\.xml\n$/);
+        const proof = await get('/googleb80fc3bbcb0637ba.html');
+        assert.equal(proof.status, 200);
+        assert.equal(proof.body, 'google-site-verification: googleb80fc3bbcb0637ba.html');
+        assert.equal(await get('/googleb80fc3bbcb0637bb.html'), false);
         assert.equal((await get('/sitemap.xml', 'HEAD')).body, undefined);
         assert.equal(await get('/sitemap.xml', 'POST'), false);
     } finally {

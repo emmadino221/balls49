@@ -13,10 +13,14 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
     '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
     '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
+// Proves to Google Search Console that this site is ours. Google checks it again from time to time, so keep it.
+const googleProof = 'googleb80fc3bbcb0637ba.html';
+
 // siteUrl: the site's public address, such as https://example.com.
 function searchFiles(siteUrl) {
     const origin = new URL(siteUrl).origin;
     return {
+        [`/${googleProof}`]: ['text/html; charset=utf-8', `google-site-verification: ${googleProof}`],
         '/sitemap.xml': ['application/xml; charset=utf-8', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
             publicPages.map(page => `  <url><loc>${origin}/${page}</loc></url>`).join('\n')}\n</urlset>\n`],
         // Nothing is blocked: Google must read /api to see the predictions and results on the pages.
