@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import HomeHero, { DrawTicker } from '../components/HomeHero.jsx';
 import { NextMatch, NumberChart, TrialBand, useSeen } from '../components/HomeSections.jsx';
+import StreakOdds from '../components/StreakOdds.jsx';
 import { bestPick } from '../football-picks';
 import TeamCrest from '../components/TeamCrest.jsx';
 import './home-page.css';
@@ -119,6 +120,7 @@ export default function HomePage() {
     <div className="home-page page-container">
       <div className="home-columns"><LatestDraws draws={draws} /><MarketRecord draws={draws} /></div>
     </div>
+    <StreakOdds />
     <NumberChart draws={draws} />
     <NextMatch match={fixtures?.[0]} />
     <div className="home-page page-container">
