@@ -1,5 +1,5 @@
-// The night stadium behind the pick videos: a slow camera move, floodlights, haze, dust in the light
-// and a sweep of light between scenes. Everything depends only on the time given.
+// The night stadium behind the pick videos: a slow camera move, a moving crowd with camera flashes,
+// floodlights, drifting haze, dust in the light and a sweep of light between scenes. Everything depends only on the time given.
 import wide from './assets/stadium/wide.webp';
 import wideSoft from './assets/stadium/wide-soft.webp';
 import tall from './assets/stadium/tall.webp';
@@ -11,7 +11,9 @@ const LAMPS = { horizontal: [[.145, .12], [.8, .17]], vertical: [[.115, .27], [.
 // How strong the lamps shine: weaker in tall videos, where the title is in front of them. Wide videos
 // show the picture a little to the right, so the right lamp is not behind the words.
 const SHINE = { horizontal: .8, vertical: .42 }, ASIDE = { horizontal: .042, vertical: 0 };
-const DUST = 46;
+// The two rows of stands with people in them, from top to bottom, as parts of each picture's height.
+const STANDS = { horizontal: [[.335, .415], [.535, .628]], vertical: [[.4, .462], [.545, .588]] };
+const DUST = 46, FANS = 3, FLASHES = 22;
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = value => 1 - Math.pow(1 - clamp(value), 3);
@@ -46,6 +48,41 @@ export function glow(ctx, x, y, size, color, strength = 1) {
   ctx.globalAlpha = before;
 }
 
+// Fans who bob up and down: patches of the crowd cut from the picture, in groups that move apart.
+const crowds = {};
+function crowd(picture, format) {
+  if (crowds[format]?.picture === picture) return crowds[format].groups;
+  const { width: w, height: h } = picture, u = Math.min(w, h) / 1080;
+  const groups = Array.from({ length: FANS }, (_, group) => STANDS[format].map(([top, bottom], row) => {
+    const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), y = Math.round(top * h), size = Math.round((bottom - top) * h);
+    canvas.width = w; canvas.height = size;
+    // Soft spots, kept inside the row, say which people belong to this group.
+    const count = Math.round(w / (15 * u));
+    for (let i = 0; i < count; i++) {
+      const seed = i + group * 1000 + row * 5000, spot = (9 + 9 * chance(seed + .3)) * u;
+      glow(g, chance(seed) * w, spot + chance(seed + .6) * Math.max(0, size - spot * 2), spot * 2, '255, 255, 255', 1);
+      glow(g, chance(seed) * w, spot + chance(seed + .6) * Math.max(0, size - spot * 2), spot * 2, '255, 255, 255', 1);
+    }
+    g.globalCompositeOperation = 'source-in'; g.drawImage(picture, 0, y, w, size, 0, 0, w, size);
+    return { canvas, y };
+  }));
+  crowds[format] = { picture, groups };
+  return groups;
+}
+
+// A strip of cloud whose two ends join, so it can drift past for as long as the video lasts.
+let cloud = null;
+function haze() {
+  if (cloud) return cloud;
+  cloud = document.createElement('canvas'); cloud.width = 1024; cloud.height = 256;
+  const g = cloud.getContext('2d');
+  for (let i = 0; i < 40; i++) {
+    const size = 70 + 130 * chance(i + .2), x = chance(i + .5) * 1024, y = size / 2 + chance(i + .8) * (256 - size);
+    [-1024, 0, 1024].forEach(shift => glow(g, x + shift, y, size, '150, 196, 190', .35 + .4 * chance(i + .9)));
+  }
+  return cloud;
+}
+
 // The lights are all soft, so they are drawn on a canvas half the size and added in one go.
 const HALF = .5;
 let lights = null;
@@ -67,9 +104,15 @@ export function drawStage(ctx, w, h, t, { stage, format, scene, inside, length, 
   const zoom = 1.12 + (way > 0 ? part : 1 - part) * .07 + (scene ? (1 - ease(inside / .7)) * .12 : (1 - ease(t / 2.2)) * .16);
   const camera = g => { g.translate(w / 2 + ASIDE[format] * w + way * (part - .5) * 46 * u, h * .45); g.scale(zoom, zoom); g.translate(-w / 2, -h * .45); };
   // The crowd is sharp at first, then falls out of focus behind the teams.
-  const blur = scene === 0 ? clamp((inside - .5) / .9) * .55 : last ? .75 : .55 + .45 * clamp(inside / .5);
+  const blur = scene === 0 ? clamp((inside - .5) / .9) * .25 : last ? .75 : .55 + .45 * clamp(inside / .5);
   ctx.save(); camera(ctx);
-  if (blur < 1) ctx.drawImage(sharp, 0, 0, w, h);
+  if (blur < 1) {
+    ctx.drawImage(sharp, 0, 0, w, h);
+    crowd(sharp, format).forEach((rows, group) => rows.forEach(({ canvas, y }, row) => {
+      const jump = Math.abs(Math.sin(t * (3.1 + group * .55) + group * 2.1 + row)) * (row ? 7 : 4) * u, sway = Math.sin(t * 1.3 + group * 2 + row) * 2 * u;
+      ctx.drawImage(canvas, sway, y / sharp.height * h - jump, w, canvas.height / sharp.height * h);
+    }));
+  }
   if (blur > 0) { ctx.globalAlpha = blur; ctx.drawImage(soft, 0, 0, w, h); }
   ctx.restore();
   // Darker edges and floor keep the eye, and the words, in the middle.
@@ -97,7 +140,22 @@ export function drawStage(ctx, w, h, t, { stage, format, scene, inside, length, 
       g.restore();
     }
   });
+  // Phones and cameras flash in the stands, each in its own time and a new place every time.
+  for (let i = 0; i < FLASHES; i++) {
+    const every = 1.1 + 1.5 * chance(i + 200), turn = Math.floor(t / every + chance(i + 230)), age = (t / every + chance(i + 230) - turn) * every;
+    if (age > .34) continue;
+    const seed = i * 31 + turn * 7.7, [top, bottom] = STANDS[format][chance(seed + .1) < .4 ? 0 : 1];
+    const x = chance(seed + .4) * w, y = (top + (bottom - top) * (.1 + .8 * chance(seed + .7))) * h, power = age < .04 ? age / .04 : Math.pow(1 - (age - .04) / .3, 2);
+    glow(g, x, y, (26 + 30 * blur) * u, '255, 255, 255', power); glow(g, x, y, 130 * u, '190, 220, 255', .5 * power);
+  }
   g.restore();
+  // Two layers of haze drift past at different speeds.
+  [[.2, .5, 1.5, 74, .15], [.4, .42, 2.1, -46, .13]].forEach(([top, tall, long, speed, strength]) => {
+    const wide = Math.max(w, h) * long, from = ((t * speed * u) % wide + wide) % wide;
+    g.globalAlpha = strength;
+    for (let x = from - wide; x < w; x += wide) g.drawImage(haze(), x, top * h, wide, tall * h);
+    g.globalAlpha = 1;
+  });
   for (let i = 0; i < 3; i++) glow(g, (((chance(i + 9) + t * (.012 + .008 * i)) % 1.5) - .25) * w, (.45 + .15 * i) * h, (1000 + 300 * i) * u, '96, 140, 124', .08);
   for (let i = 0; i < DUST; i++) {
     const near = chance(i + 40), rise = (chance(i) + t * (.018 + near * .05)) % 1, x = chance(i + 80) * w + Math.sin(t * .8 + i) * 34 * u;

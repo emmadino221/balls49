@@ -76,6 +76,6 @@ loaded fixtures.
 
 ## The look of the videos
 
-- The scenes play in a floodlit stadium at night. `web/src/pick-stage.js` draws it from two pictures per shape in `web/src/assets/stadium/` (one sharp, one out of focus) and adds the camera move, light beams, haze, dust and the sweep of light between scenes. The stadium was made with AI and is not a real ground.
+- The scenes play in a floodlit stadium at night. `web/src/pick-stage.js` draws it from two pictures per shape in `web/src/assets/stadium/` (one sharp, one out of focus) and adds the camera move, a crowd that bobs up and down, camera flashes in the stands, light beams, drifting haze, dust and the sweep of light between scenes. The stadium was made with AI and is not a real ground.
 - Everything depends only on the time, so the preview and the saved video match.
 - The presenter's pictures are lit to suit the stadium. `surprised.webp` is for the thumbnail and keeps its white outline.
