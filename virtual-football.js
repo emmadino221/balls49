@@ -50,6 +50,9 @@ function createVirtualFootball(db) {
             if (over25Confidence !== null && (typeof over25Confidence !== 'number' || !Number.isFinite(over25Confidence) || over25Confidence < 0 || over25Confidence > 100)) throw error('Invalid Over 2.5 confidence.');
             if (over15Confidence !== null && (typeof over15Confidence !== "number" || !Number.isFinite(over15Confidence) || over15Confidence < 0 || over15Confidence > 100)) throw error("Invalid Over 1.5 confidence.");
             const winOdds = m.winOdds == null ? null : m.winOdds;
+            // 'odds': the Win pick was chosen from the match odds; older picks came from the trained model.
+            const winRule = m.winRule == null ? null : m.winRule;
+            if (winRule !== null && winRule !== 'odds') throw error('Invalid winner rule.');
             if (bttsConfidence !== null && (typeof bttsConfidence !== 'number' || !Number.isFinite(bttsConfidence) || bttsConfidence < 0 || bttsConfidence > 100)) throw error('Invalid BTTS confidence.');
             if (winOdds !== null && (typeof winOdds !== 'number' || !Number.isFinite(winOdds) || winOdds <= 1 || winOdds > 10000)) throw error('Invalid winner odds.');
             if (selectedMarkets !== null) {
@@ -65,7 +68,7 @@ function createVirtualFootball(db) {
                 if (selectedMarkets.includes('over25') && !(over25Confidence !== null && over25Confidence >= OVER25_MIN_CONFIDENCE)) throw error('Over 2.5 shortlist requires model confidence of at least 50%.');
                 if (selectedMarkets.includes('under') && (m.goals15 !== 'UNDER' || over15Confidence === null)) throw error('Under shortlist requires an UNDER call with a market confidence.');
             }
-            return { id, home: m.home.trim(), away: m.away.trim(), week: m.week.trim(), createdAt: m.createdAt, pick: m.pick, goals15: m.goals15 ?? null, btts: m.btts, confidence, bttsConfidence, over15Confidence, over25Confidence, winOdds, selectedMarkets, roundId, status: m.status, score: m.status === 'REPORTED' ? score : null };
+            return { id, home: m.home.trim(), away: m.away.trim(), week: m.week.trim(), createdAt: m.createdAt, pick: m.pick, goals15: m.goals15 ?? null, btts: m.btts, confidence, bttsConfidence, over15Confidence, over25Confidence, winOdds, winRule, selectedMarkets, roundId, status: m.status, score: m.status === 'REPORTED' ? score : null };
         });
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -210,7 +213,12 @@ function createVirtualFootball(db) {
     //    chance: Over 1.5 when both picks are at 79%+ (62.6% vs 61.1%, strength 1.44), and Under 1.5
     //    after an Under 1.5 round that won (30.0% vs about 27.9%; confidence made no difference).
     // NG has no call. A round is judged as a member bets it: Over 1.5 is two picks that must both win.
+    //  - 25 December 2026: Win picks chosen from the match odds instead of the model (virtual repository,
+    //    price_picks.py) won 52% against 48% on 5,388 unseen rounds, and play at 52%+ (54.9% vs 49.0%).
+    //    Win figures use only those rounds once there are any, so the two kinds of pick never mix.
     const CALL_FROM = { win: 54, over: 79, over25: 60, gg: 58 };
+    const WIN_ODDS_FROM = 52;
+    const cutOff = (market, byOdds) => market === 'win' && byOdds ? WIN_ODDS_FROM : CALL_FROM[market];
     const AFTER_WIN = { under: true };
     const RULE_MARKETS = ['win', 'over', 'over25', 'under', 'gg'];
     const NO_CALL = { ng: "confidence doesn't change the results here" };
@@ -225,19 +233,21 @@ function createVirtualFootball(db) {
                 if (!maps[market] || !pickText(match, market)) continue;
                 const key = `${match.id.split(':')[0]}:${match.roundId}`;
                 if (!maps[market].has(key)) maps[market].set(key, { at: match.createdAt, picks: [] });
-                maps[market].get(key).picks.push({ result: settle(match, market), conf: confidenceOf(match, market), odds: match.winOdds });
+                maps[market].get(key).picks.push({ result: settle(match, market), conf: confidenceOf(match, market), odds: match.winOdds, byOdds: match.winRule === 'odds' });
             }
         }
-        return Object.fromEntries(RULE_MARKETS.map(market => [market, [...maps[market].values()]
+        const settled = Object.fromEntries(RULE_MARKETS.map(market => [market, [...maps[market].values()]
             .filter(r => r.picks.length === (market === 'over' ? 2 : 1) && !r.picks.some(p => p.result === 'NO SCORE'))
             .map(r => ({ at: r.at, won: r.picks.every(p => p.result === 'WIN'),
-                conf: r.picks.some(p => p.conf === null) ? null : Math.min(...r.picks.map(p => p.conf)), odds: r.picks[0].odds }))
+                conf: r.picks.some(p => p.conf === null) ? null : Math.min(...r.picks.map(p => p.conf)), odds: r.picks[0].odds, byOdds: r.picks[0].byOdds }))
             .sort((a, b) => a.at - b.at)]));
+        if (settled.win.some(r => r.byOdds)) settled.win = settled.win.filter(r => r.byOdds);
+        return settled;
     }
     // Which side of its rule a round falls on, or null when the rule can't say.
     function sideOf(market, round, previous) {
         if (AFTER_WIN[market]) return previous ? (previous.won ? 'play' : 'wait') : null;
-        return round.conf === null ? null : round.conf >= CALL_FROM[market] ? 'play' : 'wait';
+        return round.conf === null ? null : round.conf >= cutOff(market, round.byOdds) ? 'play' : 'wait';
     }
     function tally(market, list) {
         const sides = { play: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 }, wait: { n: 0, w: 0, paid: 0, priced: 0, run: 0, worst: 0 } };
@@ -251,7 +261,7 @@ function createVirtualFootball(db) {
         });
         return sides;
     }
-    const ruleOf = market => AFTER_WIN[market] ? { rule: 'after a win' } : { playFrom: CALL_FROM[market] };
+    const ruleOf = (market, byOdds) => AFTER_WIN[market] ? { rule: 'after a win' } : { playFrom: cutOff(market, byOdds) };
     // How the PLAY and WAIT sides of each rule did on the saved results, recalculated at most once a minute.
     let callCache = null;
     function callStats() {
@@ -262,10 +272,10 @@ function createVirtualFootball(db) {
             const { play, wait } = tally(market, rounds[market]);
             const summary = s => ({ rounds: s.n, winRate: s.n ? Math.round(s.w / s.n * 1000) / 1000 : null,
                 ...(market === 'win' ? { returnPer100: s.priced ? Math.round(s.paid / s.priced * 100) : null } : {}) });
-            value[market] = { ...ruleOf(market), play: summary(play), wait: summary(wait) };
+            value[market] = { ...ruleOf(market, rounds[market][0]?.byOdds), play: summary(play), wait: summary(wait) };
         }
         const last = rounds.under[rounds.under.length - 1];
-        callCache = { at: Date.now(), value, lastUnderWon: last ? last.won : null };
+        callCache = { at: Date.now(), value, winByOdds: Boolean(rounds.win[0]?.byOdds), lastUnderWon: last ? last.won : null };
         return callCache;
     }
     // For the public record page: each rule on rounds that settled after it was chosen (from 00:00
@@ -277,6 +287,7 @@ function createVirtualFootball(db) {
         win: { date: '2026-12-11', play: 0.527, wait: 0.446 }, over25: { date: '2026-12-11', play: 0.629, wait: 0.573 }, gg: { date: '2026-12-11', play: 0.585, wait: 0.560 },
         over: { date: '2026-12-13', play: 0.626, wait: 0.611, couldBeChance: true }, under: { date: '2026-12-13', play: 0.300, wait: 0.279, couldBeChance: true }
     };
+    const WIN_ODDS_BACKTEST = { date: '2026-12-25', play: 0.549, wait: 0.490 };
     let recordCache = null;
     function callRecord() {
         if (recordCache && Date.now() - recordCache.at < 60000) return recordCache.value;
@@ -286,6 +297,7 @@ function createVirtualFootball(db) {
         const markets = RULE_MARKETS.map(market => {
             const list = all[market].filter(r => r.at >= RULES_FROM[market]);
             const { play, wait } = tally(market, list);
+            const byOdds = market === 'win' && Boolean(list[0]?.byOdds);
             if (list.length) { first = first === null ? list[0].at : Math.min(first, list[0].at); last = last === null ? list.at(-1).at : Math.max(last, list.at(-1).at); }
             const sum = x => ({ rounds: x.n, wins: x.w, worstLosingRun: x.worst, losingRunNow: x.run, winRate: x.n ? Math.round(x.w / x.n * 1000) / 1000 : null,
                 ...(market === 'win' ? { returnPer100: x.priced ? Math.round(x.paid / x.priced * 100) : null } : {}) });
@@ -297,16 +309,17 @@ function createVirtualFootball(db) {
                 : z >= 1.96 ? { key: 'above', text: 'PLAY picks are winning more than WAIT picks' }
                 : z <= -1.96 ? { key: 'below', text: 'PLAY picks are winning less than WAIT picks' }
                 : { key: 'same', text: 'PLAY and WAIT picks are about the same so far' };
-            return { market, name: MARKET_NAMES[market], ...ruleOf(market), rulesFrom: new Date(RULES_FROM[market]).toISOString(),
-                play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: BACKTEST[market] };
+            return { market, name: MARKET_NAMES[market], ...ruleOf(market, byOdds), rulesFrom: new Date(byOdds ? list[0].at : RULES_FROM[market]).toISOString(),
+                play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: byOdds ? WIN_ODDS_BACKTEST : BACKTEST[market] };
         });
         const value = { rulesFrom: new Date(earliest).toISOString(), from: first ? new Date(first).toISOString() : null, to: last ? new Date(last).toISOString() : null, markets };
         recordCache = { at: Date.now(), value };
         return value;
     }
     const p = r => `${(r * 100).toFixed(1)}%`;
-    function callFor(market, conf, stats) {
+    function callFor(market, conf, stats, byOdds = false) {
         if (NO_CALL[market]) return { call: null, why: NO_CALL[market] };
+        if (market === 'win' && byOdds !== stats.winByOdds) return { call: null, why: 'not enough settled results yet for PLAY / WAIT' };
         const s = stats.value[market];
         if (!s) return { call: null, why: null };
         if (s.play.rounds < CALL_MIN_ROUNDS || s.wait.rounds < CALL_MIN_ROUNDS) return { call: null, why: 'not enough settled results yet for PLAY / WAIT' };
@@ -337,7 +350,7 @@ function createVirtualFootball(db) {
             const confidence = confidenceOf(match, market);
             const ruleConfidence = market === 'over' ? overRound : confidence;
             if (pick) picks.push({ market: MARKET_NAMES[market], match: `${match.home} v ${match.away}`, pick, confidence,
-                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}), ...callFor(market, ruleConfidence, stats) });
+                ...(market === 'win' && Number.isFinite(match.winOdds) ? { odds: match.winOdds } : {}), ...callFor(market, ruleConfidence, stats, match.winRule === 'odds') });
         }
         const past = history();
         const record = {};

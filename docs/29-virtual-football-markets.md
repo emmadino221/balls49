@@ -157,6 +157,25 @@ Without a readable trained model, no Over picks qualify. The publisher sends
 immutable. Historical GG-derived picks remain readable. No GG fallback is used
 for new Over predictions.
 
+## Win and Over 1.5 chosen from the prices (25 December 2026)
+
+`price_backtest.py` (virtual repository, read-only) compared the live picks with picks made from the
+bookmaker's prices on the newest 5,388 rounds, which nothing was chosen on:
+
+| Market | Live picks won | Price picks won | Back per 100, live / price |
+| --- | --- | --- | --- |
+| Win | 48.4% | 52.3% | 97.7 / 97.6 |
+| Over 1.5 (both) | 61.8% | 64.0% | 90.4 / 91.0 |
+
+Over 2.5, Under 1.5, GG and NG showed no clear gain and keep their models. No market made a profit:
+likelier picks pay less. `price_picks.py` now chooses Win (the likeliest team with odds above 1.70, by the
+1X2 odds without the margin) and Over 1.5 (the two likeliest matches by the Over/Under 1.5 price). When any
+match of a round has no Over/Under price, that round's Over 1.5 picks come from the model as before.
+
+The feed carries `winRule: "odds"` on Win picks made this way. Their PLAY cut-off is 52% (54% for older
+model picks), the same as `TIP_PLAY_FROM` in `new.py`. Once such rounds have settled, the PLAY / WAIT figures
+and the public record count only them. Deploy the website first: an older website ignores `winRule`.
+
 ## Virtual automation dashboard (added 19 November 2026)
 
 `/virtual-automation.html` lets each signed-in member link their virtual football licence

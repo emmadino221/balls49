@@ -318,6 +318,50 @@ test('public record counts football PLAY / WAIT only from rounds after the rules
     assert.equal(record.markets[1].backtest.couldBeChance, true);
 });
 
+test('Win picks chosen from the match odds use their own cut-off and never mix with older picks', t => {
+    const previousSecret = process.env.VIRTUAL_FEED_SECRET;
+    const secret = 'test-secret-with-more-than-thirty-two-characters';
+    process.env.VIRTUAL_FEED_SECRET = secret;
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'balls49-virtual-'));
+    const db = new DatabaseSync(path.join(directory, 'site.sqlite'));
+    t.after(() => {
+        db.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+        if (previousSecret === undefined) delete process.env.VIRTUAL_FEED_SECRET;
+        else process.env.VIRTUAL_FEED_SECRET = previousSecret;
+    });
+    const now = Date.now();
+    const pick = (id, minutes, confidence, won, winRule) => ({ id, home: 'H', away: 'A', week: 'W', createdAt: now - minutes * 60000, roundId: id.toString(16).padStart(32, '0'),
+        pick: 'HOME', goals15: null, btts: 'GG', confidence, winOdds: 1.8, winRule, selectedMarkets: ['win'], status: won === null ? 'UPCOMING' : 'REPORTED', score: won === null ? null : won ? '2-0' : '0-1' });
+    let sent = Date.now() - 1000;
+    const send = (site, matches) => {
+        const body = JSON.stringify({ version: 1, sourceId: 'virtual-tests', sourceAt: now, matches });
+        const timestamp = String(++sent);
+        site.ingest(body, { 'x-virtual-timestamp': timestamp, 'x-virtual-signature': crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') });
+    };
+    const older = Array.from({ length: 120 }, (_, i) => pick(i + 1, 400 - i, i % 2 ? 60 : 50, i % 2 === 1));
+    const open = pick(900, 0, 53, null, 'odds');
+    const site = createVirtualFootball(db);
+    send(site, [...older, open]);
+    const before = site.assistantFacts(now, ['win']);
+    assert.equal(before.playWaitRules.Win.playFrom, 54);
+    assert.equal(before.picks[0].call, null, 'older results say nothing about a pick chosen the new way');
+    // 60 PLAY rounds (53%) won 45, 60 WAIT rounds (51%) won 15.
+    const newer = Array.from({ length: 120 }, (_, i) => pick(i + 200, 200 - i, i % 2 ? 53 : 51, i % 8 < 2 ? i % 2 === 1 || i % 8 === 0 : i % 2 === 1 && i % 8 !== 7, 'odds'));
+    send(site, newer);
+    const fresh = createVirtualFootball(db);
+    const facts = fresh.assistantFacts(now, ['win']);
+    assert.deepEqual([facts.playWaitRules.Win.playFrom, facts.playWaitRules.Win.play.rounds, facts.playWaitRules.Win.wait.rounds], [52, 60, 60]);
+    assert.equal(facts.picks[0].call, 'PLAY');
+    assert.match(facts.picks[0].why, /^53% confidence; picks at 52%\+ won 75\.0% vs 25\.0% below/);
+    const win = fresh.callRecord().markets[0];
+    assert.equal(win.playFrom, 52);
+    assert.equal(win.rulesFrom, new Date(newer[0].createdAt).toISOString());
+    assert.equal(win.play.rounds + win.wait.rounds, 120);
+    assert.equal(win.backtest.date, '2026-12-25');
+    assert.throws(() => send(fresh, [pick(999, 0, 53, null, 'other')]), /winner rule/);
+});
+
 test('Over 1.5 PLAY needs both picks at 79%+ and Under 1.5 PLAY follows a winning Under round', t => {
     const previousSecret = process.env.VIRTUAL_FEED_SECRET;
     const secret = 'test-secret-with-more-than-thirty-two-characters';
