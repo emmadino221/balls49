@@ -176,6 +176,13 @@ The feed carries `winRule: "odds"` on Win picks made this way. Their PLAY cut-of
 model picks), the same as `TIP_PLAY_FROM` in `new.py`. Once such rounds have settled, the PLAY / WAIT figures
 and the public record count only them. Deploy the website first: an older website ignores `winRule`.
 
+### Starting the results again
+
+`scripts/reset-virtual-history.py --database <site database> --from-price-picks` clears the website's virtual
+football results from before the first round chosen this way. Add `--dry-run` to see the numbers first. It
+saves and checks a full backup beside the database, keeps accounts and the generator's own `matches.db`
+(training data), and stops cleared rounds from coming back with the next snapshot. No restart is needed.
+
 ## Virtual automation dashboard (added 19 November 2026)
 
 `/virtual-automation.html` lets each signed-in member link their virtual football licence

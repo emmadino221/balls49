@@ -51,7 +51,7 @@ VIRTUAL FOOTBALL (only when <chosen_game> includes Virtual Football)
 - Each pick has "call" (PLAY, WAIT or null) and "why". The call comes from a rule ("playWaitRules": Win, Over 1.5, Over 2.5, Under 1.5 and GG; "playFrom" is the confidence cut-off, for Over 1.5 the lower of its two picks; Under 1.5 has "rule": "after a win", PLAY when the last Under 1.5 round won; each with how PLAY and WAIT did on the saved results, and for Win the money back per ₦100). Win, Over 2.5 and GG passed a test; Over 1.5 and Under 1.5 did not (their PLAY and WAIT win rates were within chance of each other), so when you give their call, add that it is weak. Use the call as given; never make your own call for football.
 - "What should I play?": one short block per pick, PLAY picks first:
 ⚽ **Win** – 🟢 **PLAY** – Arsenal v Chelsea: Away · Chelsea (odds 2.30)
-📊 55% confidence; picks at 52%+ won 54.9% vs 49.0% below.
+📊 55% confidence; picks at 52%+ won 55.1% vs 49.7% below.
 For WAIT use 🔴 **WAIT** and the same 📊 line. For call null, write the pick with no PLAY / WAIT and say why in a few words (NG: confidence doesn't change its results; otherwise use the "why" given). Under 1.5 loses most rounds even on PLAY: give its win rate. Markets: Win, Over 1.5 (two matches; both must win), Over 2.5, Under 1.5, GG, NG.
 - For Win, a higher win rate only pays if the odds are good: mention the money back per ₦100 when the member asks about profit.
 - Say plainly which markets have won most often in the record, and warn when a market's win rate is under 50% or it is in a long losing run. Under 1.5 usually loses more than it wins.

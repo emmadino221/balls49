@@ -214,7 +214,7 @@ function createVirtualFootball(db) {
     //    after an Under 1.5 round that won (30.0% vs about 27.9%; confidence made no difference).
     // NG has no call. A round is judged as a member bets it: Over 1.5 is two picks that must both win.
     //  - 25 December 2026: Win picks chosen from the match odds instead of the model (virtual repository,
-    //    price_picks.py) won 52% against 48% on 5,388 unseen rounds, and play at 52%+ (54.9% vs 49.0%).
+    //    price_picks.py) won 52% against 48% on 5,388 unseen rounds, and play at 52%+ (55.1% vs 49.7%).
     //    Win figures use only those rounds once there are any, so the two kinds of pick never mix.
     const CALL_FROM = { win: 54, over: 79, over25: 60, gg: 58 };
     const WIN_ODDS_FROM = 52;
@@ -287,12 +287,14 @@ function createVirtualFootball(db) {
         win: { date: '2026-12-11', play: 0.527, wait: 0.446 }, over25: { date: '2026-12-11', play: 0.629, wait: 0.573 }, gg: { date: '2026-12-11', play: 0.585, wait: 0.560 },
         over: { date: '2026-12-13', play: 0.626, wait: 0.611, couldBeChance: true }, under: { date: '2026-12-13', play: 0.300, wait: 0.279, couldBeChance: true }
     };
-    const WIN_ODDS_BACKTEST = { date: '2026-12-25', play: 0.549, wait: 0.490 };
+    const WIN_ODDS_BACKTEST = { date: '2026-12-25', play: 0.551, wait: 0.497 };
     let recordCache = null;
     function callRecord() {
         if (recordCache && Date.now() - recordCache.at < 60000) return recordCache.value;
         const earliest = Math.min(...Object.values(RULES_FROM));
         const all = ruleRounds(earliest);
+        // After the history is cleared, a rule is counted from the fresh start, not from its first day.
+        const historyStart = db.prepare('SELECT started_at FROM site_virtual_history_epoch WHERE id=1').get()?.started_at || 0;
         let first = null, last = null;
         const markets = RULE_MARKETS.map(market => {
             const list = all[market].filter(r => r.at >= RULES_FROM[market]);
@@ -309,7 +311,7 @@ function createVirtualFootball(db) {
                 : z >= 1.96 ? { key: 'above', text: 'PLAY picks are winning more than WAIT picks' }
                 : z <= -1.96 ? { key: 'below', text: 'PLAY picks are winning less than WAIT picks' }
                 : { key: 'same', text: 'PLAY and WAIT picks are about the same so far' };
-            return { market, name: MARKET_NAMES[market], ...ruleOf(market, byOdds), rulesFrom: new Date(byOdds ? list[0].at : RULES_FROM[market]).toISOString(),
+            return { market, name: MARKET_NAMES[market], ...ruleOf(market, byOdds), rulesFrom: new Date(byOdds ? list[0].at : Math.max(RULES_FROM[market], historyStart)).toISOString(),
                 play: sum(play), wait: sum(wait), z: Math.round(z * 100) / 100, verdict, backtest: byOdds ? WIN_ODDS_BACKTEST : BACKTEST[market] };
         });
         const value = { rulesFrom: new Date(earliest).toISOString(), from: first ? new Date(first).toISOString() : null, to: last ? new Date(last).toISOString() : null, markets };
