@@ -89,6 +89,7 @@
 .assistant-panel .assistant-head button:focus-visible { outline-color: #ffd76a; }
 
 .assistant-log {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -344,6 +345,7 @@
 }
 /* Move and resize (wider screens only) */
 @media (min-width: 768px) {
+  .assistant-panel > :not(.assistant-resize) { zoom: var(--assistant-scale, 1); }
   .assistant-head { cursor: grab; touch-action: none; user-select: none; }
   .assistant-head :is(button, a) { cursor: pointer; }
   .assistant-panel.is-moving { user-select: none; }

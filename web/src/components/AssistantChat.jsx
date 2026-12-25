@@ -22,6 +22,11 @@ function fitLayout(l) {
   const width = Math.min(Math.max(l.width, MIN_W), vw - 2 * EDGE), height = Math.min(Math.max(l.height, MIN_H), vh - 2 * EDGE);
   return { width, height, left: Math.min(Math.max(l.left, EDGE), vw - width - EDGE), top: Math.min(Math.max(l.top, EDGE), vh - height - EDGE) };
 }
+// Everything inside grows and shrinks with the window: 1 at the size it opens with.
+function contentScale({ width, height }) {
+  const normal = Math.min(700, window.innerHeight - 120);       // the opening size in assistant-chat.css
+  return Math.min(1.5, Math.max(.7, Math.min(width / 440, height / normal)));
+}
 function loadLayout() { try { return fitLayout(JSON.parse(localStorage.getItem(LAYOUT_KEY))); } catch { return null; } }
 function isWide() { try { return window.matchMedia(WIDE).matches; } catch { return true; } }
 // The games the member wants suggestions for: any number of them. None picked = all games.
@@ -183,7 +188,7 @@ export default function AssistantChat({ session }) {
     try { localStorage.removeItem(LAYOUT_KEY); } catch { /* optional */ }
   }
   const gestureEvents = { onPointerMove: moveGesture, onPointerUp: endGesture, onPointerCancel: endGesture };
-  const placed = wide && layout ? { left: layout.left, top: layout.top, width: layout.width, height: layout.height, right: 'auto', bottom: 'auto' } : undefined;
+  const placed = wide && layout ? { left: layout.left, top: layout.top, width: layout.width, height: layout.height, right: 'auto', bottom: 'auto', '--assistant-scale': contentScale(layout) } : undefined;
 
   useEffect(() => {
     if (!signedIn) { setStatus(null); return undefined; }
@@ -239,7 +244,7 @@ export default function AssistantChat({ session }) {
   useEffect(() => {
     const box = log.current, last = box?.lastElementChild;
     if (!box || !messages.length) return;
-    box.scrollTop = last?.classList.contains('tip-card') ? last.offsetTop - box.offsetTop - 12 : box.scrollHeight;
+    box.scrollTop = last?.classList.contains('tip-card') ? last.offsetTop - 12 : box.scrollHeight;
   }, [messages, waiting, open]);
   useEffect(() => () => abort.current?.abort(), []);
 
