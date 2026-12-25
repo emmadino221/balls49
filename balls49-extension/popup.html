@@ -3,381 +3,189 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Balls49 Quant Extension</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-main: #09090b;
-            --bg-card: rgba(20, 20, 25, 0.88);
-            --bg-input: rgba(255, 255, 255, 0.04);
-            --border: rgba(255, 255, 255, 0.08);
-            --text-main: #f4f4f5;
-            --text-muted: #71717a;
-            --accent-green: #10b981;
-            --accent-gold: #fbbf24;
-            --accent-red: #ef4444;
-            --accent-blue: #3b82f6;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { width: 360px; min-height: 400px; background-color: var(--bg-main); color: var(--text-main); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; padding: 12px; user-select: none; }
-        
-        .panel { min-height: 375px; background: var(--bg-card); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); position: relative; overflow: hidden; }
-
-        #auth-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-main); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
-        #auth-overlay h2 { margin-bottom: 15px; font-size: 16px; letter-spacing: 1px; }
-        #auth-message { color: var(--accent-red); margin-top: 10px; font-weight: 600; text-align: center; }
-
-        .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-        .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 12px; text-transform: uppercase; }
-        .status-badge { font-size: 9px; font-weight: 700; background: rgba(16, 185, 129, 0.1); color: var(--accent-green); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.2); }
-        .status-badge.stopped { background: rgba(239, 68, 68, 0.1); color: var(--accent-red); border-color: rgba(239, 68, 68, 0.2); }
-
-        .section { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-        .section-label { font-size: 9px; font-weight: 700; color: var(--accent-gold); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
-
-        input[type="text"], input[type="number"], input[type="password"], select { width: 100%; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: #fff; padding: 6px 8px; font-size: 11px; font-family: 'JetBrains Mono', monospace; outline: none; transition: 0.2s; }
-        select option { background: #141419; color: #fff; }
-        input:focus, select:focus { border-color: rgba(255, 255, 255, 0.25); }
-        
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-        .sniper-settings-heading { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 6px; color: var(--text-muted); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .45px; }
-        .sniper-config-list { display: grid; gap: 5px; }
-        .sniper-config-row { display: grid; grid-template-columns: minmax(102px, 1.05fr) minmax(62px, .75fr) minmax(67px, .8fr); align-items: center; gap: 6px; }
-        .sniper-market-toggle { display: flex; align-items: center; gap: 5px; color: var(--text-main); font-size: 9px; font-weight: 600; white-space: nowrap; }
-        .sniper-market-toggle input { accent-color: var(--accent-green); }
-        .sniper-config-row input[type="number"] { min-width: 0; padding: 5px 6px; font-size: 9px; }
-        .sniper-help { margin: 7px 0 10px; color: var(--text-muted); font-size: 8px; line-height: 1.5; }
-        .summary-market-select { display: flex; flex-direction: column; gap: 5px; font-size: 10px; }
-
-        .game-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted); padding: 6px; border-radius: 6px; font-size: 10px; font-weight: 600; cursor: pointer; transition: all 0.2s; text-align: center; }
-        .game-btn.active { background: rgba(16, 185, 129, 0.1); border-color: var(--accent-green); color: var(--accent-green); }
-
-        .master-btn { width: 100%; padding: 8px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; cursor: pointer; border: none; transition: 0.2s; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.3); }
-        .master-btn.stopped { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border-color: rgba(16, 185, 129, 0.3); }
-        
-        .btn-primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #000; padding: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; border: none; width: 100%; text-transform: uppercase; }
-        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); padding: 6px; border-radius: 6px; font-size: 9px; cursor: pointer; width: 100%; }
-
-        .tel-box { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 6px; padding: 6px; text-align: center; }
-        .tel-val { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: #fff; }
-        .tel-label { font-size: 8px; color: var(--text-muted); text-transform: uppercase; }
-        .ml-rec { font-size: 9px; font-weight: 800; padding: 2px 4px; border-radius: 4px; margin-top: 4px; }
-        .ml-rec.enter { background: var(--accent-green); color: #000; }
-        .ml-rec.hold { background: var(--text-muted); color: #000; }
-
-        .check-wrap { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-main); margin-bottom: 6px; }
-        .check-wrap input { accent-color: var(--accent-green); }
-        .logic-row { border: 0; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: 78px 1fr; align-items: center; }
-        .logic-row legend { float: left; padding: 0; font-size: 10px; font-weight: 700; color: var(--text-main); }
-        .logic-choice { display: grid; gap: 5px; min-width: 0; }
-        .logic-choice select { width: 100%; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: rgba(0,0,0,0.3); color: var(--text-main); font-size: 10px; font-weight: 700; }
-        .logic-choice option { background: #0f172a; color: #fff; }
-        .logic-options[hidden] { display: none; }
-        .logic-options { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-        .logic-options .check-wrap { margin-bottom: 0; font-weight: 700; cursor: pointer; }
-        .logic-options .is-least { color: #a78bfa; }
-        .logic-options .is-most { color: #fb923c; }
-        .logic-options .is-last { color: #cbd5e1; }
-        .logic-options .is-fast { color: #f472b6; }
-        .logic-options .is-slow { color: #d6a77a; }
-
-    </style>
+    <title>Balls49</title>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="popup.css" rel="stylesheet">
 </head>
 <body>
+<div id="auth-overlay">
+    <div class="top"><img src="icon.png" alt=""><h1>Balls49</h1><p>Enter your access key to open your settings.</p></div>
+    <div class="auth-form">
+        <label class="field">Access key<input type="password" id="license-key-input" autocomplete="off"></label>
+        <label class="field">Connect through
+            <select id="connection-mode">
+                <option value="local">This computer (local or SSH tunnel)</option>
+                <option value="remote">The server (no tunnel needed)</option>
+            </select></label>
+        <button class="btn-primary" id="verify-license-btn" type="button">Open settings</button>
+        <div id="auth-message" role="alert"></div>
+        <div id="connection-client-id"></div>
+    </div>
+</div>
 
-<div class="panel">
-    <div id="auth-overlay">
-        <h2>🔒 SaaS Authentication</h2>
-        <label for="connection-mode">Bot connection</label>
-        <select id="connection-mode" style="margin-bottom: 10px;">
-            <option value="local">Local / SSH tunnel</option>
-            <option value="remote">VPS HTTPS (no tunnel)</option>
-        </select>
-        <div id="connection-client-id" style="font-size: 12px; margin-bottom: 10px; overflow-wrap: anywhere;"></div>
-        <input type="password" id="license-key-input" placeholder="Enter access key..." style="margin-bottom: 10px; text-align: center;">
-        <button class="btn-primary" id="verify-license-btn">Unlock Terminal</button>
-        <div id="auth-message"></div>
+<div id="main-content" style="display: none;">
+    <header class="top">
+        <div class="top-row">
+            <img src="icon.png" alt="">
+            <div><div class="brand">Balls49</div><span id="header-status" class="status-badge stopped">Stopped</span></div>
+            <button id="toggle-btn" class="master-btn stopped" type="button">Start</button>
+        </div>
+        <div class="balances">
+            <div>Bet9ja balance<b id="stats-live-balance">--</b></div>
+            <div>Calculated balance<b id="stats-virtual-balance">--</b></div>
+        </div>
+        <div id="control-row" hidden>The website controls this session.</div>
+    </header>
+
+    <div role="tablist" aria-label="Settings">
+        <button type="button" role="tab" data-tab="games" aria-controls="tab-games" aria-selected="true">Games</button>
+        <button type="button" role="tab" data-tab="tips" aria-controls="tab-tips" aria-selected="false" tabindex="-1">Tips</button>
+        <button type="button" role="tab" data-tab="limits" aria-controls="tab-limits" aria-selected="false" tabindex="-1">Limits</button>
+        <button type="button" role="tab" data-tab="more" aria-controls="tab-more" aria-selected="false" tabindex="-1">More</button>
     </div>
 
-    <div id="main-content" style="display: none;">
-        <div id="connected-account" style="font-size: 11px; overflow-wrap: anywhere; margin-bottom: 8px;"></div>
-        <div class="header">
-            <div class="brand">Balls49 Quant</div>
-            <div style="display: flex; gap: 6px; align-items: center;">
-                <span id="header-status" class="status-badge stopped">🔴 Engine Inactive</span>
-                <button id="logout-btn" class="btn-outline" style="width: auto; padding: 4px 8px;">Logout</button>
-            </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
-            <button id="toggle-btn" class="master-btn stopped">▶ Start Automation</button>
-            <button id="sound-btn" class="btn-outline">🔊 Sound ON</button>
-        </div>
-
-        <div class="section">
-            <div class="section-label">🎯 Active Markets</div>
-            <div class="grid-3" style="margin-bottom: 6px;">
-                <div id="btn-betzero" class="game-btn">BetZero</div>
-                <div id="btn-rainbow" class="game-btn">Rainbow</div>
-                <div id="btn-hilo" class="game-btn">High/Low</div>
-            </div>
-            <div class="grid-2">
-                <div id="btn-totalColor" class="game-btn">TC (3-Way)</div>
-                <div id="btn-totalColor1" class="game-btn">Winning Color</div>
-                <div id="btn-bet49" class="game-btn">Bet49</div>
-            </div>
-            <div id="btn-rollover" class="game-btn" style="margin-top: 6px;" title="The Lab single number on BetZero at 1.10, using its own gaps and WIN trigger">BZ Single Rollover</div>
-            <label class="check-wrap" style="margin-top: 8px;"><input type="checkbox" id="follow-best-luck-toggle"> 🏆 Follow best against luck</label>
-            <p class="sniper-help" style="margin-top: 0;">Plays only one of your games each draw: the one the Statistics Analysis page ranks best against luck. After a loss the next stake is set so one win covers everything lost plus that game's normal profit, whichever game plays next. Max steps, stop loss and take profit still apply. Rollovers, Shadow mode, weighted staking, gap windows and Follow the auto tip must be off. Best against luck is past results only; it does not make a game more likely to win.</p>
-        </div>
-
-        <div class="section">
-            <div class="section-label">🧠 Logics to Play</div>
-            <div id="logic-list"></div>
-            <p class="sniper-help"><b>Live prediction</b> plays the pick shown on the website, whichever logic it is using. Untick a logic to wait on its draws: the game keeps its step and carries on when a ticked logic comes back.</p>
-            <p class="sniper-help"><b>Any other choice</b> plays that one logic's own pick on every draw, with your stake and steps for the game. Only your bets change. The Statistics Analysis page shows each logic's own wins and losses.</p>
-            <p class="sniper-help">Bet49 4 numbers places 4 single bets each draw, one on each of BetZero Fast's numbers, at 7.80. Your Bet49 stake is per number, so a draw costs 4 times that. It wins if any of the 4 comes out.</p>
-            <p class="sniper-help">When a logic has no pick (a tie, or its statistics are not ready), the game waits. Follow the auto tip, AI Optimize, gap windows and Follow best against luck still go by the live prediction, so leave them off to play a logic on every draw. The BZ Single Rollover is not affected. Draws are random: no logic wins more than luck over time. Try it on Demo first, then Save settings.</p>
-        </div>
-
-        <div class="section">
-            <div class="section-label">💰 Base Stakes (₦)</div>
-            <div class="grid-3" style="margin-bottom: 6px;">
-                <input type="number" id="stake-betzero" placeholder="BZ Stake">
-                <input type="number" id="stake-bet49" placeholder="Bet49 / number" title="Stake per number. Current Bet49 predictions place one number at 7.80 odds.">
-                <input type="number" id="stake-rainbow" placeholder="RB Stake">
-                <input type="number" id="stake-hilo" placeholder="H/L Stake">
-            </div>
-            <div class="grid-2" style="margin-bottom: 10px;">
-                <input type="number" id="stake-totalColor" placeholder="TC 3-Way Stake">
-                <input type="number" id="stake-totalColor1" placeholder="Winning Color Stake">
-                <label class="check-wrap"><input type="checkbox" id="accumulating-betzero">BetZero: add base stake profit per loss</label>
-                <label class="check-wrap"><input type="checkbox" id="accumulating-rainbow">Rainbow: add base stake profit per loss</label>
-                <label class="check-wrap"><input type="checkbox" id="accumulating-hilo">High/Low: add base stake profit per loss</label>
-                <small>Off by default. Next recovery cycle only. Recovers losses + initial normal profit + one base stake per loss. Overrides High/Low progression; incompatible with flat/weighted staking and affected rollovers. Suggested plans use their own staking.</small>
-                <label for="bet49-profit-mode">Bet49 recovery target (7.80 odds)</label>
-                <select id="bet49-profit-mode"><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select>
-                <small>Mode changes apply to the next recovery cycle. Each settled loss advances the target; skips do not.</small>
-                <label for="tc1-profit-mode">Winning Color recovery target</label>
-                <select id="tc1-profit-mode"><option value="fixed">Same profit as base bet</option><option value="accumulating">Accumulating profit</option></select>
-                <small>3.80 odds, including No Winning Color. Mode/base changes apply after the current sequence wins. Use individual mode; Winning Color has its own progression.</small>
-            </div>
-            <div class="section-label">🔁 BZ Single Rollover (BetZero 1.10)</div>
-            <div class="grid-2" style="margin-bottom: 4px;">
-                <input type="number" id="stake-rollover" min="0" max="50000" step="1" placeholder="Rollover base stake" title="Starting stake of each rollover run">
-                <select id="rollover-recovery-mode" aria-label="How the rollover recovers after a lost run" title="How the next run's starting stake is set after a lost run"><option value="multiplier">Recovery: multiplier</option><option value="martingale">Recovery: normal martingale</option><option value="accumulating">Recovery: accumulating profit</option></select>
-                <label id="rollover-multiplier-wrap">Recovery multiplier (default ×2)<input type="text" inputmode="decimal" id="rollover-recovery-multiplier" value="2"></label>
-                <select id="rollover-window-mode" aria-label="Rollover window calculation"><option value="automatic">Automatic winning-streak gap</option><option value="manual">Manual draw count</option></select>
-                <input type="number" id="rollover-manual-draws" min="1" max="100" value="10" aria-label="Manual rollover draws (1-100)">
-                <input type="number" id="rollover-gap-level" min="1" max="100" step="1" placeholder="Gap win level (1-100)" aria-label="BetZero Single gap win level" title="Uses BetZero Single historical gaps at this win level">
-                <input type="number" id="rollover-steps" min="1" max="20" step="1" placeholder="Loss steps (1-20)" title="Each lost run moves to the next step and doubles the starting stake. Only a loss at the last step pauses the rollover.">
-            </div>
-            <small id="rollover-status" style="display:block;margin-bottom:10px;color:var(--text-muted);">Starts on the next eligible prediction and rolls each return for the selected window. Change it only while stopped.</small>
-            
-            <div class="section-label" style="color: var(--accent-red);">🛡️ Risk Limits</div>
-            <div style="margin-bottom: 4px; font-size: 9px; color: var(--text-muted);">Max Step Constraints:</div>
-            
-            <div class="grid-5" style="margin-bottom: 8px;">
-                <input type="number" id="step-betzero" placeholder="BZ" title="BetZero Max Step">
-                <input type="number" id="step-rainbow" placeholder="RB" title="Rainbow Max Step">
-                <input type="number" id="step-hilo" placeholder="HL" title="Hi/Lo Max Step">
-                <input type="number" id="step-totalColor" placeholder="TC3" title="Total Color (3W) Max Step">
-                <input type="number" id="step-totalColor1" placeholder="Winning Color" title="Winning Color Max Step">
-                <input type="number" id="step-bet49" placeholder="B49" title="Bet49 Max Step">
-            </div>
-            
-            <div class="grid-2">
-                <input type="number" id="take-profit" placeholder="Take Profit (₦)">
-                <input type="number" id="stop-loss" placeholder="Stop Loss (₦)">
-            </div>
-            <label class="check-wrap" style="margin-top: 6px;" title="Uses your real Bet9ja balance. The day starts at midnight Nigeria time."><input type="checkbox" id="daily-loss-limit"> Daily loss limit: pause for the day after losing 30% of the day's starting balance</label>
-        </div>
-
-        <div class="section">
-            <div class="section-label">⚙️ Expert Settings</div>
-            
-            <div class="grid-2" style="margin-bottom: 6px;">
-                <label class="check-wrap"><input type="checkbox" id="shadowMode"> 👻 Shadow Mode CB</label>
-            </div>
-            
-            <div class="grid-3" style="margin-bottom: 8px;">
-                <label class="check-wrap"><input type="checkbox" id="flat-betting-toggle"> Flat Betting</label>
-            </div>
-            
-            <div class="grid-3" style="margin-bottom: 8px;">
-                <label class="check-wrap"><input type="checkbox" id="bzrb-rollover-toggle"> BZ/RB Rollover</label>
-                <label class="check-wrap"><input type="checkbox" id="hilo-rollover-toggle"> Hi/Lo Rollover</label>
-                <label class="check-wrap"><input type="checkbox" id="tc3-rollover-toggle"> TC3 Rollover</label>
-            </div>
-
-            <div class="sniper-settings-heading">
-                <span>Summary model entry gate</span>
-                <span>Off by default</span>
-            </div>
-            <div class="grid-2" style="margin-bottom: 4px;">
-                <label class="summary-market-select">BetZero<select id="summary-model-betzero"><option value="OFF">Off</option><option value="ENTER">Summary ENTER</option><option value="HOLD">Summary HOLD</option></select></label>
-                <label class="summary-market-select">Rainbow<select id="summary-model-rainbow"><option value="OFF">Off</option><option value="ENTER">Summary ENTER</option><option value="HOLD">Summary HOLD</option></select></label>
-                <label class="summary-market-select">High/Low<select id="summary-model-hilo"><option value="OFF">Off</option><option value="ENTER">Summary ENTER</option><option value="HOLD">Summary HOLD</option></select></label>
-                <label class="summary-market-select">Total Color (3-Way)<select id="summary-model-totalColor"><option value="OFF">Off</option><option value="ENTER">Summary ENTER</option><option value="HOLD">Summary HOLD</option></select></label>
-            </div>
-            <p class="sniper-help">Choose which saved summary label permits each market to trade. Summary HOLD trades the prediction when its label is HOLD; Summary ENTER requires ENTER. LEARNING or missing summary data pauses either gate. Sniper, stake and stop rules still apply. Individual games do not require a confidence score to enter. Save settings to apply; a bet already queued is not recalled.</p>
-
-            <div class="sniper-settings-heading">
-                <span>🤖 Follow the auto tip</span>
-                <span>Off by default</span>
-            </div>
-            <label class="summary-market-select" style="margin-bottom: 4px;">Follow the auto tip<select id="tip-follow"><option value="off">Off</option><option value="chosen">Chosen games (each game follows its own tip)</option><option value="all">All games (only the best PLAY each draw)</option><option value="wait">WAIT draws only (each game bets on its own WAIT)</option></select></label>
-            <p class="sniper-help">The same tip the website chat shows each draw. On draws the setting skips (WAIT, or PLAY for WAIT draws only) no bet is placed and the step stays where it is. Bets less often, not with better odds: on past draws PLAY won about as often as all draws. The BetZero Single rollover follows its own BetZero Single tip too. Can't be used with AI Optimize entry or gap windows. Try it on Demo first. Save settings to apply.</p>
-
-            <div class="sniper-settings-heading">
-                <span>AI Optimize entry (PLAY only)</span>
-                <span>Off by default</span>
-            </div>
-            <div class="grid-2" style="margin-bottom: 4px;">
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-u4"> BetZero</label>
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-bet49"> Bet49</label>
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-color"> Rainbow</label>
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-sum"> High/Low</label>
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-totalColor"> Total Color (3-Way)</label>
-                <label class="check-wrap"><input type="checkbox" id="optimizer-gate-totalColor1"> Winning Color</label>
-            </div>
-            <div style="margin: 6px 0 4px; font-size: 9px; color: var(--text-muted);">Or play when the prediction has lost this many in a row (0 = only PLAY):</div>
-            <div class="grid-3" style="margin-bottom: 4px;">
-                <label style="font-size: 9px; color: var(--text-muted);">BetZero<input type="number" id="optimizer-loss-u4" min="0" max="50" step="1" value="0" title="BetZero: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-                <label style="font-size: 9px; color: var(--text-muted);">Bet49<input type="number" id="optimizer-loss-bet49" min="0" max="50" step="1" value="0" title="Bet49: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-                <label style="font-size: 9px; color: var(--text-muted);">Rainbow<input type="number" id="optimizer-loss-color" min="0" max="50" step="1" value="0" title="Rainbow: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-                <label style="font-size: 9px; color: var(--text-muted);">High/Low<input type="number" id="optimizer-loss-sum" min="0" max="50" step="1" value="0" title="High/Low: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-                <label style="font-size: 9px; color: var(--text-muted);">TC 3-Way<input type="number" id="optimizer-loss-totalColor" min="0" max="50" step="1" value="0" title="TC 3-Way: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-                <label style="font-size: 9px; color: var(--text-muted);">Winning Color<input type="number" id="optimizer-loss-totalColor1" min="0" max="50" step="1" value="0" title="Winning Color: play when the prediction has lost this many in a row, even on WAIT (0 = only PLAY)"></label>
-            </div>
-            <p class="sniper-help">A ticked market bets only on draws AI Optimize calls PLAY; on WAIT draws it places no bet and its step stays where it is. With a loss number, once that market's prediction has lost that many draws in a row, it plays even on WAIT until the prediction wins; after the win it waits again for PLAY or the same number of losses. Draws are random: check the AI Optimize record on the Predictions page before relying on it. Save settings to apply.</p>
-            
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <select id="hilo-multiplier" title="High/Low Multiplier">
-                    <option value="1.40">H/L Mult: 1.40x</option>
-                    <option value="2.00">H/L Mult: 2.00x</option>
-                </select>
-                <input type="number" id="tc3-rollover-target" min="2" max="10" step="1" value="3" placeholder="TC3 Target Stage (2–10; default: 3)">
-            </div>
-            
-            <div class="sniper-settings-heading">
-                <span>Per-market sniper settings</span>
-                <span>Step / reset after losses</span>
-            </div>
-            <div class="sniper-config-list">
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-betzero"> BetZero</label><input type="number" id="sniper-step-betzero" min="1" max="10" placeholder="Step" title="BetZero sniper target step"><input type="number" id="sniper-losses-betzero" min="1" max="50" placeholder="Losses" title="BetZero reset after losses"></div>
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-bet49"> Bet49</label><input type="number" id="sniper-step-bet49" min="1" max="10" placeholder="Step" title="Bet49 sniper target step"><input type="number" id="sniper-losses-bet49" min="1" max="50" placeholder="Losses" title="Bet49 pause after played losses"></div>
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-rainbow"> Rainbow</label><input type="number" id="sniper-step-rainbow" min="1" max="10" placeholder="Step" title="Rainbow sniper target step"><input type="number" id="sniper-losses-rainbow" min="1" max="50" placeholder="Losses" title="Rainbow reset after losses"></div>
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-hilo"> High/Low</label><input type="number" id="sniper-step-hilo" min="1" max="10" placeholder="Step" title="High/Low sniper target step"><input type="number" id="sniper-losses-hilo" min="1" max="50" placeholder="Losses" title="High/Low reset after losses"></div>
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-totalColor"> TC (3-Way)</label><input type="number" id="sniper-step-totalColor" min="1" max="10" placeholder="Step" title="Total Color 3-way sniper target step"><input type="number" id="sniper-losses-totalColor" min="1" max="50" placeholder="Losses" title="Total Color 3-way reset after losses"></div>
-                <div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="sniper-enabled-totalColor1"> Winning Color</label><input type="number" id="sniper-step-totalColor1" min="1" max="10" placeholder="Step" title="Winning Color sniper target step"><input type="number" id="sniper-losses-totalColor1" min="1" max="50" placeholder="Losses" title="Winning Color reset after losses"></div>
-            </div>
-            <p class="sniper-help">Each market waits for its target global step. After the loss limit, it pauses until the global step reaches that target again. Its Martingale progress is kept.</p>
-            <p id="sniper-settings-error" class="sniper-help" role="alert" style="display:none; color: var(--accent-red);"></p>
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <input type="text" id="telegram-chat-id" placeholder="Telegram Chat ID">
-            </div>
-            
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <input type="number" id="cb-max-losses" placeholder="CB Max Loss" title="Circuit breaker: pause after this many losses in a row (0 = off)">
-                <input type="number" id="cb-cooldown" min="0" max="300" placeholder="CB Cooldown Draws" title="Draws to skip when the circuit breaker trips (not used with Shadow Mode)">
-            </div>
-        </div>
-
-        <div class="section" id="gap-section">
-            <div class="section-label">📏 Gap Playing Windows</div>
-            <div class="sniper-settings-heading">
-                <span>Market</span>
-                <span>Loss level / auto gap</span>
-            </div>
-            <div class="sniper-config-list" id="gap-rows"></div>
-            <p class="sniper-help">The loss level measures how far apart that many losses in a row have been. The average gap, rounded up, sets a playing window: every eligible draw in it is played, then the next window opens. Auto picks a better-supported level at each window end. SKIPs use up a draw without a bet. Saved with Save Settings, while automation is stopped. Not with Shadow Mode, the BZ/RB, Hi/Lo or TC3 rollovers, or a suggested plan.</p>
-            <div id="gap-status" class="sniper-help"></div>
-        </div>
-
-        <div class="section" id="strategy-section">
-            <div class="section-label">🧭 Suggested Strategies</div>
-            <div id="strategy-current" class="sniper-help"></div>
-            <div class="grid-3" id="strategy-games" style="margin-bottom: 6px;"></div>
-            <div class="grid-2" style="margin-bottom: 6px;">
-                <select id="strategy-window" title="Draws of history to review">
-                    <option value="50">Last 50 draws</option><option value="100" selected>Last 100 draws</option><option value="200">Last 200 draws</option><option value="500">Last 500 draws</option><option value="1000">Last 1000 draws</option>
-                </select>
-                <select id="strategy-stake-mode" title="How the base stake is set">
-                    <option value="capital">From my capital</option><option value="base">My base stake</option>
-                </select>
-                <input type="number" id="strategy-amount" min="50" step="1" placeholder="Capital (₦)">
-                <select id="strategy-risk" title="Suggested risk budget">
-                    <option value="off">Risk budget: Off</option><option value="low">Low (10%)</option><option value="medium">Medium (25%)</option><option value="high">High (50%)</option>
-                </select>
-                <select id="strategy-bet49-profit" title="Bet49 profit">
-                    <option value="fixed">Bet49: same profit</option><option value="accumulating">Bet49: accumulating</option>
-                </select>
-            </div>
-            <label class="check-wrap"><input type="checkbox" id="strategy-auto"> Update rules after a settled recovery win</label>
-            <label class="check-wrap"><input type="checkbox" id="strategy-warn-only"> Warn only at the risk amount (bypasses stop loss and limits)</label>
-            <div class="grid-2" style="margin-bottom: 6px;">
-                <button id="strategy-preview-btn" class="btn-outline" type="button">Preview plan</button>
-                <button id="strategy-apply-btn" class="btn-outline" type="button" disabled>Save this plan</button>
-            </div>
-            <div id="strategy-preview" class="sniper-help"></div>
-            <p id="strategy-error" class="sniper-help" role="alert" style="display:none; color: var(--accent-red);"></p>
-        </div>
-
-        <div class="section">
-            <div class="section-label" style="color: var(--accent-blue);">🛰️ Live Telemetry</div>
-            <div class="grid-3">
-                <div class="tel-box">
-                    <div class="tel-label">BetZero Step</div>
-                    <div class="tel-val" id="stats-bz-step">0</div>
-                    <div id="ml-bz-rec" class="ml-rec hold">WAIT</div>
-                    <div id="ml-bz-score" style="font-size: 8px; margin-top:2px;">Score: --</div>
+    <main id="tab-body">
+        <section id="tab-games" role="tabpanel" aria-label="Games">
+            <p class="note">Turn on the games you want to play. Stake and steps show for the games that are on.</p>
+            <div id="game-cards"></div>
+            <article class="game" id="rollover-card">
+                <div class="game-head"><button type="button" id="btn-rollover" class="game-btn" aria-pressed="false"><span class="ball ball-rollover" aria-hidden="true"></span><span class="game-name">BetZero Single rollover</span><span class="switch" aria-hidden="true"></span></button></div>
+                <div class="game-basics" style="grid-template-columns: 1fr 1fr;">
+                    <label class="field">Base stake (₦)<input type="number" id="stake-rollover" min="0" max="50000" step="1" placeholder="0"></label>
+                    <label class="field">Loss steps (1 to 20)<input type="number" id="rollover-steps" min="1" max="20" step="1"></label>
                 </div>
-                <div class="tel-box">
-                    <div class="tel-label">Rainbow Step</div>
-                    <div class="tel-val" id="stats-rb-step">0</div>
-                    <div id="ml-rb-rec" class="ml-rec hold">WAIT</div>
-                    <div id="ml-rb-score" style="font-size: 8px; margin-top:2px;">Score: --</div>
+                <details class="game-more"><summary><span>Options</span></summary>
+                    <div class="game-options">
+                        <label class="field">After a lost run
+                            <select id="rollover-recovery-mode"><option value="multiplier">Multiply the starting stake</option><option value="martingale">Normal martingale</option><option value="accumulating">More profit after each loss</option></select></label>
+                        <label class="field" id="rollover-multiplier-wrap">Multiply by<input type="text" inputmode="decimal" id="rollover-recovery-multiplier" value="2"></label>
+                        <label class="field">How long each run lasts
+                            <select id="rollover-window-mode"><option value="automatic">Automatic, from past winning streaks</option><option value="manual">A number of draws I choose</option></select></label>
+                        <label class="field" id="rollover-manual-row">Draws in a run (1 to 100)<input type="number" id="rollover-manual-draws" min="1" max="100" value="10"></label>
+                        <label class="field" id="rollover-gap-row">Wins in a row to measure (1 to 100)<input type="number" id="rollover-gap-level" min="1" max="100" step="1"></label>
+                        <p class="note">Plays one number at 1.10 and rolls each return into the next draw. A lost run moves to the next loss step; a loss on the last step pauses the rollover. Change it only while stopped.</p>
+                    </div>
+                </details>
+                <p class="note" id="rollover-status" style="padding: 0 12px 12px;"></p>
+            </article>
+            <div id="gap-section" hidden><h3>Gap windows now</h3><div id="gap-status" class="note"></div></div>
+            <details class="learn"><summary>How the options work</summary>
+                <p class="note"><b>What it plays.</b> Live prediction plays the pick shown on the website. Untick a logic to wait on its draws; the game keeps its step. Any other choice plays that one logic on every draw. When a logic has no pick, the game waits. The rollover is not affected.</p>
+                <p class="note"><b>Bet49 4 numbers.</b> Four single bets each draw at 7.80, so a draw costs four times your stake per number.</p>
+                <p class="note"><b>AI Optimize.</b> Bets only on PLAY draws; the step waits in between. With a loss number, it also plays after that many losses in a row until the prediction wins.</p>
+                <p class="note"><b>Gap window.</b> Measures how far apart that many losses in a row have been, then plays that many draws and opens the next window. A skipped draw uses up a draw. Change it while stopped. Not with shadow mode, a rollover after a win, or a suggested plan.</p>
+                <p class="note"><b>Sniper.</b> Waits for the step you choose, then pauses after the losses you set until that step comes back. Its stake progress is kept.</p>
+                <p class="note">AI Optimize, gap windows, the auto tip and Follow best against luck all go by the live prediction. Turn them off to play one logic on every draw. Draws are random: no logic wins more than luck over time.</p>
+            </details>
+        </section>
+
+        <section id="tab-tips" role="tabpanel" aria-label="Tips" hidden>
+            <div class="block">
+                <h2>Follow the auto tip</h2>
+                <select id="tip-follow" aria-label="Follow the auto tip"><option value="off">Off</option><option value="chosen">My games, each on its own PLAY tip</option><option value="all">Only the best PLAY tip each draw</option><option value="wait">My games, on WAIT tips only</option></select>
+                <p class="note" id="tip-note"></p>
+                <div id="tip-pause-row">
+                    <label class="check"><input type="checkbox" id="tip-pause"> Pause at the usual losses</label>
+                    <p class="note" style="margin-top: 6px;">When a game's prediction loses its usual number in a row (for example 2 for BetZero), the game stops until that prediction wins, then carries on from the same step. It does not bet on the win it waits for.</p>
                 </div>
-                <div class="tel-box">
-                    <div class="tel-label">Hi/Lo Step</div>
-                    <div class="tel-val" id="stats-hl-step">0</div>
-                    <div id="ml-hl-rec" class="ml-rec hold">WAIT</div>
-                    <div id="ml-hl-score" style="font-size: 8px; margin-top:2px;">Score: --</div>
+                <p class="note">These are the same tips the website assistant shows. On a skipped draw nothing is bet and the step stays. The BetZero Single rollover follows its own tip. Not with AI Optimize or gap windows. It bets less often, not with better odds, so try it on Demo first.</p>
+            </div>
+            <div class="block">
+                <h2>Follow best against luck</h2>
+                <label class="check"><input type="checkbox" id="follow-best-luck-toggle"> Play only the game doing best against luck</label>
+                <p class="note">One of your games bets on each draw: the one ranked best on the Statistics Analysis page. After a loss, the next stake is set so one win covers everything lost plus that game's normal profit. Your limits still apply. Not with rollovers, shadow mode, gap windows or the auto tip. It uses past results only.</p>
+            </div>
+        </section>
+
+        <section id="tab-limits" role="tabpanel" aria-label="Limits" hidden>
+            <div class="block">
+                <h2>Stop for the session</h2>
+                <div class="two">
+                    <label class="field">Stop loss (₦)<input type="number" id="stop-loss" min="0" placeholder="Off"></label>
+                    <label class="field">Take profit (₦)<input type="number" id="take-profit" min="0" placeholder="Off"></label>
                 </div>
-                <div class="tel-box">
-                    <div class="tel-label">Bet49 Step</div>
-                    <div class="tel-val" id="stats-bet49-step">0</div>
+                <label class="check"><input type="checkbox" id="daily-loss-limit"> Stop for the day after losing 30% of the day's starting balance</label>
+                <p class="note">The daily limit uses your real Bet9ja balance. The day starts at midnight, Nigeria time.</p>
+            </div>
+            <div class="block">
+                <h2>Pause after losses in a row</h2>
+                <div class="two">
+                    <label class="field">Losses in a row<input type="number" id="cb-max-losses" min="0" max="50" placeholder="Off"></label>
+                    <label class="field">Draws to skip<input type="number" id="cb-cooldown" min="0" max="300" placeholder="0"></label>
+                </div>
+                <label class="check"><input type="checkbox" id="shadowMode"> Shadow mode: watch without betting instead of skipping</label>
+                <p class="note">Set both numbers, or turn on shadow mode, which does not use the draws to skip.</p>
+            </div>
+            <div class="block">
+                <h2>Stake size</h2>
+                <label class="check"><input type="checkbox" id="flat-betting-toggle"> Flat betting: same stake on every draw</label>
+                <p class="note">Losses are not recovered with bigger stakes.</p>
+            </div>
+        </section>
+
+        <section id="tab-more" role="tabpanel" aria-label="More" hidden>
+            <div class="block" id="strategy-section">
+                <h2>Suggested plan</h2>
+                <div id="strategy-current" class="note"></div>
+                <div class="two" id="strategy-games"></div>
+                <div class="two">
+                    <label class="field">Look back<select id="strategy-window"><option value="50">Last 50 draws</option><option value="100" selected>Last 100 draws</option><option value="200">Last 200 draws</option><option value="500">Last 500 draws</option><option value="1000">Last 1000 draws</option></select></label>
+                    <label class="field">Set stakes from<select id="strategy-stake-mode"><option value="capital">My capital</option><option value="base">My base stake</option></select></label>
+                    <label class="field">Amount<input type="number" id="strategy-amount" min="50" step="1" placeholder="Capital (₦)"></label>
+                    <label class="field">Risk budget<select id="strategy-risk"><option value="off">Off</option><option value="low">Low (10%)</option><option value="medium">Medium (25%)</option><option value="high">High (50%)</option></select></label>
+                </div>
+                <label class="field">Bet49 recovery<select id="strategy-bet49-profit"><option value="fixed">The same profit</option><option value="accumulating">More profit after each loss</option></select></label>
+                <label class="check"><input type="checkbox" id="strategy-auto"> Update the rules after a recovery win</label>
+                <label class="check"><input type="checkbox" id="strategy-warn-only"> Only warn at the risk amount (ignores stop loss and limits)</label>
+                <div class="two">
+                    <button id="strategy-preview-btn" class="btn-outline" type="button">Preview plan</button>
+                    <button id="strategy-apply-btn" class="btn-outline" type="button" disabled>Save this plan</button>
+                </div>
+                <div id="strategy-preview" class="note"></div>
+                <p id="strategy-error" class="note" role="alert" style="display:none;"></p>
+            </div>
+            <div class="block" id="old-gate" hidden>
+                <h2>Older entry gate</h2>
+                <p class="note">You still have this on. Follow the auto tip replaces it. Set every game to Off and save, and it will not show again.</p>
+                <div class="two">
+                    <label class="field">BetZero<select id="summary-model-betzero"><option value="OFF">Off</option><option value="ENTER">Only on ENTER</option><option value="HOLD">Only on HOLD</option></select></label>
+                    <label class="field">Rainbow<select id="summary-model-rainbow"><option value="OFF">Off</option><option value="ENTER">Only on ENTER</option><option value="HOLD">Only on HOLD</option></select></label>
+                    <label class="field">High/Low<select id="summary-model-hilo"><option value="OFF">Off</option><option value="ENTER">Only on ENTER</option><option value="HOLD">Only on HOLD</option></select></label>
+                    <label class="field">Total Color<select id="summary-model-totalColor"><option value="OFF">Off</option><option value="ENTER">Only on ENTER</option><option value="HOLD">Only on HOLD</option></select></label>
                 </div>
             </div>
-            <div class="grid-2" style="margin-top: 8px;">
-                <div class="tel-box">
-                    <div class="tel-label">Calculated balance</div>
-                    <div class="tel-val" id="stats-virtual-balance">--</div>
+            <div class="block">
+                <h2>This extension</h2>
+                <div class="two">
+                    <label class="field">Colours<select id="theme-select" data-instant><option value="auto">Same as computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+                    <div class="field">Sound<button id="sound-btn" class="btn-outline" type="button">On</button></div>
                 </div>
-                <div class="tel-box">
-                    <div class="tel-label">Bet9ja balance</div>
-                    <div class="tel-val" id="stats-live-balance">--</div>
-                </div>
+                <label class="field">Telegram chat ID<input type="text" id="telegram-chat-id"></label>
             </div>
-        </div>
+            <div class="block">
+                <h2>Session</h2>
+                <button id="reset-btn" class="btn-outline danger" type="button">Clear session</button>
+                <p class="note">Stops automation and clears the session's steps and results. Your saved settings stay.</p>
+                <div id="connected-account"></div>
+                <button id="logout-btn" class="btn-outline" type="button">Log out</button>
+            </div>
+        </section>
+    </main>
 
-        <div class="grid-2">
-            <button id="save-btn" class="btn-primary">💾 Save Settings</button>
-            <button id="reset-btn" class="btn-outline" style="color: var(--accent-red); border-color: rgba(239,68,68,0.3);">🔄 Wipe Execution</button>
-        </div>
-        <div id="save-feedback" role="status" aria-live="polite" style="display:none; margin-top:8px; font-size:9px; text-align:center;"></div>
-    </div>
+    <footer id="save-bar">
+        <p id="sniper-settings-error" role="alert" style="display:none; color: var(--red);"></p>
+        <div id="save-feedback" role="status" aria-live="polite" style="display:none;"></div>
+        <div id="unsaved-note">You have changes that are not saved yet.</div>
+        <button id="save-btn" class="btn-primary" type="button">Save settings</button>
+    </footer>
 </div>
 
 <script src="api.js"></script>
 <script src="tc1-staking.js"></script>
 <script src="bet49-staking.js"></script>
 <script src="logics.js"></script>
+<script src="popup-cards.js"></script>
 <script src="popup.js"></script>
-    <script src="popup-plans.js"></script>
+<script src="popup-plans.js"></script>
 </body>
 </html>

@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE, apiRequest } from '../auth.js';
 import { useMemberTools } from '../member-tools.js';
+import { ColourBall, FootballTipCard, PickBall, TipCard } from './AssistantTips.jsx';
+import { answerParts } from '../answer-picks.js';
+import host from '../assets/presenter/host.webp';
 import './assistant-chat.css';
 
 // Member AI assistant: a chat panel on every page for signed-in members the owner has turned it on
@@ -23,15 +26,15 @@ function loadLayout() { try { return fitLayout(JSON.parse(localStorage.getItem(L
 function isWide() { try { return window.matchMedia(WIDE).matches; } catch { return true; } }
 // The games the member wants suggestions for: any number of them. None picked = all games.
 const GAMES = [
-  ['', '🎲', 'All games'],
-  ['hilo', '↕️', 'High / Low'],
-  ['rainbow', '🌈', 'Rainbow'],
-  ['totalColor1', '🏅', 'Winning Color'],
-  ['totalColor', '🎨', 'Total Color'],
-  ['betzero', '0️⃣', 'BetZero'],
-  ['betzeroSingle', '1️⃣', 'BetZero Single'],
-  ['bet49', '🎱', 'Bet49'],
-  ['vfootball', '⚽', 'Virtual Football'],
+  ['', 'All games'],
+  ['hilo', 'High / Low'],
+  ['rainbow', 'Rainbow'],
+  ['totalColor1', 'Winning Color'],
+  ['totalColor', 'Total Color'],
+  ['betzero', 'BetZero'],
+  ['betzeroSingle', 'BetZero Single'],
+  ['bet49', 'Bet49'],
+  ['vfootball', 'Virtual Football'],
 ];
 const GAME_IDS = GAMES.map(([id]) => id).filter(Boolean);
 // The Virtual Football predictions the member wants, shown when Virtual Football is picked. None = all.
@@ -45,14 +48,14 @@ function loadFootball() {
 function loadGames() {
   try { const saved = (sessionStorage.getItem(GAME_KEY) || '').split(','); return GAME_IDS.filter(id => saved.includes(id)); } catch { return []; }
 }
-const gameNames = games => games.length ? games.map(id => GAMES.find(([g]) => g === id)[2]).join(', ') : 'All games';
+const gameNames = games => games.length ? games.map(id => GAMES.find(([g]) => g === id)[1]).join(', ') : 'All games';
 const STARTERS = [
-  ['🎯', 'What should I play now?'],
-  ['⏭️', 'Play or wait on the next 2 draws?'],
-  ['🏆', 'Which market is best today?'],
-  ['📒', 'How did my last session go?'],
-  ['⚙️', 'Safe settings for my balance?'],
-  ['🛑', 'Why did my automation stop?'],
+  'What should I play now?',
+  'Play or wait on the next 2 draws?',
+  'Which market is best today?',
+  'How did my last session go?',
+  'Safe settings for my balance?',
+  'Why did my automation stop?',
 ];
 
 // The assistant ends each answer with "NEXT: question | question | question". Split that line off
@@ -77,78 +80,18 @@ function loadChat() {
   } catch { return []; }
 }
 
-// An automatic tip for one draw: the assistant's own call, worked out on the server.
-// Losing streaks the member may face on this game, from past results.
-function Streak({ streak }) {
-  const { now, usual, bad, worst } = streak;
-  return <>
-    <p>📉 Losses in a row now: <strong>{now}</strong>{usual ? ` (usually ${usual})` : ''}</p>
-    <p className="assistant-tip-warn">⚠️ {bad ? <>Be ready for up to <strong>{bad} losses in a row</strong>. Worst seen: {worst}.</> : <>Worst seen: <strong>{worst} losses in a row</strong>.</>}</p>
-  </>;
-}
-
-function TipGame({ tip, compact }) {
-  const noPick = !tip.play || /^No pick/.test(tip.play);
-  const why = compact ? tip.why.slice(0, 1) : tip.why;
-  return <>
-    {!tip.inPlan ? <p>🔒 The live pick for this game comes with a plan that includes it.</p>
-      : tip.call === 'PLAY' ? <p>🟢 <strong>PLAY</strong> – {tip.play}</p>
-      : <p>🔴 <strong>WAIT</strong>{noPick ? '' : ' this draw'}</p>}
-    {why.map(reason => <p key={reason}>📊 {reason.charAt(0).toUpperCase() + reason.slice(1)}</p>)}
-    {tip.streak && (compact
-      ? <p>📉 Losses in a row now: <strong>{tip.streak.now}</strong>{tip.streak.bad ? <> · be ready for up to <strong>{tip.streak.bad}</strong></> : ''}</p>
-      : <Streak streak={tip.streak} />)}
-  </>;
-}
-
-// One card per draw: one section per picked game (or the best game for All games).
-function TipCard({ draw, tips, tip, extension }) {
-  const list = tips || [tip];
-  const ext = extension ?? tip?.extension;
-  const several = list.length > 1;
-  return <div className="assistant-tip" role="status">
-    <p className="assistant-tip-head">🔔 Draw #{draw}{several ? '' : ` – ${list[0].name}`}</p>
-    {several ? list.map(item => <div key={item.market || item.name} className="assistant-tip-game">
-      <p className="assistant-tip-game-name">{item.name}</p>
-      <TipGame tip={item} compact />
-    </div>) : <TipGame tip={list[0]} />}
-    {ext && <p className="assistant-tip-extension">{ext.plays.length
-      ? <>🤖 Your extension plays <strong>{ext.plays.join(' + ')}</strong> this draw</>
-      : <>⏸ Your extension skips this draw</>}</p>}
-  </div>;
-}
-
-// A Virtual Football tip for a new round: the site's published picks for the member's markets, a
-// PLAY / WAIT where a rule exists (every market but NG), and each market's record.
-const percent = rate => rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
-function FootballTipCard({ football }) {
-  const { week, picks, record, markets } = football;
-  const recordLine = name => {
-    const r = record?.[name];
-    if (!r || !r.rounds) return <p>📊 No settled rounds yet for {name}.</p>;
-    return <p>📊 Won {percent(r.winRate)} of {r.rounds} rounds · losses in a row now: <strong>{r.now}</strong> (worst {r.worst})</p>;
-  };
-  const byMarket = [...new Set(picks.map(p => p.market))];
-  return <div className="assistant-tip is-football" role="status">
-    <p className="assistant-tip-head">🔔 ⚽ Virtual Football – {week}</p>
-    {!picks.length && <p>No {markets?.length ? markets.join(' / ') : ''} pick this round. I'll show the next one when it comes out.</p>}
-    {byMarket.map(market => <div key={market} className="assistant-tip-game">
-      <p className="assistant-tip-game-name">{market}</p>
-      {picks.filter(p => p.market === market).map(p => <React.Fragment key={p.match}>
-        <p>{p.call === 'PLAY' ? <>🟢 <strong>PLAY</strong> – </> : p.call === 'WAIT' ? <>🔴 <strong>WAIT</strong> – </> : '⚽ '}{p.match}: <strong>{p.pick}</strong>{p.call ? '' : p.confidence !== null ? ` · ${p.confidence}% confidence` : ''}{p.odds ? ` · odds ${p.odds.toFixed(2)}` : ''}</p>
-        {p.call && p.why && <p>💡 {p.why.charAt(0).toUpperCase() + p.why.slice(1)}.</p>}
-      </React.Fragment>)}
-      {[...new Set(picks.filter(p => p.market === market && !p.call && p.why).map(p => p.why))].map(why => <p key={why} className="assistant-tip-note">ℹ️ {why.charAt(0).toUpperCase() + why.slice(1)}.</p>)}
-      {recordLine(market)}
-    </div>)}
-    <p className="assistant-tip-warn">⚠️ Site model picks, not guaranteed.</p>
-  </div>;
-}
-
-// Bold (**text**) inside a line, without inserting HTML.
+// Number picks and colours in an answer are drawn as the game's balls (answer-picks.js).
+const Balls = ({ text, line }) => answerParts(text, line).map((part, i) => part.numbers
+  ? <span className="answer-balls" key={i}>{part.numbers.map((n, j) => <PickBall key={j} number={n} small />)}</span>
+  : part.colour ? <span className="answer-colour" key={i}><ColourBall colour={part.colour} small />{part.colour}</span>
+  : <React.Fragment key={i}>{part.text}</React.Fragment>);
+// Bold (**text**) and the PLAY / WAIT call inside a line, without inserting HTML.
 function Inline({ text }) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : <React.Fragment key={i}>{part}</React.Fragment>);
+  return text.split(/((?:🟢|🔴)\s*\*{0,2}(?:PLAY|WAIT)\*{0,2}|\*\*[^*]+\*\*)/g).map((part, i) => {
+    const call = i % 2 ? /^(?:🟢|🔴)\s*\*{0,2}(PLAY|WAIT)/.exec(part) : null;
+    if (call) return <span key={i} className={`tip-call is-${call[1].toLowerCase()}`}>{call[1]}</span>;
+    return i % 2 ? <strong key={i}><Balls text={part.slice(2, -2)} line={text} /></strong> : <Balls key={i} text={part} line={text} />;
+  });
 }
 
 // Paragraphs and bullet lists from the assistant's plain text.
@@ -274,7 +217,7 @@ export default function AssistantChat({ session }) {
           if (active && result.ready && result.draw !== tipDraw.current && !busyRef.current) {
             tipDraw.current = result.draw;
             setMessages(current => current.some(m => m.role === 'tip' && m.draw === result.draw && m.game === game) ? current
-              : [...current, { role: 'tip', draw: result.draw, game, tips: result.tips || [result.tip], extension: result.extension ?? result.tip?.extension }]);
+              : [...current, { role: 'tip', draw: result.draw, game, until: Number(result.secondsLeft) > 0 ? Date.now() + result.secondsLeft * 1000 : null, tips: result.tips || [result.tip], extension: result.extension ?? result.tip?.extension }]);
             if (!openRef.current) setUnseen(count => count + 1);
           }
           // Virtual Football: one card per new round.
@@ -292,7 +235,12 @@ export default function AssistantChat({ session }) {
     poll();
     return () => { active = false; clearTimeout(timer); };
   }, [autoTips, game, footballKey, status?.available]);
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, waiting, open]);
+  // Follow the newest message. A tip card taller than the window opens at its top.
+  useEffect(() => {
+    const box = log.current, last = box?.lastElementChild;
+    if (!box || !messages.length) return;
+    box.scrollTop = last?.classList.contains('tip-card') ? last.offsetTop - box.offsetTop - 12 : box.scrollHeight;
+  }, [messages, waiting, open]);
   useEffect(() => () => abort.current?.abort(), []);
 
   // The owner sees the button even while it is switched off or not set up, to see why.
@@ -384,37 +332,36 @@ export default function AssistantChat({ session }) {
       <header className="assistant-head" title={wide ? 'Drag to move. Double-click to put it back.' : undefined}
         onPointerDown={event => startGesture(event, 'move')} {...gestureEvents}
         onDoubleClick={event => { if (wide && !event.target.closest('button')) resetLayout(); }}>
-        <h2 id="assistant-title"><span aria-hidden="true">🤖</span> Emmy Assistant</h2>
+        <img className="assistant-host" src={host} alt="" draggable="false" />
+        <div className="assistant-title"><h2 id="assistant-title">Emmy Assistant</h2><p>Draws are random</p></div>
         <div className="assistant-head-actions">
           <button type="button" className="assistant-tips-toggle" aria-pressed={autoTips} aria-label={`Auto tips: ${autoTips ? 'On' : 'Off'}`}
             title={autoTips ? `A tip for ${gameNames(games)} appears every new draw. Tap to turn off.` : 'Turn on for a free tip every draw.'}
             onClick={() => setAutoTips(on => !on)}>
-            <span aria-hidden="true">{autoTips ? '🔔' : '🔕'}</span>Tips
+            <i aria-hidden="true" />Tips {autoTips ? 'on' : 'off'}
           </button>
-          {messages.length > 0 && <button type="button" className="assistant-text-button" onClick={newChat}>New chat</button>}
           <button type="button" className="assistant-close" aria-label="Close assistant" onClick={close}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
-        <p>Tips from past results. Draws are random, so nothing is certain.</p>
       </header>
       <div className="assistant-games" role="group" aria-label="Games to get suggestions for (pick one or more)">
-        {GAMES.map(([id, icon, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
-          onClick={() => pickGame(id)}><span aria-hidden="true">{icon}</span>{name}</button>)}
+        {GAMES.map(([id, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
+          onClick={() => pickGame(id)}>{name}</button>)}
       </div>
       {games.includes('vfootball') && <div className="assistant-games is-football" role="group" aria-label="Virtual Football predictions to get (pick one or more)">
-        <span className="assistant-games-label" aria-hidden="true">⚽</span>
         {FOOTBALL.map(([id, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? football.includes(id) : !football.length} disabled={busy}
           onClick={() => pickFootball(id)}>{name}</button>)}
       </div>}
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
-          <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
-          <div className="assistant-starters">{STARTERS.filter(([, text]) => betting || !/automation/.test(text)).map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
+          <h3>Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! What do you want to play?</h3>
+          <p>Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
+          <div className="assistant-starters">{STARTERS.filter(text => betting || !/automation/.test(text)).map(starter => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
-          if (message.role === 'ftip') return <FootballTipCard key={i} football={message.football} />;
-          if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tips={message.tips} tip={message.tip} extension={message.extension} />;
+          if (message.role === 'ftip') return <FootballTipCard key={i} football={message.football} fresh={i === messages.length - 1} />;
+          if (message.role === 'tip') return <TipCard key={i} draw={message.draw} tips={message.tips} tip={message.tip} extension={message.extension} until={message.until} fresh={i === messages.length - 1} />;
           if (!message.content) return null;
           if (message.role === 'user') return <div key={i} className="assistant-message is-user"><p>{message.content}</p></div>;
           const last = i === messages.findLastIndex(m => m.role === 'assistant');
@@ -426,7 +373,7 @@ export default function AssistantChat({ session }) {
             </div>}
           </React.Fragment>;
         })}
-        {waiting && <div className="assistant-message is-assistant is-thinking" role="status"><span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>🔎 Checking the history…</div>}
+        {waiting && <div className="assistant-message is-assistant is-thinking" role="status"><span className="assistant-dots" aria-hidden="true"><i /><i /><i /></span>Checking the history…</div>}
       </div>
       {notice && <p className="assistant-notice" role="alert">{notice}</p>}
       <form className="assistant-form" onSubmit={event => { event.preventDefault(); send(draft); }}>
@@ -436,7 +383,8 @@ export default function AssistantChat({ session }) {
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(draft); } }} />
         <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()}>{busy ? 'Answering…' : 'Send'}</button>
       </form>
-      <p className="assistant-foot">{left} of {status.limit} questions left today.<span className="assistant-foot-keys"> Enter sends; Shift+Enter starts a new line.</span></p>
+      <div className="assistant-foot"><p>{left} of {status.limit} questions left today</p>
+        {messages.length > 0 && <button type="button" className="assistant-text-button" onClick={newChat}>New chat</button>}</div>
     </section>}
   </>;
 }

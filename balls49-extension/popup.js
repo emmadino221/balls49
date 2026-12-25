@@ -68,7 +68,7 @@ function showLoginScreen(errorMsg = "") {
 
 function unlockDashboard() {
     if (document.getElementById('auth-overlay')) document.getElementById('auth-overlay').style.display = 'none';
-    if (document.getElementById('main-content')) document.getElementById('main-content').style.display = 'block';
+    if (document.getElementById('main-content')) document.getElementById('main-content').style.display = 'flex';
     
     loadParameters(); 
     loadStats();
@@ -152,9 +152,8 @@ document.getElementById('toggle-btn')?.addEventListener('click', async () => {
 });
 
 const controlButton = document.createElement('button');
-controlButton.type = 'button'; controlButton.textContent = 'Use extension control (pauses automation)';
-controlButton.style.cssText = 'width:100%;padding:10px;margin:8px 0;background:#182923;color:#c8f5df;border:1px solid #315342;border-radius:8px;cursor:pointer';
-document.getElementById('toggle-btn')?.parentElement?.after(controlButton);
+controlButton.type = 'button'; controlButton.textContent = 'Use extension control (stops automation)';
+document.getElementById('control-row')?.append(controlButton);      // shown only while the website is in control
 controlButton.addEventListener('click', async () => {
     controlButton.disabled = true;
     try {
@@ -176,14 +175,14 @@ document.getElementById('sound-btn')?.addEventListener('click', () => {
 
 // Logics to Play: one row of tick boxes per game (logics.js). Everything starts ticked.
 function renderLogics(saved, plays = {}) {
-    const list = document.getElementById('logic-list');
-    if (!list) return;
-    list.replaceChildren(...Balls49Logics.GAMES.map(game => {
+    for (const game of Balls49Logics.GAMES) {
+        const slot = document.getElementById(`logic-slot-${game.market}`);
+        if (!slot) continue;
         const row = document.createElement('fieldset'), name = document.createElement('legend'), options = document.createElement('div');
-        row.className = 'logic-row'; options.className = 'logic-options'; name.textContent = game.name;
+        row.className = 'logic-row'; options.className = 'logic-options'; name.textContent = 'What it plays';
         for (const rule of game.rules) {
             const label = document.createElement('label'), box = document.createElement('input');
-            label.className = `check-wrap is-${rule.tone}`; label.title = rule.long;
+            label.className = `check is-${rule.tone}`; label.title = rule.long;
             box.type = 'checkbox'; box.id = `logic-${game.market}-${rule.rule}`;
             box.checked = Balls49Logics.ticked(saved, game.market, rule.rule);
             label.append(box, rule.short); options.append(label);
@@ -197,8 +196,9 @@ function renderLogics(saved, plays = {}) {
         play.addEventListener('change', sync); sync();
         choice.append(play, options);
         row.append(name, choice);
-        return row;
-    }));
+        slot.replaceChildren(row);
+    }
+    refreshLayout();
 }
 function readLogics() {
     return Object.fromEntries(Balls49Logics.GAMES.map(game => [game.market,
@@ -222,7 +222,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     if (!LICENSE_KEY) return;
     const btn = document.getElementById('save-btn');
     const originalText = btn.textContent;
-    btn.textContent = '⏳ Saving...';
+    btn.textContent = 'Saving...';
 
     const stakes = {
         betzero: parseInt(document.getElementById('stake-betzero').value) || 0,
@@ -274,7 +274,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const noLogic = Balls49Logics.GAMES.find(game => currentGames[game.market] && !logicPlay[game.market] && !logicFilter[game.market].length);
     if (noLogic) {
         btn.textContent = originalText;
-        alert(`Tick at least one logic for ${noLogic.name} under Logics to Play, or turn ${noLogic.name} off.`);
+        alert(`Tick at least one logic for ${noLogic.name} in its options, or turn ${noLogic.name} off.`);
         return;
     }
     // The two older settings are still sent, so a bot that is not updated keeps the choices it knows.
@@ -309,6 +309,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         .map(key => [key, Math.min(50, Math.max(0, parseInt(document.getElementById(`optimizer-loss-${key}`)?.value, 10) || 0))]));
     const tipFollowValue = document.getElementById('tip-follow')?.value;
     const tipFollow = ['chosen', 'all', 'wait'].includes(tipFollowValue) ? tipFollowValue : 'off';
+    const tipPause = document.getElementById('tip-pause')?.checked === true;
     const shadowMode = getToggleValue('shadowMode');
     const weightedStaking = false;
     
@@ -362,7 +363,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, logicFilter, logicPlay, logicTest, bet49Test, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, tipPause, logicFilter, logicPlay, logicTest, bet49Test, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -391,6 +392,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             if (!response.ok || result.ok !== true) {
                 throw new Error(result.error || `HTTP ${response.status}`);
             }
+            setUnsaved(false);
             // An older bot ignores Logics to Play and would bet every logic, so say so.
             if (Balls49Logics.limits(logicFilter) && result.logicFilter === undefined) {
                 setFeedback('Saved, but the bot is not updated yet and ignores Logics to Play: it will bet on every logic. Stop automation until the server is updated.', false);
@@ -404,7 +406,13 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
                 btn.textContent = originalText;
                 return;
             }
-            setFeedback('Settings saved in Chrome and accepted by the bot.', true);
+            // An older bot ignores the pause and would keep betting through the losses.
+            if (tipPause && tipFollow !== 'off' && result.tipPause !== true) {
+                setFeedback('Saved, but the bot is not updated yet and ignores Pause at the usual losses: it will keep betting. Stop automation until the server is updated.', false);
+                btn.textContent = originalText;
+                return;
+            }
+            setFeedback('Saved. The bot is using these settings.', true);
         } catch (error) {
             btn.textContent = 'Bot sync failed';
             const detail = error instanceof TypeError
@@ -415,7 +423,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             return;
         }
         
-        setTimeout(() => { btn.textContent = '✅ Saved'; setTimeout(() => btn.textContent = originalText, 1200); }, 400);
+        setTimeout(() => { btn.textContent = 'Saved'; setTimeout(() => btn.textContent = originalText, 1200); }, 400);
     });
 });
 
@@ -439,7 +447,7 @@ function wipeOverlayOnLauncherTab() {
 document.getElementById('reset-btn')?.addEventListener('click', async () => {
     if (!LICENSE_KEY) return;
     const btn = document.getElementById('reset-btn');
-    btn.textContent = '⏳ Clearing...'; btn.disabled = true;
+    btn.textContent = 'Clearing...'; btn.disabled = true;
     try {
         const res = await extensionFetch(`${SERVER_URL}/reset?clientId=${CLIENT_ID}`, { method: 'POST' });
         if (res.ok) {
@@ -452,14 +460,14 @@ document.getElementById('reset-btn')?.addEventListener('click', async () => {
                 feedback.style.color = 'var(--accent-green)';
                 feedback.style.display = 'block';
             }
-            btn.textContent = '✅ Cleared';
-            setTimeout(() => { btn.textContent = '🔄 Wipe Execution'; btn.disabled = false; }, 1500);
+            btn.textContent = 'Cleared';
+            setTimeout(() => { btn.textContent = 'Clear session'; btn.disabled = false; }, 1500);
             loadStats(); 
             wipeOverlayOnLauncherTab();
         } else throw new Error();
     } catch(e) {
-        btn.textContent = '❌ Error';
-        setTimeout(() => { btn.textContent = '🔄 Wipe Execution'; btn.disabled = false; }, 2000);
+        btn.textContent = 'Could not clear, try again';
+        setTimeout(() => { btn.textContent = 'Clear session'; btn.disabled = false; }, 2000);
     }
 });
 
@@ -468,10 +476,11 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         renderLogics(data.logicFilter, Balls49Logics.plays(data));
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
+        if (document.getElementById('tip-pause')) document.getElementById('tip-pause').checked = data.tipPause === true;
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);
         if (document.getElementById('stake-rollover')) document.getElementById('stake-rollover').value = rollover.baseStake || '';
@@ -564,6 +573,7 @@ function loadParameters() {
 
         setToggleBtn(!!data.running);
         setSoundBtn(!!data.soundEnabled);
+        setUnsaved(false); refreshLayout();
     });
 }
 
@@ -572,20 +582,19 @@ function setToggleBtn(isRunning) {
     const badge = document.getElementById('header-status');
     if (!btn || !badge) return;
     if (isRunning) { 
-        btn.textContent = '⏹ Stop Automation'; btn.className = 'master-btn';
-        badge.textContent = '🟢 Engine Active'; badge.className = 'status-badge';
+        btn.textContent = 'Stop'; btn.className = 'master-btn';
+        badge.textContent = 'Running'; badge.className = 'status-badge';
     } else { 
-        btn.textContent = '▶ Start Automation'; btn.className = 'master-btn stopped';
-        badge.textContent = '🔴 Engine Inactive'; badge.className = 'status-badge stopped';
+        btn.textContent = 'Start'; btn.className = 'master-btn stopped';
+        badge.textContent = 'Stopped'; badge.className = 'status-badge stopped';
     }
 }
 
 function setSoundBtn(enabled) {
     const btn = document.getElementById('sound-btn');
     if (!btn) return;
-    btn.textContent = enabled ? '🔊 Sound ON' : '🔇 Sound OFF';
-    btn.style.borderColor = enabled ? 'var(--accent-blue)' : 'var(--border)';
-    btn.style.color = enabled ? 'var(--accent-blue)' : 'var(--text-muted)';
+    btn.textContent = enabled ? 'On' : 'Off';
+    btn.setAttribute('aria-pressed', String(enabled));
 }
 
 async function loadStats() {
@@ -596,21 +605,7 @@ async function loadStats() {
         const s = await res.json();
         
         if (s.currentStep) {
-            const bzStepEl = document.getElementById('stats-bz-step');
-            const rbStepEl = document.getElementById('stats-rb-step');
-            const hlStepEl = document.getElementById('stats-hl-step');
-            const bet49StepEl = document.getElementById('stats-bet49-step');
-            
-            if (bzStepEl) bzStepEl.textContent = s.currentStep.u4 || 0;
-            if (rbStepEl) rbStepEl.textContent = s.currentStep.color || 0;
-            if (hlStepEl) hlStepEl.textContent = s.currentStep.sum || 0;
-            if (bet49StepEl) bet49StepEl.textContent = s.currentStep.bet49 || 0;
-        }
-
-        if (s.mlData) {
-            updateMLBox('bz', s.mlData.u4);
-            updateMLBox('rb', s.mlData.color);
-            updateMLBox('hl', s.mlData.sum);
+            for (const { id, key } of CARD_GAMES) document.getElementById(`stats-step-${id}`).textContent = s.currentStep[key] || 0;
         }
 
         const virtEl = document.getElementById('stats-virtual-balance');
@@ -624,18 +619,6 @@ async function loadStats() {
             liveEl.textContent = `₦${Math.round(l).toLocaleString()}`;
         }
     } catch(e) {}
-}
-
-function updateMLBox(id, data) {
-    if (!data) return;
-    const recEl = document.getElementById(`ml-${id}-rec`);
-    const scoreEl = document.getElementById(`ml-${id}-score`);
-    
-    if (recEl && scoreEl) {
-        recEl.textContent = data.recommendation;
-        recEl.className = 'ml-rec ' + (data.recommendation === 'ENTER' ? 'enter' : 'hold');
-        scoreEl.textContent = `Score: ${(data.score * 100).toFixed(0)}%`;
-    }
 }
 
 initializePopup();

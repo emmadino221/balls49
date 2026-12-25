@@ -35,6 +35,7 @@ logic, which is played on every draw. Saved as `config.logicPlay`, `{ betzero: "
 - Only that session changes (`logic-play.js`, `sessionPred` in `bot.js`). The bet is settled on the pick
   it placed (`lastBetDetails.ownPicks`), in the steps, the balance and the automation history.
 - No pick for the draw: the game waits and keeps its step.
+- Pause at the usual losses (docs/60) counts the chosen logic's own losing run.
 - The auto tip, AI Optimize, gap windows, sniper and Follow best against luck still go by the live
   prediction. Bet49 4 numbers cannot run with Follow best against luck or a suggested plan.
 - It replaces "Test a logic (BetZero)" and "Test Bet49 four numbers"; both choices are carried over, and

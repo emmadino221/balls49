@@ -43,44 +43,50 @@
   right: 24px;
   bottom: 84px;
   display: flex;
-  width: min(420px, calc(100vw - 32px));
-  height: min(640px, calc(100vh - 120px));
+  width: min(440px, calc(100vw - 32px));
+  height: min(700px, calc(100vh - 120px));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md, 6px);
+  border-radius: 12px;
   color: var(--ink);
   background: var(--surface, #fff);
+  box-shadow: 0 28px 70px -18px rgba(2, 20, 12, .55);
 }
 
+/* The header is a floodlit stage in both themes, with the site's presenter standing in it. */
 .assistant-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 8px;
-  padding: 10px 10px 12px 20px;
-  border-bottom: 1px solid var(--line);
+  gap: 0 12px;
+  min-height: 92px;
+  padding: 0 10px 0 16px;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(4, 26, 16, .5), rgba(4, 26, 16, .84)), url('../assets/stadium/wide-soft.webp') center 34% / cover #05200f;
 }
-.assistant-head h2 { margin: 0; font-family: var(--font-display, inherit); font-size: 18px; line-height: 1.3; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assistant-head p { flex-basis: 100%; margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.assistant-head-actions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.assistant-host { width: 82px; height: 82px; align-self: end; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 14px rgba(255, 215, 106, .3)); pointer-events: none; }
+.site.site .assistant-title h2 { margin: 0; color: #fff; font-family: var(--font-display, inherit); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; }
+.assistant-title p { margin: 3px 0 0; color: #d5e6db; font-size: 13px; line-height: 1.35; }
+.assistant-head-actions { display: flex; align-items: center; gap: 2px; }
 .assistant-text-button,
 .assistant-close {
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
-  border-radius: var(--radius-sm, 4px);
-  color: var(--text-secondary, var(--ink));
+  border-radius: 6px;
+  color: #fff;
   background: transparent;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
-.assistant-text-button { padding: 0 10px; }
-.assistant-close { display: grid; width: 40px; place-items: center; }
+.assistant-text-button { padding: 0 8px; }
+.assistant-close { display: grid; width: 44px; place-items: center; }
 .assistant-text-button:hover,
-.assistant-close:hover { background: var(--green-soft, rgba(0, 0, 0, .06)); }
+.assistant-close:hover { background: rgba(255, 255, 255, .14); }
+.assistant-panel .assistant-head button:focus-visible { outline-color: #ffd76a; }
 
 .assistant-log {
   display: flex;
@@ -91,22 +97,24 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.assistant-empty > p { margin: 0 0 12px; color: var(--text-secondary, var(--ink)); font-size: 14px; line-height: 1.55; }
-.assistant-starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.site.site .assistant-empty h3 { margin: 6px 0 6px; font-family: var(--font-display, inherit); font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
+.assistant-empty > p { margin: 0 0 16px; color: var(--text-secondary, var(--ink)); font-size: 14px; line-height: 1.55; }
+.assistant-starters { display: grid; border-top: 1px solid var(--line); }
 .assistant-starters button {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--gold-line, var(--line));
-  border-radius: 4px;
+  min-height: 48px;
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
   color: var(--ink);
-  background: var(--green-soft, transparent);
+  background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.3;
   text-align: left;
   cursor: pointer;
 }
-.assistant-starters button:hover:not(:disabled) { border-color: var(--green); }
+.assistant-starters button:hover:not(:disabled) { color: var(--green); }
 
 .assistant-message { max-width: 92%; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .assistant-message p { margin: 0; }
@@ -117,19 +125,22 @@
 .assistant-message ul { margin: 6px 0 0; padding-left: 18px; }
 .assistant-message li + li { margin-top: 4px; }
 .assistant-answer-heading { font-weight: 700; }
+.assistant-message.is-assistant .tip-call { display: inline-block; padding: 2px 10px; font-size: 13px; }
+.assistant-message .tip-call.is-wait { background: #8f2a22; color: #fff; }
+.answer-balls { display: inline-flex; flex-wrap: wrap; gap: 5px; vertical-align: middle; }
+.site.site .assistant-message .ball-number.is-small { display: inline-grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; font-size: 14px; font-weight: 800; }
+.answer-colour { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; vertical-align: middle; }
+.site.site .assistant-message .answer-colour .ball-number.is-small { width: 20px; min-width: 20px; height: 20px; flex-shrink: 0; }
 .assistant-message.is-user {
   align-self: flex-end;
   padding: 10px 14px;
-  border-radius: 6px 6px 4px 6px;
+  border-radius: 14px 14px 4px 14px;
   color: var(--gold-ink, #fff);
   background: var(--green, #15803d);
 }
 .assistant-message.is-assistant {
   align-self: flex-start;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px 6px 6px 4px;
-  background: var(--surface-soft, transparent);
+  padding: 2px 0;
 }
 .assistant-message.is-thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .assistant-dots { display: inline-flex; gap: 4px; }
@@ -169,7 +180,10 @@
   resize: none;
 }
 .assistant-form .btn { min-height: 44px; flex-shrink: 0; }
-.assistant-foot { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.assistant-foot { display: flex; min-height: 44px; align-items: center; justify-content: space-between; padding: 0 12px 4px 20px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.assistant-foot p { margin: 0; }
+.assistant-foot .assistant-text-button { color: var(--ink); }
+.assistant-foot .assistant-text-button:hover { background: var(--green-soft, transparent); }
 .assistant-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .assistant-backdrop { display: none; }
@@ -203,7 +217,7 @@
     height: min(86dvh, calc(100dvh - 48px));
     padding-bottom: env(safe-area-inset-bottom);
     border-width: 1px 0 0;
-    border-radius: 6px 6px 0 0;
+    border-radius: 14px 14px 0 0;
   }
   .assistant-panel::before {
     content: '';
@@ -214,24 +228,22 @@
     height: 4px;
     margin-left: -18px;
     border-radius: 2px;
-    background: var(--line);
+    background: rgba(255, 255, 255, .5);
   }
-  .assistant-head { padding: 14px 6px 8px 14px; }
-  .assistant-head h2 { font-size: 16px; white-space: nowrap; }
-  .assistant-head p { display: none; }
-  .assistant-text-button { padding: 0 8px; }
   .assistant-tips-toggle { padding: 0 10px; }
-  .assistant-close { width: 36px; }
+  .assistant-close { width: 40px; }
+  .assistant-head { min-height: 86px; gap: 0 10px; padding: 8px 4px 0 10px; }
+  .assistant-host { width: 68px; height: 68px; }
+  .site.site .assistant-title h2 { font-size: 18px; }
+  .assistant-title p { font-size: 12.5px; }
   .assistant-games { gap: 6px; padding: 8px 12px; }
-  .assistant-games button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  .assistant-games button { min-height: 40px; padding: 0 14px; font-size: 13px; }
   .assistant-log { gap: 10px; padding: 12px 14px; }
   .assistant-message { max-width: 100%; }
-  .assistant-tip { padding: 9px 12px; font-size: 13.5px; }
   .assistant-notice { margin: 0 14px 8px; }
   .assistant-form { padding: 8px 10px 4px 14px; }
   .assistant-form textarea { min-height: 44px; max-height: 110px; padding: 10px 12px; font-size: 16px; resize: none; }
-  .assistant-foot { padding: 0 14px 8px; font-size: var(--text-xs, 13px); }
-  .assistant-foot-keys { display: none; }
+  .assistant-foot { padding: 0 6px 2px 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -240,14 +252,12 @@
 }
 
 /* Starter and follow-up question buttons */
-.assistant-starters button { display: inline-flex; align-items: center; gap: 6px; }
-.assistant-starters button span { font-size: 15px; line-height: 1; }
 .assistant-next { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 2px; }
 .assistant-next button {
   min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--gold-line, var(--line));
-  border-radius: 4px;
+  border-radius: 99px;
   color: var(--ink);
   background: transparent;
   font: inherit;
@@ -256,7 +266,6 @@
   text-align: left;
   cursor: pointer;
 }
-.assistant-next button::before { content: '💬 '; }
 .assistant-next button:hover { border-color: var(--green); background: var(--green-soft, transparent); }
 .assistant-next button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
 
@@ -275,10 +284,10 @@
   flex-shrink: 0;
   align-items: center;
   gap: 5px;
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 99px;
   color: var(--text-secondary, var(--ink));
   background: transparent;
   font: inherit;
@@ -300,34 +309,23 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  gap: 7px;
+  min-height: 38px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--ink);
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .4);
+  border-radius: 99px;
+  color: #fff;
+  background: rgba(3, 20, 12, .5);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
-.assistant-tips-toggle[aria-pressed="true"] { border-color: var(--green); background: var(--green-soft, transparent); }
+.assistant-tips-toggle i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
+.assistant-tips-toggle[aria-pressed="true"] { border-color: #ffd76a; color: #ffd76a; }
+.assistant-tips-toggle[aria-pressed="true"] i { background: #ffd76a; box-shadow: 0 0 8px #ffd76a; }
 .assistant-tips-toggle:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
-.assistant-tip {
-  align-self: stretch;
-  padding: 10px 14px;
-  border: 1px solid var(--gold-line, var(--line));
-  border-left: 4px solid var(--green);
-  border-radius: 4px;
-  background: var(--green-soft, transparent);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.assistant-tip p { margin: 0; }
-.assistant-tip p + p { margin-top: 2px; }
-.assistant-tip-head { color: var(--muted); font-size: 13px; font-weight: 700; }
-.assistant-launcher { position: fixed; }
 .assistant-badge {
   position: absolute;
   top: -6px;
@@ -344,11 +342,6 @@
   font-size: var(--text-xs, 13px);
   font-weight: 700;
 }
-.assistant-tip p.assistant-tip-warn { margin-top: 6px; }
-.assistant-tip p.assistant-tip-extension { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-weight: 600; }
-.assistant-tip-game { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.assistant-tip p.assistant-tip-game-name { font-weight: 700; }
-
 /* Move and resize (wider screens only) */
 @media (min-width: 768px) {
   .assistant-head { cursor: grab; touch-action: none; user-select: none; }
@@ -376,6 +369,9 @@
 
 /* Virtual Football markets: a second, slimmer row under the games */
 .assistant-games.is-football { align-items: center; padding-top: 6px; padding-bottom: 8px; }
-.assistant-games.is-football button { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
-.assistant-games-label { flex-shrink: 0; font-size: 15px; line-height: 1; }
-.assistant-tip p.assistant-tip-note { color: var(--muted); font-size: 13px; }
+.assistant-games.is-football button { min-height: 36px; padding: 0 12px; }
+
+@media (max-width: 380px) {
+  .site.site .assistant-title h2 { font-size: 16px; }
+  .assistant-host { width: 58px; height: 58px; }
+}

@@ -1,20 +1,15 @@
 // Popup: gap playing windows and suggested strategies (the same plans as the website's
 // Strategies tab). Loaded after popup.js and uses its CLIENT_ID, SERVER_URL and helpers.
-const PLAN_MARKETS = [['betzero', 'BetZero'], ['bet49', 'Bet49'], ['rainbow', 'Rainbow'], ['hilo', 'High/Low'], ['totalColor', 'TC (3-Way)'], ['totalColor1', 'Winning Color']];
+const PLAN_MARKETS = [['betzero', 'BetZero'], ['bet49', 'Bet49'], ['rainbow', 'Rainbow'], ['hilo', 'High/Low'], ['totalColor', 'Total Color'], ['totalColor1', 'Winning Color']];
 const GAP_POLICY = 'CONTINUOUS_GAP_WINDOWS_V2';
 const naira = value => `₦${Math.round(Number(value) || 0).toLocaleString()}`;
 let planControl = null;      // the bot's automation control view: controller, revision, settings, plan
 let planPreview = null;      // the last preview, whose token "Save this plan" sends back
 
 function buildPlanRows() {
-    const gapRows = document.getElementById('gap-rows');
-    if (gapRows && !gapRows.children.length) gapRows.innerHTML = PLAN_MARKETS.map(([id, label]) =>
-        `<div class="sniper-config-row"><label class="sniper-market-toggle"><input type="checkbox" id="gap-enabled-${id}"> ${label}</label>` +
-        `<input type="number" id="gap-losses-${id}" min="1" max="100" value="3" title="${label}: loss level used to measure the average gap">` +
-        `<label class="check-wrap" style="margin:0" title="Automatically choose a better-supported gap for the next window"><input type="checkbox" id="gap-auto-${id}"> Auto</label></div>`).join('');
     const games = document.getElementById('strategy-games');
     if (games && !games.children.length) games.innerHTML = PLAN_MARKETS.map(([id, label]) =>
-        `<label class="check-wrap"><input type="checkbox" id="strategy-game-${id}"> ${label}</label>`).join('');
+        `<label class="check"><input type="checkbox" id="strategy-game-${id}"> ${label}</label>`).join('');
 }
 
 // Gap windows for the Save Settings payload, or an error message.
@@ -44,10 +39,16 @@ function fillGapInputs(settings) {
         set('losses', el => { el.value = saved.losses ?? 3; });
         set('auto', el => { el.checked = saved.autoSelect === true; });
     }
+    refreshLayout();
 }
 
 function showPlanStatus() {
     const c = planControl;
+    // The website's own Start and Stop show here too, with the way to take control back.
+    const byWebsite = c?.controller === 'website';
+    document.getElementById('control-row').hidden = !byWebsite;
+    if (byWebsite) setToggleBtn(c.running === true);
+    document.getElementById('gap-section').hidden = !Object.keys(c?.gapEntry || {}).length;
     const gapStatus = document.getElementById('gap-status');
     if (gapStatus) {
         const rows = Object.entries(c?.gapEntry || {});
@@ -66,7 +67,7 @@ function showPlanStatus() {
             ? `Saved plan (${plan.request.autoUpdate ? 'auto updates ON' : 'auto updates OFF'}): ${plan.message}\n` +
               plan.plans.map(p => `${p.name}: ${naira(p.base)} per selection`).join(' · ') +
               (plan.capital !== null ? `\nCapital ${naira(plan.capital)} · available ${naira(plan.available)}` : '') +
-              '\nPressing Save Settings replaces this plan with your manual settings.'
+              '\nPressing Save settings replaces this plan with your manual settings.'
             : 'No suggested plan saved. Choose games and preview one below.';
     }
     // Each screen changes plans only while it is in control, like every other setting.

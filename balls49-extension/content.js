@@ -726,133 +726,38 @@ function injectLiveOverlay() {
 
     const style = document.createElement('style');
     style.innerHTML = `
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
 
         #balls49-overlay-root {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            left: auto;
-            z-index: 999999;
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            font-size: 12px;
-            color: #f4f4f5;
-            user-select: none;
+            position: fixed; top: 20px; right: 20px; left: auto; z-index: 999999;
+            font: 500 12px/1.4 Archivo, 'Segoe UI', sans-serif; color: #f1f5f2; user-select: none;
         }
-
+        #balls49-overlay-root * { box-sizing: border-box; }
         .b49-panel {
-            width: 310px;
-            background: rgba(15, 15, 18, 0.62);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 14px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
-            overflow: auto;
-            transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-            resize: both;
-            min-width: 150px;
-            min-height: 80px;
-            box-sizing: border-box;
-            container-type: inline-size;
-            container-name: b49-overlay;
+            width: 300px; min-width: 150px; min-height: 52px; overflow: auto; resize: both; box-sizing: border-box;
+            background: #0a2317; border: 1px solid #2c5540; border-radius: 10px; box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+            container-type: inline-size; container-name: b49-overlay;
         }
-
-        #balls49-overlay-root .b49-panel {
-            scrollbar-width: thin;
-            scrollbar-color: #52525b #111114;
-            color-scheme: dark;
-        }
-
-        #balls49-overlay-root .b49-panel::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        #balls49-overlay-root .b49-panel::-webkit-scrollbar-track,
-        #balls49-overlay-root .b49-panel::-webkit-scrollbar-corner,
-        #balls49-overlay-root .b49-panel::-webkit-resizer {
-            background: #111114;
-        }
-
-        #balls49-overlay-root .b49-panel::-webkit-scrollbar-thumb {
-            background: #52525b;
-            border-radius: 8px;
-        }
-
-        #balls49-overlay-root .b49-panel::-webkit-scrollbar-thumb:hover {
-            background: #71717a;
-        }
-
+        #balls49-overlay-root .b49-panel { scrollbar-width: thin; scrollbar-color: #3f6b54 #0a2317; color-scheme: dark; }
         .b49-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 14px;
-            background: rgba(255, 255, 255, 0.02);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            cursor: move;
-            touch-action: none;
+            display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; cursor: move; touch-action: none;
+            background: radial-gradient(120px 60px at 100% 0, rgba(226, 246, 233, .26), transparent 70%), linear-gradient(#071610, #0b3421);
+            border-bottom: 1px solid #2c5540;
         }
-
-        .b49-title {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-weight: 700;
-            font-size: 11px;
-            letter-spacing: 0.8px;
-            text-transform: uppercase;
-            color: #e4e4e7;
-        }
-
-        .b49-logo-icon {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #10b981;
-            box-shadow: 0 0 10px #10b981;
-            animation: b49-pulse 2s infinite;
-        }
-
-        @keyframes b49-pulse {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-
+        .b49-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; color: #fff; }
+        .b49-logo-icon { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; }
         .b49-controls { display: flex; gap: 6px; }
-        
         .b49-btn-icon {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            color: #a1a1aa;
-            width: 22px; height: 22px;
-            border-radius: 6px;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; font-size: 11px; transition: all 0.15s;
+            display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, .3);
+            border-radius: 6px; background: transparent; color: #fff; font: 600 13px/1 Archivo, 'Segoe UI', sans-serif; cursor: pointer;
         }
-        .b49-btn-icon:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+        .b49-btn-icon:hover { border-color: #ffd96b; color: #ffd96b; }
+        .b49-btn-icon:focus-visible { outline: 2px solid #ffd96b; outline-offset: 1px; }
 
-        .b49-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-
-        .b49-directive-card {
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.12) 0%, rgba(20, 20, 22, 0.4) 100%);
-            border: 1px solid rgba(251, 191, 36, 0.25);
-            border-radius: 10px; padding: 10px 12px;
-        }
-        .b49-dir-label {
-            font-size: 9px; font-weight: 700; color: #fbbf24;
-            letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 4px;
-        }
-        .b49-dir-val {
-            font-size: 13px; font-weight: 700; color: #ffffff;
-            display: flex; align-items: center; justify-content: space-between;
-        }
-        .b49-badge-action {
-            background: #10b981; color: #000; font-size: 9px; font-weight: 800;
-            padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;
-        }
+        .b49-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+        .b49-dir-label { font-size: 11px; font-weight: 600; color: #b3c6bb; }
+        .b49-dir-val { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 17px; font-weight: 800; color: #fff; }
+        .b49-badge-action { flex: none; padding: 4px 11px; border-radius: 999px; background: #ffd96b; color: #1b1403; font-size: 12px; font-weight: 800; }
         /* Rule tag: purple = least/fewest, orange = most/majority, grey = follows the last draw. */
         .b49-rule-line { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10px; color: #a1a1aa; }
         .b49-rule-line[hidden] { display: none; }
@@ -876,67 +781,27 @@ function injectLiveOverlay() {
         .b49-rule-tag:hover::after, .b49-rule-tag:focus-visible::after { opacity: 1; visibility: visible; }
         .b49-rule-tag:focus-visible { box-shadow: 0 0 0 2px var(--tag); }
 
-        .b49-decision-reason {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 8px;
-            padding: 9px 10px;
-            color: #d4d4d8;
-            font-size: 10px;
-            line-height: 1.45;
-        }
-        .b49-decision-label {
-            color: #fbbf24;
-            font-size: 8px;
-            font-weight: 700;
-            letter-spacing: .8px;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
+        .b49-decision-reason { font-size: 12px; line-height: 1.45; color: #dbe6df; }
+        .b49-decision-label { font-size: 11px; font-weight: 600; color: #b3c6bb; }
+        .b49-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 14px; padding-top: 10px; border-top: 1px solid #2c5540; }
+        .b49-metric-box { min-width: 0; overflow-wrap: anywhere; }
+        .b49-metric-label { font-size: 11px; color: #b3c6bb; }
+        .b49-metric-val { font-size: 14px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+        .b49-lead .b49-metric-val { font-size: 18px; font-weight: 800; }
 
-        .b49-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .b49-metric-box {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 8px; padding: 8px 10px;
-        }
-        .b49-metric-label {
-            font-size: 9px; color: #71717a; text-transform: uppercase;
-            font-weight: 600; margin-bottom: 2px;
-        }
-        .b49-metric-val {
-            font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #fafafa;
-        }
+        #balls49-overlay-root .text-green { color: #5ee08f !important; }
+        #balls49-overlay-root .text-red { color: #ff9d94 !important; }
 
-        .text-green { color: #10b981 !important; }
-        .text-red { color: #ef4444 !important; }
+        .b49-footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-top: 1px solid #2c5540; font-size: 11px; color: #b3c6bb; }
 
-        .b49-footer {
-            background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.04);
-            padding: 8px 14px; font-size: 10px; color: #71717a;
-            display: flex; justify-content: space-between; align-items: center;
-        }
-
-        #balls49-overlay-root .b49-header {
-            position: sticky;
-            top: 0;
-            z-index: 2;
-            background: #141419;
-            gap: 6px;
-        }
+        #balls49-overlay-root .b49-header { position: sticky; top: 0; z-index: 2; gap: 6px; }
         #balls49-overlay-root .b49-controls { flex-shrink: 0; }
-        #balls49-overlay-root .b49-metric-box { min-width: 0; overflow-wrap: anywhere; }
-        #balls49-overlay-root .b49-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         @container b49-overlay (max-width: 240px) {
             #balls49-overlay-root .b49-header { padding: 8px; }
-            #balls49-overlay-root .b49-title { gap: 5px; font-size: 10px; }
-            #balls49-overlay-root .b49-title > span:last-child { display: none; }
-            #balls49-overlay-root .b49-title::after { content: 'B49'; }
-            #balls49-overlay-root .b49-body { padding: 7px; gap: 7px; }
-            #balls49-overlay-root .b49-directive-card { padding: 8px; }
-            #balls49-overlay-root .b49-dir-val { flex-wrap: wrap; gap: 5px; font-size: 12px; }
+            #balls49-overlay-root .b49-title { font-size: 13px; }
+            #balls49-overlay-root .b49-body { padding: 8px; gap: 8px; }
+            #balls49-overlay-root .b49-dir-val { flex-wrap: wrap; gap: 5px; font-size: 14px; }
             #balls49-overlay-root .b49-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-            #balls49-overlay-root .b49-grid > .b49-metric-box { grid-column: 1 !important; }
             #balls49-overlay-root .b49-footer { flex-wrap: wrap; gap: 4px; padding: 8px; }
         }
 
@@ -979,63 +844,37 @@ function injectLiveOverlay() {
             <div class="b49-header" id="b49Header">
                 <div class="b49-title">
                     <span class="b49-logo-icon" id="b49StatusDot"></span>
-                    <span>Quant Telemetry</span>
+                    <span>Balls49</span>
                 </div>
                 <div class="b49-controls">
-                    <button class="b49-btn-icon" id="b49ResetRuntimeBtn" title="Reset runtime">⟳</button>
-                    <button class="b49-btn-icon" id="b49ToggleBtn" title="Minimize">—</button>
+                    <button class="b49-btn-icon" id="b49ResetRuntimeBtn" title="Restart the timer" aria-label="Restart the timer">⟳</button>
+                    <button class="b49-btn-icon" id="b49ToggleBtn" title="Minimize" aria-label="Minimize or open the panel">—</button>
                 </div>
             </div>
 
             <div class="b49-body">
                 <div class="b49-directive-card">
-                    <div class="b49-dir-label" id="overlayDirectiveLabel">Current Market</div>
+                    <div class="b49-dir-label" id="overlayDirectiveLabel">Game</div>
                     <div class="b49-dir-val">
-                        <span id="overlayTarget">WAITING FOR DATA...</span>
+                        <span id="overlayTarget">Waiting for data...</span>
                         <span class="b49-badge-action" id="overlayActionBadge">HOLD</span>
                     </div>
-                    <div class="b49-rule-line" id="overlayRuleLine" hidden>Rule <span class="b49-rule-tag" id="overlayRuleTag" tabindex="0" data-tip=""></span></div>
+                    <div class="b49-rule-line" id="overlayRuleLine" hidden>Logic <span class="b49-rule-tag" id="overlayRuleTag" tabindex="0" data-tip=""></span></div>
                 </div>
-
                 <div class="b49-decision-reason">
-                    <div class="b49-decision-label">Decision reason</div>
+                    <div class="b49-decision-label">Why</div>
                     <div id="overlayDecisionReason">Waiting for the next draw decision.</div>
                 </div>
                 <div class="b49-decision-reason" id="overlaySuggestionRisk" role="status" hidden></div>
-
                 <div class="b49-grid">
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Live Balance</div>
-                        <div class="b49-metric-val text-green" id="overlayLiveBalance">₦0</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Virtual Balance</div>
-                        <div class="b49-metric-val text-green" id="overlayVirtualBalance">₦0</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Session P/L</div>
-                        <div class="b49-metric-val text-green" id="overlayNetPl">+0.00</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Win Rate</div>
-                        <div class="b49-metric-val" id="overlayWinRate">0.0%</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Retry State</div>
-                        <div class="b49-metric-val text-green" id="overlayRetryState">Idle</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Current Step</div>
-                        <div class="b49-metric-val" id="overlayCurrentStep">Step 1</div>
-                    </div>
-                    <div class="b49-metric-box">
-                        <div class="b49-metric-label">Runtime</div>
-                        <div class="b49-metric-val text-green" id="overlayRuntime">00:00:00</div>
-                    </div>
-                    <div class="b49-metric-box" style="grid-column: span 2;">
-                        <div class="b49-metric-label">Total Trades</div>
-                        <div class="b49-metric-val" id="overlayTotalTrades">0</div>
-                    </div>
+                    <div class="b49-metric-box b49-lead"><div class="b49-metric-label">Profit or loss</div><div class="b49-metric-val text-green" id="overlayNetPl">+0.00</div></div>
+                    <div class="b49-metric-box b49-lead"><div class="b49-metric-label">Bet9ja balance</div><div class="b49-metric-val" id="overlayLiveBalance">₦0</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Win rate</div><div class="b49-metric-val" id="overlayWinRate">0.0%</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Bets placed</div><div class="b49-metric-val" id="overlayTotalTrades">0</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Step now</div><div class="b49-metric-val" id="overlayCurrentStep">Step 1</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Bet status</div><div class="b49-metric-val text-green" id="overlayRetryState">Idle</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Calculated balance</div><div class="b49-metric-val text-green" id="overlayVirtualBalance">₦0</div></div>
+                    <div class="b49-metric-box"><div class="b49-metric-label">Running for</div><div class="b49-metric-val" id="overlayRuntime">00:00:00</div></div>
                 </div>
             </div>
 
@@ -1124,13 +963,13 @@ function injectLiveOverlay() {
         const badge = document.getElementById('overlayActionBadge');
         if (badge) {
             badge.innerText = 'RESET';
-            badge.style.background = '#10b981';
-            badge.style.color = '#000';
+            badge.style.background = '#cfdad3';
+            badge.style.color = '#1b1403';
             setTimeout(() => {
                 if (badge) {
                     badge.innerText = 'HOLD';
-                    badge.style.background = '#10b981';
-                    badge.style.color = '#000';
+                    badge.style.background = '#cfdad3';
+                    badge.style.color = '#1b1403';
                 }
             }, 800);
         }
@@ -1150,7 +989,6 @@ function updateLiveOverlay(data) {
         const dot = document.getElementById('b49StatusDot');
         if (dot) {
             dot.style.background = '#f43f5e';
-            dot.style.boxShadow = '0 0 10px #f43f5e';
         }
         const badge = document.getElementById('overlayActionBadge');
         if (badge) {
@@ -1219,13 +1057,12 @@ function updateLiveOverlay(data) {
 
     const dot = document.getElementById('b49StatusDot');
     if (dot) {
-        let color = '#10b981';
+        let color = '#4ade80';
         if (isHalted) color = '#f43f5e';
         else if (isCbActive) color = '#f97316'; 
         else if (isWarning) color = '#fbbf24';
         
         dot.style.background = color;
-        dot.style.boxShadow = `0 0 10px ${color}`;
     }
 
     const wins = data.wins || 0;
@@ -1237,22 +1074,22 @@ function updateLiveOverlay(data) {
 
     const targetEl = document.getElementById('overlayTarget');
     const directiveLabel = document.getElementById('overlayDirectiveLabel');
-    if (directiveLabel) directiveLabel.innerText = IS_UNIFIED_MODE ? '👑 Unified Directive' : 'Current Market';
+    if (directiveLabel) directiveLabel.innerText = IS_UNIFIED_MODE ? 'Unified' : 'Game';
     if (targetEl) {
-        let targetText = 'WAITING...';
-        if (SELECTED_GAME === 'betzero') targetText = '🎯 BetZero';
-        else if (SELECTED_GAME === 'bet49') targetText = '🟠 Bet49';
-        else if (SELECTED_GAME === 'rainbow') targetText = '🌈 Rainbow';
-        else if (SELECTED_GAME === 'totalcolor') targetText = '🎨 Total Color 3W';
-        else if (SELECTED_GAME === 'totalcolor2') targetText = '🎭 Total Color 2W';
-        else if (SELECTED_GAME === 'totalcolor1') targetText = '🎭 Winning Color';
-        else if (SELECTED_GAME === 'hilo') targetText = '📊 High/Low';
+        let targetText = 'Waiting...';
+        if (SELECTED_GAME === 'betzero') targetText = 'BetZero';
+        else if (SELECTED_GAME === 'bet49') targetText = 'Bet49';
+        else if (SELECTED_GAME === 'rainbow') targetText = 'Rainbow';
+        else if (SELECTED_GAME === 'totalcolor') targetText = 'Total Color 3W';
+        else if (SELECTED_GAME === 'totalcolor2') targetText = 'Total Color 2W';
+        else if (SELECTED_GAME === 'totalcolor1') targetText = 'Winning Color';
+        else if (SELECTED_GAME === 'hilo') targetText = 'High/Low';
         // Follow best against luck: the server picks the game each draw.
         const best = data?.automationControl?.bestLuck;
         if (best) {
             const names = { betzero: 'BetZero', bet49: 'Bet49', rainbow: 'Rainbow', hilo: 'High/Low', totalColor: 'Total Color 3W', totalColor1: 'Winning Color' };
             const game = names[best.next] || names[best.last];
-            targetText = `🏆 ${game ? `Best vs luck: ${game}` : 'Best vs luck: waiting'}${best.deficit > 0 ? ` · to recover ₦${Number(best.deficit).toLocaleString()}` : ''}`;
+            targetText = `${game ? `Best vs luck: ${game}` : 'Best vs luck: waiting'}${best.deficit > 0 ? ` · to recover ₦${Number(best.deficit).toLocaleString()}` : ''}`;
         }
         targetEl.innerText = targetText;
 
@@ -1286,13 +1123,13 @@ function updateLiveOverlay(data) {
             badge.style.color = '#fff';
         } else if (data.decisionReason && /held|skipped|waiting|no enabled|no prediction/i.test(data.decisionReason)) {
             badge.innerText = 'HOLD';
-            badge.style.background = '#f59e0b';
-            badge.style.color = '#000';
+            badge.style.background = '#cfdad3';
+            badge.style.color = '#1b1403';
         } else {
             const action = (data.status && data.status.includes('Active')) ? 'ENTER' : 'HOLD';
             badge.innerText = action;
-            badge.style.background = action === 'ENTER' ? '#10b981' : '#f59e0b';
-            badge.style.color = '#000';
+            badge.style.background = action === 'ENTER' ? '#ffd96b' : '#cfdad3';
+            badge.style.color = '#1b1403';
         }
     }
 
@@ -1772,7 +1609,7 @@ async function startApp() {
             'enabledGames', 'schedule', 'telegramChatId', 'step1Only', 
             'hiloStrategy', 'flatBetting', 'sniperSettings', 'sniperMode', 'sniperStep', 'sniperResetLosses',
             'dynamicStakePercent', 'cbMaxLosses', 'cbCooldown',
-            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters'
+            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters'
         ], (data) => {
             if (data) {
                 data.unifiedMode = false;

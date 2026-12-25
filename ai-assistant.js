@@ -224,6 +224,18 @@ function playText(market, pick) {
     }
 }
 
+// The same pick in parts, for the chat to draw as balls: { numbers }, { colours, not } or { side }.
+function pickParts(market, pick) {
+    if (!playText(market, pick)) return null;
+    const lower = values => values.map(value => String(value).toLowerCase());
+    if (market === 'betzero' || market === 'bet49') return { numbers: pick };
+    if (market === 'betzeroSingle') return { numbers: [pick] };
+    if (market === 'rainbow') return { colours: lower([pick]) };
+    if (market === 'totalColor') return { colours: lower(pick.topColors), not: pick.noWinColor ? String(pick.noWinColor).toLowerCase() : null };
+    if (market === 'totalColor1') return { colours: lower(pick.top1) };
+    return { side: String(pick).toUpperCase() };
+}
+
 // The member's own data, made small: automation status and settings, and recent journal sessions.
 function memberSummary({ automation, journal, plan, firstName }) {
     const c = automation?.control;
@@ -252,4 +264,4 @@ function memberSummary({ automation, journal, plan, firstName }) {
     return { firstName: firstName || undefined, plan, automation: auto, journal: sessions.length ? sessions : 'No journal sessions yet.' };
 }
 
-module.exports = { createAssistant, memberSummary, playText, INSTRUCTIONS, MODEL, MEMBER_DAILY_LIMIT, OWNER_DAILY_LIMIT, lagosDay };
+module.exports = { createAssistant, memberSummary, playText, pickParts, INSTRUCTIONS, MODEL, MEMBER_DAILY_LIMIT, OWNER_DAILY_LIMIT, lagosDay };

@@ -12,7 +12,7 @@ const MODES = [
 ];
 const naira = n => `₦${Math.round(n).toLocaleString('en-NG')}`;
 
-export default function TipFollowSetting({ draft, onChange }) {
+export default function TipFollowSetting({ draft, onChange, onPause }) {
   const mode = draft.tipFollow || 'off';
   const [runs, setRuns] = useState(null);
   useEffect(() => {
@@ -27,6 +27,7 @@ export default function TipFollowSetting({ draft, onChange }) {
       : base > 0 ? ` That run costs about ${naira(run.cost100 * base / 100)} at your ${naira(base)} stake.` : '';
     return { id, short, text: `${label}: be ready for up to ${run.bad} losses in a row (worst seen ${run.worst}).${short ? ` Your max steps is ${steps}, so it may stop before a normal bad run ends.` : ''}${money}` };
   });
+  const usual = !runs ? [] : GAMES.filter(([id]) => draft.enabledGames?.[id] && runs[id]?.usual && !draft.logicPlay?.[id]).map(([id, label]) => `${label} ${runs[id].usual} ${runs[id].usual === 1 ? 'loss' : 'losses'}`);
   const clash = mode !== 'off' && (Object.values(draft.optimizerGate || {}).some(v => v === true) || Object.values(draft.gapEntry || {}).some(v => v?.enabled));
 
   return <section className="content-card automation-tip-follow">
@@ -38,6 +39,10 @@ export default function TipFollowSetting({ draft, onChange }) {
       </label>)}
     </fieldset>
     {mode !== 'off' && <>
+      <label className="automation-check"><input type="checkbox" checked={draft.tipPause === true} onChange={event => onPause(event.target.checked)} />
+        <span><strong>Pause at the usual losses</strong> – when a game's prediction loses its usual number in a row, that game stops betting until the prediction wins. It then carries on from the same step.</span></label>
+      {draft.tipPause === true && usual.length > 0 && <p className="automation-help">Pauses after: <strong>{usual.join(' · ')}</strong> in a row. These follow the results, so they can change.</p>}
+      {draft.tipPause === true && <p className="automation-help">The winning draw it waits for is not bet, so the money already lost is still to be won back. Pausing means fewer bets, not a better win rate.</p>}
       <p className="automation-help">The tip is the same one the chat shows each draw. On a {mode === 'wait' ? 'PLAY' : 'WAIT'} draw the game places no bet and its step stays where it is. Stop-loss, max steps, the daily loss limit and the owner pause still apply.</p>
       <p className="automation-help">The BetZero Single Number Rollover follows its own BetZero Single tip ({mode === 'wait' ? 'WAIT' : 'PLAY'} draws). It starts a run only on such a draw. Inside a run, a skipped draw places no bet, keeps the stake and still counts toward the run.</p>
       <p className="automation-warning">This bets less often, not with better odds: on 1,497 past draws, PLAY draws won about as often as all draws, so WAIT draws do too. See how both sides are doing on <a href="record.html">Our Record</a>. Try it on a Demo account first.</p>

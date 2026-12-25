@@ -109,7 +109,7 @@ test('worker gate: bets only what the saved tip allows; no saved tip means no be
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
     const fn = name => { const start = source.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return source.slice(start, source.indexOf('\n}\n', start) + 3); };
     const context = vm.createContext({ logicPlay: require('./logic-play'), tipFollow, logicFilter: require('./logic-filter'), bet49Numbers: require('./bet49').bet49Numbers, predictionLog: [], lastPrediction: null, String });
-    vm.runInContext(['tipActiveKeys', 'passesTipGate'].map(fn).join('\n'), context);
+    vm.runInContext(['tipActiveKeys', 'passesTipGate', 'tipRest'].map(fn).join('\n'), context);
     const pred = { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4], rainbowStatus: 'ACTIVE', hiloStatus: 'ACTIVE', totalColorPred: { status: 'SKIP' }, bet49Pick: null };
     const prediction = { drawId: 700, pred };
     context.predictionLog.push({ drawId: 700, tip: { betzero: { call: 'PLAY', score: 1 }, rainbow: { call: 'PLAY', score: 3 }, hilo: { call: 'WAIT', score: 0 } } });
@@ -127,4 +127,76 @@ test('worker gate: bets only what the saved tip allows; no saved tip means no be
     assert.equal(context.passesTipGate(rainbowNoStake, 'u4', prediction), true);
     // A draw from before the update (no saved tip): nothing bets.
     assert.equal(context.passesTipGate(session('chosen'), 'u4', { drawId: 699, pred }), false);
+});
+
+test('usual losses: kept with the tip, and a game rests once it reaches them', () => {
+    const insights = { markets: { betzero: { completedRuns: 40, averageLosingRun: 1.7, currentLosses: 2, ownCall: { call: 'PLAY', score: 1, reasons: [], against: [] } } } };
+    const saved = tipFollow.callsFor(insights);
+    assert.deepEqual([saved.betzero.lost, saved.betzero.usual], [2, 2]);
+    assert.deepEqual(tipFollow.clean(JSON.parse(JSON.stringify(saved))), saved, 'survives the saved log');
+    assert.deepEqual(tipFollow.resting('betzero', saved), { lost: 2, usual: 2 });
+    assert.equal(tipFollow.resting('betzero', { betzero: { ...saved.betzero, lost: 1 } }), null);
+    assert.equal(tipFollow.resting('betzero', tips), null, 'a tip from before the update never rests a game');
+    assert.equal(tipFollow.clean({ betzero: { call: 'PLAY', lost: 'x', usual: 0 } }).betzero.usual, undefined);
+});
+
+test('usual losses: a chosen logic goes by its own record', () => {
+    const board = { markets: { betzero: [{ rule: 'HOTTEST', bets: 100, losses: 42, run: 2 }, { rule: 'NEW', bets: 10, losses: 5, run: 5 }] } };
+    const live = { betzero: { call: 'PLAY', lost: 0, usual: 2 } };
+    assert.deepEqual(tipFollow.resting('betzero', live, 'HOTTEST', board), { lost: 2, usual: 2 });
+    assert.equal(tipFollow.resting('betzero', live, 'NEW', board), null, 'too few results');
+    assert.equal(tipFollow.resting('betzero', live, 'HOTTEST', null), null);
+});
+
+function pauseWorker() {
+    const fs = require('fs'), path = require('path'), vm = require('vm');
+    const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
+    const fn = name => { const start = source.indexOf(`function ${name}(`); return source.slice(start, source.indexOf('\n}\n', start) + 3); };
+    const context = vm.createContext({ logicPlay: require('./logic-play'), tipFollow, logicFilter: require('./logic-filter'), bet49Numbers: require('./bet49').bet49Numbers, logicBoard: () => null, predictionLog: [], lastPrediction: null, String });
+    vm.runInContext(['tipActiveKeys', 'passesTipGate', 'tipRest'].map(fn).join('\n'), context);
+    return context;
+}
+
+test('worker: lose 2, wait for the win, carry on, lose 2 again, wait again', () => {
+    const { marketInsights } = require('./assistant-insights');
+    const context = pauseWorker(), log = context.predictionLog, start = Date.now() - 400 * 240000;
+    const settle = (id, outcome) => log.unshift({ drawId: id, timestamp: new Date(start + id * 240000).toISOString(), result: { betzero: outcome } });
+    let id = 1;
+    for (let i = 0; i < 40; i++) for (const o of ['WIN', 'LOSS', 'LOSS']) settle(id++, o);   // usual: 2 in a row
+    settle(id++, 'WIN');
+    const session = { config: { tipFollow: 'chosen', tipPause: true, enabledGames: { u4: true }, initialStakes: { u4: 100 } } };
+    const pred = { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4], totalColorPred: {} };
+    const bets = [];
+    for (const outcome of ['LOSS', 'LOSS', 'LOSS', 'WIN', 'LOSS', 'LOSS', 'WIN', 'WIN']) {
+        const tip = tipFollow.callsFor(marketInsights(log));
+        tip.betzero.call = 'PLAY';
+        log.unshift({ drawId: id, tip });
+        bets.push(context.passesTipGate(session, 'u4', { drawId: id, pred }));
+        assert.equal(context.passesTipGate({ config: { ...session.config, tipPause: false } }, 'u4', { drawId: id, pred }), true, 'not ticked: every PLAY bets');
+        log.shift(); settle(id++, outcome);
+    }
+    assert.deepEqual(bets, [true, true, false, false, true, true, false, true]);
+});
+
+test('worker: All games plays the next best game while the best one is paused; WAIT draws pause too', () => {
+    const context = pauseWorker();
+    const pred = { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4], rainbowStatus: 'ACTIVE', totalColorPred: {} };
+    context.predictionLog.push({ drawId: 9, tip: { betzero: { call: 'PLAY', score: 1, lost: 0, usual: 2 }, rainbow: { call: 'PLAY', score: 3, lost: 2, usual: 2 } } },
+        { drawId: 10, tip: { betzero: { call: 'WAIT', score: 0, lost: 3, usual: 2 } } });
+    const session = (tipFollow, tipPause = true) => ({ config: { tipFollow, tipPause, enabledGames: { u4: true, color: true }, initialStakes: { u4: 100, color: 100 } } });
+    const gate = (s, key, drawId) => context.passesTipGate(s, key, { drawId, pred });
+    assert.deepEqual([gate(session('all'), 'u4', 9), gate(session('all'), 'color', 9)], [true, false]);
+    assert.deepEqual([gate(session('all', false), 'u4', 9), gate(session('all', false), 'color', 9)], [false, true]);
+    assert.equal(gate(session('wait'), 'u4', 10), false);
+    assert.equal(gate(session('wait', false), 'u4', 10), true);
+    assert.equal(gate(session('off'), 'u4', 10), true, 'the pause needs the auto tip on');
+});
+
+test('settings: the pause is saved, sent back, and kept when an older page leaves it out', () => {
+    const save = extra => control.command(websiteSession(), { dashboardAction: 'save', revision: 1, settings: websiteSettings({ tipFollow: 'all', ...extra }) }).config;
+    assert.equal(save({ tipPause: true }).tipPause, true);
+    assert.equal(save({ tipPause: 'yes' }).tipPause, false);
+    assert.equal('tipPause' in save({}), false);
+    const back = tipPause => control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, tipPause } }).tipPause;
+    assert.deepEqual([back(true), back(undefined)], [true, false]);
 });

@@ -6,8 +6,11 @@
 //  - 'wait'   : each enabled game bets only when its own tip says WAIT (the member's choice).
 // The tip is worked out once, when the draw's prediction is made, from earlier draws only, and
 // kept with the draw's record. The chat's auto tip and the automation read that same saved call.
+// Pause at the usual losses (config.tipPause): a game whose prediction has lost its usual number in a
+// row places no bet until that prediction wins. Its step is kept, and the count then starts again.
 // A check on 1,497 past draws found no better win rate on PLAY draws: this bets less often, not
 // with better odds.
+const { usualLosses } = require('./assistant-insights');
 const MODES = ['off', 'chosen', 'all', 'wait'];
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 // The automation's own games, plus BetZero Single, which the BetZero Single Number Rollover bets.
@@ -15,6 +18,7 @@ const GAME_MARKETS = Object.values(KEY_MARKET);
 const MARKETS = [...GAME_MARKETS, 'betzeroSingle'];
 
 const normalizeMode = value => MODES.includes(value) ? value : 'off';
+const count = (value, least) => Number.isSafeInteger(value) && value >= least;
 const isOn = value => normalizeMode(value) !== 'off';
 
 // The call for each market from the assistant's figures (assistant-insights ownCall).
@@ -23,9 +27,10 @@ function callsFor(insights) {
     for (const market of MARKETS) {
         const own = insights?.markets?.[market]?.ownCall;
         if (!own) continue;
-        const play = own.call === 'PLAY';
+        const play = own.call === 'PLAY', m = insights.markets[market], usual = usualLosses(m);
         out[market] = { call: play ? 'PLAY' : 'WAIT', score: Number(own.score) || 0,
-            why: (play ? own.reasons : own.against || []).slice(0, 2).map(text => String(text).slice(0, 160)) };
+            why: (play ? own.reasons : own.against || []).slice(0, 2).map(text => String(text).slice(0, 160)),
+            ...(usual && count(m.currentLosses, 0) ? { lost: m.currentLosses, usual } : {}) };
     }
     return out;
 }
@@ -38,9 +43,24 @@ function clean(tips) {
         const tip = tips[market];
         if (!tip || !['PLAY', 'WAIT'].includes(tip.call)) continue;
         out[market] = { call: tip.call, score: Number.isFinite(Number(tip.score)) ? Number(tip.score) : 0,
-            why: Array.isArray(tip.why) ? tip.why.slice(0, 2).map(text => String(text).slice(0, 160)) : [] };
+            why: Array.isArray(tip.why) ? tip.why.slice(0, 2).map(text => String(text).slice(0, 160)) : [],
+            ...(count(tip.lost, 0) && count(tip.usual, 1) ? { lost: tip.lost, usual: tip.usual } : {}) };
     }
     return Object.keys(out).length ? out : null;
+}
+
+// The game's losses in a row when they have reached its usual, or null while it may bet. A game
+// playing one chosen logic goes by that logic's own losing run; its usual is what its record gives
+// (results per win), from 50 results on. board: logicTracker.summary for this draw.
+const RULE_MIN = 50;
+function resting(market, tips, rule = null, board = null) {
+    let lost, usual;
+    if (rule) {
+        const l = board?.markets?.[market]?.find(item => item.rule === rule);
+        if (!l || l.bets < RULE_MIN || l.losses >= l.bets) return null;
+        lost = l.run; usual = Math.max(1, Math.round(l.bets / (l.bets - l.losses)));
+    } else ({ lost, usual } = tips?.[market] || {});
+    return count(lost, 1) && count(usual, 1) && lost >= usual ? { lost, usual } : null;
 }
 
 // The games that bet this draw. `active` lists the enabled games that have a pick this draw.
@@ -71,4 +91,4 @@ function allows(mode, key, tips, activeKeys) {
     return chosen === null || chosen.includes(KEY_MARKET[key]);
 }
 
-module.exports = { MODES, KEY_MARKET, GAME_MARKETS, MARKETS, normalizeMode, isOn, callsFor, clean, plays, allows, rolloverAllows };
+module.exports = { MODES, KEY_MARKET, GAME_MARKETS, MARKETS, normalizeMode, isOn, callsFor, clean, resting, plays, allows, rolloverAllows };

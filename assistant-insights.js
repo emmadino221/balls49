@@ -127,6 +127,9 @@ function drawSeconds(history) {
 // AI Optimize or the Summary labels. Draws are random: this ranks markets by their record, it does
 // not know the next result.
 const pct = value => `${Math.round(value * 100)}%`;
+// A market's usual losses in a row: its average losing run, rounded. Shown in the chat and used by
+// "Pause at the usual losses" (tip-follow.js), so both always say the same number.
+const usualLosses = m => m?.completedRuns && Number.isFinite(m.averageLosingRun) ? Math.max(1, Math.round(m.averageLosingRun)) : null;
 function ownCall(m) {
     const reasons = [], against = [];
     let score = 0;
@@ -197,4 +200,4 @@ function cachedInsights(history, now = Date.now()) {
     return cache.value;
 }
 
-module.exports = { MARKET_NAMES, marketInsights, cachedInsights, runStats, ownCall };
+module.exports = { MARKET_NAMES, marketInsights, cachedInsights, runStats, ownCall, usualLosses };

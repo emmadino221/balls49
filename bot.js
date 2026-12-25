@@ -589,13 +589,15 @@ async function assistantAutomation(account) {
     try {
         const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
         const control = status?.linked ? status.control : null;
-        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {} };
+        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {},
+            pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {} };
     } catch { /* not linked or worker unavailable */ }
     assistantAutomationCache.delete(account);
     assistantAutomationCache.set(account, { at: Date.now(), value });
     if (assistantAutomationCache.size > 1000) assistantAutomationCache.delete(assistantAutomationCache.keys().next().value);
     return value;
 }
+const aiAssistantPick = (market, pick) => require('./ai-assistant').pickParts(market, pick);
 function assistantLiveDraw(session, insights, markets = ASSISTANT_MARKETS) {
     const clockFresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
     const live = lastPrediction?.pred;
@@ -764,6 +766,7 @@ function getSession(clientId) {
                 optimizerGate: predictionOptimizer.normalizeGate(),
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 tipFollow: 'off',
+                tipPause: false,
                 logicFilter: {},
                 logicPlay: null,
                 unifiedMode: false,
@@ -1800,7 +1803,15 @@ function passesLogicGate(session, key, prediction = lastPrediction) {
 function passesTipGate(session, key, prediction = lastPrediction) {
     if (!tipFollow.isOn(session.config.tipFollow)) return true;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
-    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred));
+    // A resting game leaves the list first, so All games can pick the next best one.
+    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction)));
+}
+// Pause at the usual losses: { lost, usual } while this game waits for a win, else null.
+function tipRest(session, key, prediction = lastPrediction) {
+    if (session.config.tipPause !== true || !tipFollow.isOn(session.config.tipFollow)) return null;
+    const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
+    const rule = logicPlay.ruleFor(session.config, key);
+    return tipFollow.resting(tipFollow.KEY_MARKET[key], record?.tip, rule, rule ? logicBoard(prediction) : null);
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
@@ -4696,7 +4707,7 @@ async function handleHttpRequest(req, res) {
             const m = insights?.markets?.[market];
             if (!m?.completedRuns || !m.badLosingRun) continue;
             const cost = automationStrategy.reserve(market, 100, m.badLosingRun);
-            markets[market] = { usual: Math.max(1, Math.round(m.averageLosingRun)), bad: m.badLosingRun, worst: m.longestLosses, cost100: Number.isFinite(cost) ? cost : null };
+            markets[market] = { usual: require('./assistant-insights').usualLosses(m), bad: m.badLosingRun, worst: m.longestLosses, cost100: Number.isFinite(cost) ? cost : null };
         }
         return sendJson(res, 200, { markets });
     }
@@ -4719,10 +4730,11 @@ async function handleHttpRequest(req, res) {
         const streakOf = market => {
             const m = insights?.markets?.[market];
             if (!m || !m.completedRuns) return null;
-            return { now: m.currentLosses, usual: m.averageLosingRun === null ? null : Math.max(1, Math.round(m.averageLosingRun)),
+            return { now: m.currentLosses, usual: require('./assistant-insights').usualLosses(m),
                 bad: m.badLosingRun, worst: m.longestLosses };
         };
-        const tip = (market, m) => ({ market, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
+        const livePicks = publicLivePicks(lastPrediction.pred);
+        const tip = (market, m) => ({ market, pick: m.in_plan ? aiAssistantPick(market, livePicks[market]) : null, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
             call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [],
             streak: m.in_plan ? streakOf(market) : null });
         let tips;
@@ -4740,7 +4752,9 @@ async function handleHttpRequest(req, res) {
         if (automation?.running && automation.mode !== 'off' && saved) {
             const picks = publicLivePicks(lastPrediction.pred);
             const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && Number(automation.stakes[market]) > 0 && require('./ai-assistant').playText(market, picks[market]));
-            extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active).map(market => names[market]) };
+            const resting = Object.fromEntries(active.map(market => [market, automation.pause ? tipFollow.resting(market, saved, automation.logicPlay[market], lastPrediction.logicStats) : null]));
+            extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active.filter(market => !resting[market])).map(market => names[market]),
+                resting: active.filter(market => resting[market]).map(market => ({ name: names[market], ...resting[market] })) };
         }
         return sendJson(res, 200, { ready: true, draw: live.draw, secondsLeft: live.seconds_left, tips, extension, football });
     }
@@ -5857,6 +5871,7 @@ async function handleHttpRequest(req, res) {
                 && !passesOptimizerGate(session, key, lastPredData));
             const tipBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesTipGate(session, key, lastPredData));
+            const restingKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && tipRest(session, key, lastPredData));
             const logicBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesLogicGate(session, key, lastPredData));
             const readyKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
@@ -5884,6 +5899,9 @@ async function handleHttpRequest(req, res) {
                 const lost = waitAfter ? predictionOptimizer.lossStreak(predictionLog, predictionOptimizer.GATE_MARKETS[optimizerBlockedKey], lastPredData?.drawId) : 0;
                 decisionReason = `${decisionLabels[optimizerBlockedKey]} is waiting for AI Optimize PLAY${waitAfter ? ` or ${waitAfter} prediction losses in a row (${lost} so far)` : ''}. Progression is held.`;
 
+            } else if (restingKey && !readyKey) {
+                const rest = tipRest(session, restingKey, lastPredData);
+                decisionReason = `${decisionLabels[restingKey]} is waiting for a win: ${rest.lost} ${rest.lost === 1 ? 'loss' : 'losses'} in a row, its usual is ${rest.usual}. Progression is held.`;
             } else if (tipBlockedKey && !readyKey) {
                 decisionReason = session.config.tipFollow === 'all'
                     ? 'Follow the auto tip (all games): no enabled game has a PLAY tip this draw. Progression is held.'
@@ -6344,6 +6362,7 @@ async function handleHttpRequest(req, res) {
                     session.config.optimizerGate = predictionOptimizer.normalizeGate({ ...session.config.optimizerGate, ...cfg.optimizerGate });
                 }
                 if (cfg.tipFollow !== undefined) session.config.tipFollow = tipFollow.normalizeMode(cfg.tipFollow);
+                if (cfg.tipPause !== undefined) session.config.tipPause = cfg.tipPause === true;
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
                 if (cfg.logicPlay !== undefined || cfg.logicTest !== undefined || cfg.bet49Test !== undefined) {
                     session.config.logicPlay = logicPlay.saved(session.config, cfg);
@@ -6391,7 +6410,7 @@ async function handleHttpRequest(req, res) {
 
                 // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
                 const playing = logicPlay.of(session.config);
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing,
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true,
                     logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });
