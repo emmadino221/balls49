@@ -1,5 +1,7 @@
 """The nightly backup copies a database that is being written to (scripts/backup-vps.py)."""
+import contextlib
 import importlib.util
+import io
 from pathlib import Path
 import sqlite3
 import sys
@@ -66,6 +68,42 @@ class BusyDatabase(unittest.TestCase):
         written = self.writes
         time.sleep(0.2)
         self.assertGreater(self.writes, written, 'the services were not blocked')
+
+
+class VirtualFootballDatabase(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.database = Path(self.folder.name) / 'matches.db'
+        self.snapshot = Path(self.folder.name) / 'copy.sqlite'
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def snapshot_quietly(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return backup_vps.virtual_snapshot(self.database, self.snapshot)
+
+    def test_copies_every_match_while_the_generator_is_open(self):
+        # The generator keeps one connection open in SQLite's default journal mode and saves a round about every two minutes.
+        with contextlib.closing(sqlite3.connect(self.database, timeout=20)) as live:
+            live.execute('CREATE TABLE matches(id INTEGER PRIMARY KEY, live_score TEXT)')
+            live.executemany('INSERT INTO matches(live_score) VALUES (?)', [('2 - 1',)] * 5000)
+            live.commit()
+            self.assertIsNone(self.snapshot_quietly())
+            live.execute("INSERT INTO matches(live_score) VALUES ('0 - 0')")
+            live.commit()
+        with contextlib.closing(sqlite3.connect(self.snapshot)) as copy:
+            self.assertEqual(copy.execute('SELECT count(*) FROM matches').fetchone()[0], 5000)
+
+    def test_a_problem_is_reported_and_never_raised(self):
+        self.assertEqual(self.snapshot_quietly(), 'the file is missing')
+        self.database.write_bytes(b'this is not a database' * 100)
+        self.assertEqual(self.snapshot_quietly(), 'DatabaseError')
+        self.database.unlink()
+        self.snapshot.unlink(missing_ok=True)
+        with contextlib.closing(sqlite3.connect(self.database)) as live:
+            live.execute('CREATE TABLE matches(id INTEGER PRIMARY KEY)')
+        self.assertEqual(self.snapshot_quietly(), 'the copy has no matches')
 
 
 if __name__ == '__main__':

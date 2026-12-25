@@ -4,6 +4,7 @@
 Run as root on the VPS. Uses the balls49 user's existing rclone configuration.
 Does not stop services or restore live files. Prunes old archives only after verification.
 """
+import contextlib
 import datetime
 import fcntl
 import hashlib
@@ -22,6 +23,8 @@ import time
 USER = 'balls49'
 WORKER = Path('/home/balls49/balls49')
 SITE = Path('/home/balls49/balls49-site')
+# Every virtual football match with its odds, picks and score: the prediction models learn from it.
+VIRTUAL_DATABASE = Path('/var/lib/balls49-virtual/matches.db')
 DESTINATION = 'gdrive_backup:application-backups/'
 ARCHIVE_NAME = re.compile(r'backup-(\d{8}T\d{6}Z)\.tar\.gz')
 
@@ -85,6 +88,27 @@ def copy_database(database, snapshot):
     finally:
         target.close()
         source.close()
+
+
+def virtual_snapshot(database, snapshot):
+    """Copy the virtual football database. Returns what went wrong, or None.
+
+    A problem here must not stop the accounts and worker data from being backed up: the caller
+    finishes the archive first and then fails, which sends the failure email.
+    """
+    try:
+        if not database.is_file():
+            return 'the file is missing'
+        if not copy_database(database, snapshot):
+            return 'the copy failed its integrity check'
+        with contextlib.closing(sqlite3.connect(snapshot)) as copy:
+            matches = copy.execute('SELECT count(*) FROM matches').fetchone()[0]
+        if not matches:
+            return 'the copy has no matches'
+        print(f'Virtual football matches in this backup: {matches}', flush=True)
+        return None
+    except (OSError, sqlite3.Error) as error:
+        return type(error).__name__
 
 
 def service_env(service):
@@ -178,6 +202,12 @@ def main():
                     raise RuntimeError('Vault key changed during backup; retry')
                 add_bytes(database, snapshot.read_bytes())
                 add_bytes(key, key_before)
+            snapshot = stage / 'virtual.sqlite'
+            virtual_problem = virtual_snapshot(VIRTUAL_DATABASE, snapshot)
+            if virtual_problem:
+                manifest['virtualFootballProblem'] = virtual_problem
+            else:
+                add_bytes(VIRTUAL_DATABASE, snapshot.read_bytes())
             for name in STATE_NAMES:
                 add_file(WORKER / name, optional=True, validate_json=True)
             keys = configured_path(worker_env, 'EXTENSION_KEYS_FILE', str(WORKER / 'extension-users.json'), WORKER)
@@ -229,6 +259,8 @@ def main():
         print(f'Files: {len(manifest["files"])}; optional files absent: {len(manifest["missingOptional"])}')
         print('No live files were restored.', flush=True)
         prune_archives(rclone, archive.name)
+        if virtual_problem:
+            raise RuntimeError(f'Everything else is backed up, but not the virtual football database: {virtual_problem}')
 
 
 if __name__ == '__main__':

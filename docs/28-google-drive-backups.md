@@ -81,6 +81,11 @@ leave a remote archive; do not treat it as verified.
 
 ## Contents and consistency
 
+- The virtual football database (`/var/lib/balls49-virtual/matches.db`, since 25 December 2026): every match
+  with its odds, picks and score, which the prediction models are trained and tested on. If its copy fails, the
+  rest is still uploaded and the run then ends as failed, so the alert email is sent. The virtual service's
+  environment file, Google credentials and trained model files are not included; the models can be trained
+  again from this database.
 - Website and worker SQLite databases are captured with SQLite's online backup
   API, checked with integrity_check, and paired with their 32-byte vault keys.
 - Known worker JSON files are parsed before inclusion, with retries for writes.
