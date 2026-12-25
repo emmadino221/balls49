@@ -1,26 +1,55 @@
 /* Member AI assistant: launcher button and chat panel. Uses the site's theme tokens, so it follows
    light and dark mode. On phones it sits above the bottom navigation bar. */
+/* The launcher: the presenter under the floodlights, in a gold ring. Dark in both themes. */
 .assistant-launcher {
   position: fixed;
   z-index: 45;
   right: 24px;
-  bottom: 24px;
+  bottom: 20px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 18px 0 14px;
-  border: 1px solid var(--gold-line, var(--line));
-  border-radius: 4px;
-  color: var(--gold-ink, #fff);
-  background: var(--green, #15803d);
+  gap: 12px;
+  height: 52px;
+  padding: 0 22px 0 0;
+  border: 1px solid rgba(255, 215, 106, .55);
+  border-radius: 99px;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(4, 26, 16, .35), rgba(4, 26, 16, .86) 45%), url('../assets/stadium/wide-soft.webp') center 22% / cover #05200f;
+  box-shadow: 0 14px 30px -8px rgba(2, 20, 12, .7);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
-.assistant-launcher:hover { background: var(--green-hover, var(--green)); }
+.assistant-launcher:hover { border-color: #ffd76a; }
+.assistant-face {
+  position: relative;
+  display: grid;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  margin: -9px 0 -9px -9px;
+  overflow: hidden;
+  place-items: center;
+  border: 3px solid #ffd76a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 18% 12%, rgba(240, 255, 246, .95), transparent 34%), radial-gradient(circle at 84% 12%, rgba(240, 255, 246, .95), transparent 34%), linear-gradient(#2c6a4b, #0d3a24 58%, #04180e);
+  box-shadow: 0 0 20px rgba(255, 215, 106, .45);
+}
+.assistant-face img { width: 60px; height: 60px; align-self: end; object-fit: contain; object-position: bottom; transition: transform .2s; }
+.assistant-launcher:hover .assistant-face img { transform: scale(1.06); transform-origin: bottom; }
+.assistant-launcher.is-open .assistant-face { width: 44px; height: 44px; margin: 0 -4px 0 4px; border-width: 2px; background: #0d3a24; box-shadow: none; }
+/* One sweep of light across the face when the page opens. */
+.assistant-launcher:not(.is-open) .assistant-face::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 246, 214, .75) 50%, transparent 58%);
+  transform: translateX(-110%);
+  animation: assistant-sweep 1.1s .8s ease-out;
+}
+@keyframes assistant-sweep { to { transform: translateX(110%); } }
 .assistant-launcher:focus-visible,
 .assistant-panel :is(button, textarea):focus-visible {
   outline: 3px solid var(--green-bright, var(--green));
@@ -194,12 +223,15 @@
 @media (max-width: 767px) {
   .assistant-launcher {
     right: 12px;
-    bottom: calc(78px + env(safe-area-inset-bottom));
-    width: 52px;
-    min-height: 52px;
-    justify-content: center;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 64px;
+    height: 64px;
     padding: 0;
+    border: 0;
+    background: none;
   }
+  .assistant-face, .assistant-launcher.is-open .assistant-face { width: 64px; height: 64px; margin: 0; }
+  .assistant-face img { width: 56px; height: 56px; }
   .assistant-launcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .assistant-backdrop {
     position: fixed;
@@ -249,6 +281,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .assistant-dots i { animation: none; opacity: .6; }
+  .assistant-launcher:not(.is-open) .assistant-face::after { animation: none; }
+  .assistant-face img { transition: none; }
   .assistant-panel, .assistant-backdrop { animation: none; }
 }
 

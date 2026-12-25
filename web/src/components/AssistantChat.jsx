@@ -323,9 +323,11 @@ export default function AssistantChat({ session }) {
 
   const left = status.remaining;
   return <>
-    <button ref={launcher} type="button" className="assistant-launcher" aria-expanded={open} aria-controls="assistant-panel"
+    <button ref={launcher} type="button" className={`assistant-launcher${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="assistant-panel"
       onClick={() => (open ? close() : setOpen(true))}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3 0-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></svg>
+      <i className="assistant-face" aria-hidden="true">{open
+        ? <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+        : <img src={host} alt="" draggable="false" />}</i>
       <span>{open ? 'Close assistant' : 'Ask the assistant'}</span>
       {!open && unseen > 0 && <b className="assistant-badge" aria-label={`${unseen} new ${unseen === 1 ? 'tip' : 'tips'}`}>{unseen > 9 ? '9+' : unseen}</b>}
     </button>
