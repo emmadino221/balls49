@@ -1,13 +1,14 @@
 import React from 'react';
 import { adminNavigation, moreNavigation, primaryNavigation, isNavigationItemActive } from './navigation.js';
 import NavigationIcon from './NavigationIcon.jsx';
+import { useMemberTools, visibleItems } from '../member-tools.js';
 
 const mobileItems = primaryNavigation.slice(0, 4);
 
 export default function MobileNavigation({ page, session, moreOpen, onToggleMore, onCloseMore, onSignOut }) {
-  const signedIn = Boolean(session.user || session.admin);
+  const signedIn = Boolean(session.user || session.admin), tools = useMemberTools();
   const moreItems = [
-    ...primaryNavigation.slice(4),
+    ...visibleItems(primaryNavigation.slice(4), tools),
     ...(session.admin ? adminNavigation : []),
     ...moreNavigation,
   ];

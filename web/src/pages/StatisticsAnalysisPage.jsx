@@ -33,15 +33,15 @@ export default function StatisticsAnalysisPage({ session }) {
   const since = rulesSince?.time ?? OWN_STATISTICS_SINCE;
   const fromDraw = rulesSince?.drawId ?? null;
   const setStart = next => setRulesSince(prev => prev?.time === next?.time && prev?.drawId === next?.drawId ? prev : next);
-  if (session?.checking) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." /><div className="cp-wrap cp-body"><p className="cp-message" role="status">Checking owner session…</p></div></main>;
-  if (!session?.admin) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws." />
+  if (session?.checking) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from past draws." /><div className="cp-wrap cp-body"><p className="cp-message" role="status">Checking owner session…</p></div></main>;
+  if (!session?.admin) return <main className="cp-page"><PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from past draws." />
     <div className="cp-wrap cp-body"><SignInPanel owner title="Owner sign-in required" text="Sign in as the owner to see the statistics analysis." points={['Live draws as they arrive', 'Every logic\'s own wins and losses', 'Why picks were lost']} /></div></main>;
   return <main className="cp-page stats-page">
-    <PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from Bet9ja's draws.">
+    <PageBand title="Statistics analysis" text="Every prediction comes from statistics we calculate ourselves from past draws.">
       {latestDraw ? <><span>Latest draw</span><strong>#{latestDraw}</strong></> : null}</PageBand>
     <FloatingTimer />
     <div className="cp-wrap cp-body">
-    <p className="cp-lead">Nothing is requested from Bet9ja's
+    <p className="cp-lead">Nothing is requested from the game's
         statistics any more. This page counts only {rulesSince
           ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
@@ -57,7 +57,7 @@ export default function StatisticsAnalysisPage({ session }) {
         {RULES.map(([name, rule]) => <div key={name}>
           <dt>{name}</dt><dd>{rule}</dd></div>)}
       </dl>
-      <p className="cp-note">Statistics restart each Nigeria midnight, as Bet9ja's do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws, and switching rules after a long losing run reacts to what just happened rather than predicting what comes next.</p>
+      <p className="cp-note">Statistics restart each Nigeria midnight, as the game's own do. When a draw is missing or the rule meets a tie, a market skips instead of guessing. Draws are random: no rule here beat luck on our past draws, and switching rules after a long losing run reacts to what just happened rather than predicting what comes next.</p>
     </section>
   </div>
   </main>;

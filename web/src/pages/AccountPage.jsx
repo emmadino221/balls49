@@ -73,7 +73,7 @@ export default function AccountPage() {
     <div className="cp-wrap cp-body">
       {state.loading && <p className="cp-message" role="status">Loading your account...</p>}
       {state.error && <section className="cp-panel"><h2>Unable to load your account</h2><p className="cp-lead" role="alert">{state.error}</p><button className="btn btn-secondary" onClick={() => setRefresh(value => value + 1)}>Try again</button></section>}
-      {state.signedOut && <SignInPanel title="Sign in to see your membership" text="Your account details are visible only after you sign in." points={['Your plan and when it ends', 'The markets you can open', 'Your extension access']} />}
+      {state.signedOut && <SignInPanel title="Sign in to see your membership" text="Your account details are visible only after you sign in." points={['Your plan and when it ends', 'The markets you can open', 'Your reminder choice']} />}
       {state.owner && <section className="cp-call"><div><h2>Manage your members</h2><p>You are signed in as the owner. Manage approvals and plan previews from your owner controls.</p></div><div className="cp-call-actions"><a className="btn cp-btn-main" href="predictions.html">Open owner controls</a></div></section>}
 
       {account && <>
@@ -97,10 +97,10 @@ export default function AccountPage() {
           <ul className="member-markets">{markets.map(([id, name]) => { const open = available.some(([key]) => key === id);
             return <li key={id} className={open ? 'is-open' : ''}><strong>{name}</strong><span>{open ? 'Approved' : 'Not in your plan'}</span></li>; })}</ul></section>
 
-        <section className="cp-panel member-extension"><div><h2>Extension membership</h2>
+        {(account.tools?.betting || account.extensionExpiresAt) && <section className="cp-panel member-extension"><div><h2>Extension membership</h2>
           <p className="cp-lead"><strong className={extensionActive ? 'cp-win' : undefined}>{account.extensionExpiresAt ? `${extensionActive ? 'Active until' : 'Expired on'} ${new Date(account.extensionExpiresAt).toLocaleString()}` : 'No extension access is currently approved.'}</strong></p>
-          <p className="cp-lead">The published Elite + Extension bundle is NGN 120,000 per 30 days and includes all prediction markets.</p></div>
-          <a className="btn btn-secondary" href="automation.html">Open automation &amp; access key</a></section>
+          <p className="cp-lead">To renew it, contact the owner before it ends.</p></div>
+          <a className="btn btn-secondary" href="automation.html">Open automation &amp; access key</a></section>}
 
         <section className="member-next" aria-label="Next steps">
           <article><h2>{expired ? 'Ready to return?' : paid ? 'Keep your membership up to date' : 'Ready for more access?'}</h2><p>{expired ? 'Your paid access has ended. Free Trial remains available while you arrange renewal.' : paid ? 'Your plan stays open until its expiry date. Renew the same plan early and the days you have left are added to the new ones.' : 'Paid access becomes available after the owner approves your chosen plan.'}</p><p>Upgrades and renewals are handled manually. Review the plans, then arrange approval with the owner. This page does not track payment or renewal requests.</p><a href="pricing.html">View plans and renewal options</a></article>

@@ -1,7 +1,9 @@
 import React from 'react';
 import Logo from './Logo.jsx';
+import { useMemberTools } from '../member-tools.js';
 
 export default function SiteFooter({ session, onSignOut }) {
+  const tools = useMemberTools();
   return <footer className="footer app-site-footer">
     <div className="footer-inner">
       <div className="footer-brand-block">
@@ -30,8 +32,8 @@ export default function SiteFooter({ session, onSignOut }) {
         {session.user || session.admin
           ? <button className="footer-logout" type="button" onClick={onSignOut}>{session.admin ? 'Exit owner session' : 'Sign out'}</button>
           : <a href="login.html">Log in</a>}
-        <a href="automation.html">Automation dashboard</a>
-        <a href="virtual-automation.html">Virtual automation</a>
+        {tools.betting && <a href="automation.html">Automation dashboard</a>}
+        {tools.virtual && <a href="virtual-automation.html">Virtual automation</a>}
         <a href="contact.html">Contact support</a>
         <a href="privacy.html">Privacy policy</a>
         <a href="terms.html">Terms of service</a>
@@ -39,7 +41,7 @@ export default function SiteFooter({ session, onSignOut }) {
     </div>
     <div className="footer-bottom">
       <span>© {new Date().getFullYear()} Emmy-Bet</span>
-      <span className="footer-note">18+ only. Predictions can lose. Bet only what you can afford.</span>
+      <span className="footer-note">For educational purposes only. 18+. Predictions can lose. Bet only what you can afford.</span>
     </div>
   </footer>;
 }

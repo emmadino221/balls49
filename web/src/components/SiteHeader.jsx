@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { adminNavigation, moreNavigation, primaryNavigation, isNavigationItemActive } from './navigation.js';
 import ThemeToggle from './ThemeToggle.jsx';
 import Logo from './Logo.jsx';
+import { useMemberTools, visibleItems } from '../member-tools.js';
 
 const byPage = page => primaryNavigation.find(item => item.page === page);
 const mainItems = ['home', 'predictions', 'football', 'virtual-football', 'history', 'time-analysis', 'gap-analysis', 'record'].map(byPage);
@@ -39,7 +40,7 @@ function DropMenu({ label, items, page }) {
 }
 
 export default function SiteHeader({ page, session, darkMode, onToggleTheme, onSignOut }) {
-  const signedIn = Boolean(session.user || session.admin);
+  const signedIn = Boolean(session.user || session.admin), tools = useMemberTools();
   return <header className="top-bar">
     <div className="top-bar-row">
       <Logo />
@@ -54,7 +55,7 @@ export default function SiteHeader({ page, session, darkMode, onToggleTheme, onS
     <nav className="top-nav" aria-label="Main navigation">
       <div className="top-nav-row">
         <div className="top-nav-links">{mainItems.map(item => <MenuLink key={item.path} item={item} page={page} />)}</div>
-        <DropMenu label="More" items={moreItems} page={page} />
+        <DropMenu label="More" items={visibleItems(moreItems, tools)} page={page} />
         {session.admin && <DropMenu label="Owner" items={adminNavigation} page={page} />}
       </div>
     </nav>

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../auth';
+import { useMemberTools } from '../member-tools.js';
 import { suggestGap } from '../gap-suggestion';
 
 // Independent market history. Never route the single-number rollover through Bet49 settings.
 export default function BetZeroSingleGapPreview({ records, level, loading, autoRefresh, snapshotAt, onBusy }) {
+  const { betting } = useMemberTools();
   const lock = useRef(false);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
@@ -49,12 +51,12 @@ export default function BetZeroSingleGapPreview({ records, level, loading, autoR
           <div><span>Win level</span><strong>{estimate.level}</strong></div>
           <div><span>History through</span><strong>#{estimate.last}</strong></div>
         </div>
-        <button type="button" className="btn btn-secondary" disabled={loading || busy} onClick={apply}>{busy ? 'Saving...' : 'Apply to Single rollover'}</button>
+        {betting && <button type="button" className="btn btn-secondary" disabled={loading || busy} onClick={apply}>{busy ? 'Saving...' : 'Apply to Single rollover'}</button>}
       </> : <p>{estimate.reason}</p>}
     </div>}
-    <p>Calculation is read-only. Apply selects automatic winning-streak gaps and saves the level after confirmation. Manual draw counts can be set in rollover settings. An eligible prediction starts a run; after collection or a loss, the next eligible prediction starts the next run, subject to the loss-step limit. The window uses its own gap average, rounded up. SKIPs count toward the window without a bet. A historical average does not predict the next result.</p>
+    <p>Calculation is read-only. {betting && 'Apply selects automatic winning-streak gaps and saves the level after confirmation. Manual draw counts can be set in rollover settings. '}An eligible prediction starts a run; after collection or a loss, the next eligible prediction starts the next run, subject to the loss-step limit. The window uses its own gap average, rounded up. SKIPs count toward the window without a bet. A historical average does not predict the next result.</p>
     <p>Older results retain the single number actually recorded under the earlier selection rule. They are not replayed using today's Lab rule.</p>
     {message && <p role="status">{message}</p>}
-    <a href="automation.html#rollover">Open BetZero Single rollover settings</a>
+    {betting && <a href="automation.html#rollover">Open BetZero Single rollover settings</a>}
   </section>;
 }

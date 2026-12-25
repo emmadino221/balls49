@@ -78,7 +78,7 @@ export default function VirtualAutomationPage() {
     catch (e) { setNotice(e.message); }
   }
   function start() {
-    if (!window.confirm('Start placing real virtual football bets in your connected Bet9ja tab? Starting clears the current loss streak, so the next bet uses your base stake.')) return;
+    if (!window.confirm('Start placing real virtual football bets in your connected betting site tab? Starting clears the current loss streak, so the next bet uses your base stake.')) return;
     send('START', undefined, 'Start sent. It reaches your extension within a few seconds.');
   }
   function reset() {
@@ -139,7 +139,7 @@ export default function VirtualAutomationPage() {
     <header className="cp-band bot-band"><HeroBoard /><div className="cp-wrap"><section className={`va-stadium${running && !stale ? ' is-live' : ''}`} aria-labelledby="va-title">
       <div className="va-stadium-copy">
         <h1 id="va-title">Your virtual bot</h1>
-        <p>{!data ? 'Connecting to your account...' : !ready ? 'Link your licence to control your bot from here.' : !reported ? 'Open Bet9ja virtual football with the extension signed in using your licence key.' : `${modeName(mode)} at ${money(st.baseStake)} a bet. Last report ${clock(session.lastSeen)}.`}</p>
+        <p>{!data ? 'Connecting to your account...' : !ready ? 'Link your licence to control your bot from here.' : !reported ? 'Open the virtual football page on your betting site with the extension signed in using your licence key.' : `${modeName(mode)} at ${money(st.baseStake)} a bet. Last report ${clock(session.lastSeen)}.`}</p>
       </div>
       <div className="va-scoreboard" role="status" aria-label={`Bot status: ${status}`}>
         <span className={`va-onair${running && !stale ? ' is-on' : ''}`}><i aria-hidden="true" />{status}</span>
@@ -154,7 +154,7 @@ export default function VirtualAutomationPage() {
     </section></div></header>
     <div className="cp-wrap cp-body member-body">
 
-    {error && !data && /sign in/i.test(error) ? <SignInPanel title="Sign in to control your virtual bot" text="Your bot is linked to your account, so you can start, stop and follow it from any device." points={['Start and stop from this page', 'The pick for this round and past scores', 'Betting mode, stake and limits']} />
+    {error && !data && /sign in/i.test(error) ? <SignInPanel title="Sign in to open this page" text="This page is for members. Log in with your Emmy-Bet account to continue." points={['Your saved settings', 'Your session record', 'Your account, on any device']} />
       : error && <div className="va-alert" role="alert">{error} {/sign in/i.test(error) && <a href="login.html">Sign in</a>}</div>}
     {notice && <p className="va-note" role="status">{notice}</p>}
 
@@ -246,7 +246,7 @@ export default function VirtualAutomationPage() {
                 <div className="va-log-money"><span>{money(b.stake)}{b.odds ? ` at ${Number(b.odds).toFixed(2)}` : ''}</span>
                   <b>{b.outcome === 'WIN' ? `Won ${signed(b.profit)}` : b.outcome === 'LOSS' ? `Lost ${money(b.stake)}` : 'Result unknown'}</b></div>
               </li>)}</ol>}
-          <p className="va-help">The last 30 bets your extension reports, newest first. Scores come from the virtual match feed. Unknown results were not counted in your profit; check them on Bet9ja.</p>
+          <p className="va-help">The last 30 bets your extension reports, newest first. Scores come from the virtual match feed. Unknown results were not counted in your profit; check them on your betting site.</p>
         </section>
       </section>
 
@@ -263,7 +263,7 @@ export default function VirtualAutomationPage() {
         </div>
       </section>
     </>}
-    <p className="va-footnote">Keep Bet9ja and the extension open; this page can be closed. Virtual results are random and past results do not predict the next round.</p>
+    <p className="va-footnote">Keep your betting site and the extension open; this page can be closed. Virtual results are random and past results do not predict the next round.</p>
   </div>
   </main>;
 }

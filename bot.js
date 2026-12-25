@@ -485,6 +485,17 @@ function allowSiteAuthAttempt(req, res, rules) {
     }
     return true;
 }
+// The connected tools a member has been given (now or before), so the site shows links only to them.
+const memberToolRows = {
+    betting: siteDb.prepare('SELECT 1 FROM site_automation_links WHERE account = ?'),
+    virtual: siteDb.prepare('SELECT 1 FROM site_virtual_licences WHERE account = ? UNION SELECT 1 FROM site_virtual_automation_links WHERE account = ?')
+};
+function memberTools(email, user) {
+    return {
+        betting: Boolean(user?.extensionExpiresAt || memberToolRows.betting.get(email)),
+        virtual: Boolean(memberToolRows.virtual.get(email, email))
+    };
+}
 function publicAccount(session) {
     if (!session || session.admin) return null;
     const user = getSiteUser(session.email);
@@ -496,6 +507,7 @@ function publicAccount(session) {
         extensionExpiresAt: user?.extensionExpiresAt || null,
         endingSoon: planReminders.ending(user).map(item => ({ ...item, when: endsWhen(item.endsAt) })),
         planReminders: user?.planReminders !== false,
+        tools: memberTools(session.email, user),
         plan
     };
 }

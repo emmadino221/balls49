@@ -156,7 +156,7 @@ export default function CalculatorPage() {
   const name = accumulating ? `${profitMarket === 'hilo' ? 'High / Low' : strategy.label} · accumulating profit` : strategy.label;
 
   return <main className="cp-page calc-page">
-    <PageBand title="Martingale calculator" text="Estimate a market-specific stake sequence and total exposure. This planner does not place bets or control extension automation." />
+    <PageBand title="Martingale calculator" text="Estimate a market-specific stake sequence and total exposure. This planner does not place bets." />
     <div className="cp-wrap cp-body">
       <section className="calc-layout" aria-label="Martingale calculator">
         <form className="cp-panel calc-inputs" onSubmit={event => event.preventDefault()}>
@@ -226,7 +226,7 @@ export default function CalculatorPage() {
         </table></div>
       </section>
 
-      <aside className="cp-warning"><strong>For planning only</strong><p>Martingale staking can require rapidly increasing amounts and can lose the full sequence. Bet49 and Winning Color use the same recovery as the extension and automation; other markets use this calculator’s own formulas. Actual returns can differ because of game rules, limits, rounding, or losses. Past results do not predict future draws.</p></aside>
+      <aside className="cp-warning"><strong>For planning only</strong><p>Martingale staking can require rapidly increasing amounts and can lose the full sequence. Actual returns can differ because of game rules, limits, rounding, or losses. Past results do not predict future draws.</p></aside>
     </div>
   </main>;
 }

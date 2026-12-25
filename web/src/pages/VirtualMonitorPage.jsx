@@ -9,8 +9,8 @@ import './member-pages.css';
 // from the virtual football service, asked once per member by their saved licence key.
 const REFRESH_MS = 10000;
 const STATUS = {
-  running: ['Running', 'The extension is on and the Bet9ja virtual page is open.'],
-  connected: ['Connected, stopped', 'The Bet9ja virtual page is open but the extension is stopped.'],
+  running: ['Running', 'The extension is on and the virtual football page is open.'],
+  connected: ['Connected, stopped', 'The virtual football page is open but the extension is stopped.'],
   offline: ['Offline', 'Not connected right now.'],
   never: ['Never connected', 'Has a key but its extension has not checked in since the football service started.'],
   invalid: ['Key not accepted', 'The football service does not recognise this key (expired, revoked or mistyped).'],
@@ -113,7 +113,7 @@ export default function VirtualMonitorPage() {
 
     {overview && <>
       <section className="monitor-totals" aria-label="Summary">
-        <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with the Bet9ja virtual page open</small></article>
+        <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with the virtual football page open</small></article>
         <article><span>Members with a key</span><strong>{totals.members}</strong><small>issued licences and linked keys</small></article>
         <article><span>Bets waiting to settle</span><strong>{totals.waitingToSettle}</strong><small>placed, result not in yet</small></article>
         <article><span>Members’ total P/L</span><strong className={tone(totals.profit)}>{naira(totals.profit, true)}</strong><small>sum of each extension’s own session result</small></article>

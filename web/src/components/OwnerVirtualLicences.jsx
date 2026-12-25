@@ -37,7 +37,7 @@ export default function OwnerVirtualLicences({ users = [] }) {
     finally { setBusy(false); }
   }
   async function revoke(target) {
-    if (!window.confirm(`Revoke the virtual football licence for ${target}? Their extension stops on its next check, within a few seconds. A bet already placed still settles on Bet9ja.`)) return;
+    if (!window.confirm(`Revoke the virtual football licence for ${target}? Their extension stops on its next check, within a few seconds. A bet already placed still settles on the betting site.`)) return;
     setBusy(true); setNotice(''); setIssued(null);
     try { await apiRequest('/admin/virtual-licence', { method: 'POST', body: JSON.stringify({ action: 'revoke', email: target }) }); setNotice(`${target}: licence revoked.`); await load(); }
     catch (error) { setNotice(error.message); }

@@ -12,6 +12,7 @@ import './pick-stage.css';
 import { OptimizerCall, OptimizerRecord, useOptimizerBoard } from '../components/OptimizerCall.jsx';
 import StakeLadder, { RolloverLadder, TryStake } from '../components/StakeLadder.jsx';
 import { stakeLadder } from '../stake-ladder.js';
+import { useMemberTools } from '../member-tools.js';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const CLOCK_API = import.meta.env.VITE_CLOCK_API_URL || HISTORY_API.replace(/\/public-history(?:\?.*)?$/, '/public-clock');
@@ -108,6 +109,7 @@ function LiveMarketPick({ record, marketId }) {
 }
 
 export default function PredictionsPage() {
+  const { betting } = useMemberTools();
   const [sessionKind, setSessionKind] = useState('');
   const [accountPlan, setAccountPlan] = useState(null);
   const [previewPlan, setPreviewPlan] = useState(null);
@@ -378,7 +380,7 @@ export default function PredictionsPage() {
               ? <PredictionAnalysisPanel market={activeGame.id} name={activeGame.name} luck={optimizerRecord.luck(activeGame.id)} drawId={clock?.drawId} hasAccess={activeMarketHasAccess} signedIn={sessionKind === 'account' || sessionKind === 'admin'} />
               : <>
             {activeGame.id === 'betzeroSingle'
-              ? <><RolloverLadder luck={optimizerRecord.luck('betzeroSingle')} /><p className="pi-note">BetZero Single is played with rollover stakes, not a stake plan. Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</p></>
+              ? <><RolloverLadder luck={optimizerRecord.luck('betzeroSingle')} /><p className="pi-note">BetZero Single is played with rollover stakes, not a stake plan.{betting && <> Set it up on the <a href="automation.html#rollover">Automation page, Rollover tab</a>.</>}</p></>
               : <section className="prediction-stake-plan" aria-label={`${activeGame.name} personal stake plan`}>
               <div className="prediction-stake-plan-heading"><div><strong>Personal stake plan</strong></div>{stakePlans[activeGame.id]?.locked && <span className="stake-plan-lock-state">Locked</span>}</div>
               {sessionKind !== 'account'
@@ -404,10 +406,10 @@ export default function PredictionsPage() {
                       </form>}
               <StakeLadder market={activeGame.id} base={sessionKind !== 'account' ? tryStake : stakeDrafts[activeGame.id] && !stakePlans[activeGame.id]?.locked ? stakeDrafts[activeGame.id] : stakePlans[activeGame.id]?.baseAmount ?? 100}
                 step={stakePlans[activeGame.id]?.locked ? stakePlans[activeGame.id].step : null} profitMode={bet49ProfitMode} luck={optimizerRecord.luck(activeGame.id)} worst={activeMarketReveal ? activeMarketPrediction.marketStats?.maxLosingStreak : null} />
-              {activeGame.id === 'totalColor1' && <p className="stake-plan-disclaimer">Fixed-profit estimate at 3.80 odds, rounded up to whole naira. Both recovery modes are available in the calculator and extension settings.</p>}
+              {activeGame.id === 'totalColor1' && <p className="stake-plan-disclaimer">Fixed-profit estimate at 3.80 odds, rounded up to whole naira. Both recovery modes are available in the calculator{betting && ' and extension settings'}.</p>}
               {stakePlanError && sessionKind === 'account' && <p className="stake-plan-error" role="alert">{stakePlanError}</p>}
               {stakePlanNotice && <p className="stake-plan-notice" role="status">{stakePlanNotice}</p>}
-              {activeGame.id === 'bet49' && <label>Estimate profit mode<select value={bet49ProfitMode} onChange={e=>setBet49ProfitMode(e.target.value)}><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select><small>Preview only. Choose the execution mode separately in Automation or the extension. Accumulating mode applies to single-number predictions.</small></label>}
+              {activeGame.id === 'bet49' && <label>Estimate profit mode<select value={bet49ProfitMode} onChange={e=>setBet49ProfitMode(e.target.value)}><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select><small>Preview only.{betting && ' Choose the execution mode separately in Automation or the extension.'} Accumulating mode applies to single-number predictions.</small></label>}
               <p className="stake-plan-disclaimer">Skipped draws do not change your step. These are estimates and do not place bets.</p>
             </section>}
             <div className="prediction-card-meta">

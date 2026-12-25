@@ -29,7 +29,7 @@ function entryFromRun(run) {
         `Added automatically from your automation: ${run.bets} ${run.bets === 1 ? 'bet' : 'bets'} settled, ${run.wins} won, from ${lagosTime(run.startedAt)} to ${lagosTime(run.endedAt)}.`,
         games.length > 1 ? `Markets: ${games.join(', ')}.` : '',
         run.reason ? `Ended: ${run.reason}.` : '',
-        Number.isFinite(Number(run.endBalance)) && run.endBalance !== null ? `Bet9ja balance at the end: ${naira(run.endBalance)}.` : ''
+        Number.isFinite(Number(run.endBalance)) && run.endBalance !== null ? `Account balance at the end: ${naira(run.endBalance)}.` : ''
     ].filter(Boolean).join(' ');
     return { playedAt: Math.round(Number(run.startedAt)), market: MARKETS.includes(run.market) ? run.market : 'other',
         startCapital: money(start), endCapital: money(Math.max(0, start + profit)),

@@ -74,7 +74,7 @@ test('the website imports each finished run once, even after the member deletes 
     assert.deepEqual([entry.market, entry.startCapital, entry.endCapital, entry.profit, entry.baseStake, entry.staking, entry.maxStep, entry.bets, entry.wins, entry.source],
         ['hilo', 20000, 20800, 800, 200, 'accumulating', 3, 3, 1, 'automation']);
     assert.match(entry.note, /3 bets settled, 1 won/);
-    assert.match(entry.note, /Ended: Take profit reached\. Bet9ja balance at the end: ₦20,800\./);
+    assert.match(entry.note, /Ended: Take profit reached\. Account balance at the end: ₦20,800\./);
     journal.remove('a@x.com', entry.id);
     assert.equal(journal.importRuns('a@x.com', [run], T + 63 * MIN), 0);        // deleted stays deleted
     assert.equal(journal.importRuns('b@x.com', [run], T + 63 * MIN), 1);        // per account

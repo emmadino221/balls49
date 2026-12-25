@@ -59,7 +59,7 @@ export default function HomeHero({ draws }) {
     <div className="home-hero-row">
       <div className="home-hero-copy">
         <h1>49ja and football predictions, with every result on record</h1>
-        <p>We publish a pick for each 49ja market before the draw, then mark it won or lost. Check how we have done before you follow anything.</p>
+        <p>We publish a pick for each 49ja market before the draw, then mark it won or lost. Check how we have done before you follow anything. For educational purposes only.</p>
         <div className="home-actions">
           <a className="btn hero-btn-main" href="predictions.html">See 49ja predictions</a>
           <a className="btn hero-btn-line" href="football.html">See football predictions</a>

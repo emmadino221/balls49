@@ -56,7 +56,7 @@
 .site.site.site.cinematic-site .app-main-content .is-featured .video-words h2 { margin-top: 0; font-size: 26px; line-height: 1.2; }
 .is-featured .video-words p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
 
-.plan-row { display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: center; gap: 20px; }
+.plan-row { display: grid; grid-template-columns: 1fr 1.12fr; align-items: center; gap: 20px; }
 .plan-card { display: flex; height: 100%; flex-direction: column; padding: 28px; border-radius: 8px; background: var(--surface); }
 .site:not(.dark-theme) .plan-card:not(.is-main) { box-shadow: 0 0 0 1px var(--line); }
 .plan-card > p { margin: 0; color: var(--text-secondary); font-size: 16px; line-height: 1.5; }

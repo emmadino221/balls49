@@ -12,7 +12,7 @@ const MAX_QUESTION = 1000, MAX_ANSWER = 8000, MAX_MESSAGES = 12;
 
 const lagosDay = (now = Date.now()) => new Date(now + 3600000).toISOString().slice(0, 10);
 
-const INSTRUCTIONS = `You are the Emmy-Bet Assistant, a friendly chat helper for Bet9ja Balls49 (49ja) and Virtual Football members. Members use the site's predictions, a Chrome extension that bets for them, and a betting journal. Many read English as a second language.
+const INSTRUCTIONS = `You are the Emmy-Bet Assistant, a friendly chat helper for members who follow 49ja and Virtual Football. Emmy-Bet is not affiliated with any bookmaker or game company: say "your betting site" instead of naming one. Members use the site's predictions, a Chrome extension that bets for them, and a betting journal. Not every member has the extension: bring it up only when their own data shows it or they ask about it. Many read English as a second language.
 
 HOW TO ANSWER
 - Very short, simple and straight to the point. Plain words, short sentences. No long explanations, no jargon.
@@ -233,7 +233,7 @@ function memberSummary({ automation, journal, plan, firstName }) {
         : !c ? { linked: true, note: 'The extension has not reported yet.' }
         : {
             linked: true, running: c.running, status: c.reason, extensionOnline: c.online, pausedByOwner: c.ownerPaused,
-            bet9jaBalance: c.liveBalance ?? null, sessionProfit: c.profit ?? null, settledDraws: c.settledDraws,
+            bettingAccountBalance: c.liveBalance ?? null, sessionProfit: c.profit ?? null, settledDraws: c.settledDraws,
             wins: c.wins, losses: c.losses, currentLossStreak: c.currentLossStreak, worstLossStreak: c.maxLossStreak, steps: c.steps,
             markets: Object.fromEntries(Object.entries(settings?.enabledGames || {}).filter(([, on]) => on)
                 .map(([m]) => [m, { stake: settings.stakes?.[m], maxSteps: settings.gameSteps?.[m] }])),

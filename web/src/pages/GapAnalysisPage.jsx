@@ -7,6 +7,7 @@ import { Bars } from '../components/PredictionGraphs.jsx';
 import { GapBars, RunSkyline } from '../components/HistoryGraphs.jsx';
 import { lengthBars, runsInOrder } from '../history-graphs.js';
 import './gap-analysis.css';
+import { useMemberTools } from '../member-tools.js';
 const API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const games = [['betzero','BetZero'],['bet49','Bet49'],['betzeroSingle','BetZero Single'],['rainbow','Rainbow'],['hilo','High / Low'],['totalColor','Total Color 3-way'],['totalColor1','Winning Color'],];
 const fmt = n => n == null ? 'N/A' : Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
@@ -20,6 +21,7 @@ function Levels({ rows, selected, onSelect, wins }) {
     </button>)}</div></>;
 }
 export default function GapAnalysisPage() {
+  const { betting } = useMemberTools();
   const [market,setMarket]=useState('bet49'),[range,setRange]=useState('1000'),[view,setView]=useState('levels'),[level,setLevel]=useState(3);
   const [snapshot,setSnapshot]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
   const [autoRefresh,setAutoRefresh]=useState(false),[windowBusy,setWindowBusy]=useState(false);
@@ -104,7 +106,7 @@ export default function GapAnalysisPage() {
         <p><b>Counting.</b> With “Every {streakWord} level reached”, four {words} in a row count once at 1, 2, 3 and 4. With “Finished streaks only”, they count only at 4, when the opposite result ends the streak. Unfinished streaks are separate. The ring always uses finished streaks, so nothing is counted twice.</p>
         <p><b>Gaps.</b> The difference between draw IDs, including skipped draws. Skips neither add to nor end a streak. Missing or unresolved records break it. Streaks whose beginning is unknown are left out.</p>
         <p><b>Coverage.</b> {report.breaks} breaks in the history, {report.unresolved} unresolved or conflicting rows, and {report.boundaryRuns} cut-off streaks left out. These numbers describe the loaded draws only, not all time, and owner streak resets do not change them.</p>
-        <p><b>Automation.</b> {wins ? 'Single rollover starts on eligible predictions and uses winning-streak gaps or a manually saved draw count. A loss ends its run; collection also ends it. Other gap automation follows its own window rules. ' : ''}Automation uses up to 100 continuous gaps to set each playing window, rounded up to whole draws. {!wins && 'It plays every eligible draw and recalculates at each window end without resetting recovery. '}This page may use a different history window, so its average may differ from the live one.</p>
+        {betting && <p><b>Automation.</b> {wins ? 'Single rollover starts on eligible predictions and uses winning-streak gaps or a manually saved draw count. A loss ends its run; collection also ends it. Other gap automation follows its own window rules. ' : ''}Automation uses up to 100 continuous gaps to set each playing window, rounded up to whole draws. {!wins && 'It plays every eligible draw and recalculates at each window end without resetting recovery. '}This page may use a different history window, so its average may differ from the live one.</p>}
         <p><b>Refreshing.</b> Auto refresh runs every 10 seconds and pauses while this tab is hidden or settings are saving. Refreshing never changes settings or places bets.</p>
       </details>
     </div>

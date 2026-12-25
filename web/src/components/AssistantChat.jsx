@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE, apiRequest } from '../auth.js';
+import { useMemberTools } from '../member-tools.js';
 import './assistant-chat.css';
 
 // Member AI assistant: a chat panel on every page for signed-in members the owner has turned it on
@@ -171,6 +172,7 @@ function Answer({ text }) {
 }
 
 export default function AssistantChat({ session }) {
+  const { betting } = useMemberTools();
   const signedIn = Boolean(session.user || session.admin);
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
@@ -408,7 +410,7 @@ export default function AssistantChat({ session }) {
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
           <p>👋 Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
-          <div className="assistant-starters">{STARTERS.map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
+          <div className="assistant-starters">{STARTERS.filter(([, text]) => betting || !/automation/.test(text)).map(([icon, starter]) => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}><span aria-hidden="true">{icon}</span>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
           if (message.role === 'ftip') return <FootballTipCard key={i} football={message.football} />;

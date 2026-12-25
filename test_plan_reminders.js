@@ -104,15 +104,18 @@ globalThis.fetch = async (url, o) => { require('fs').appendFileSync(${JSON.strin
     const owner = (await call('/admin/session', { key: KEY })).cookie;
     assert.equal((await call('/admin/approve', { email, tier: 'premium', games: ['hilo'], months: 1 }, owner)).status, 200);
     assert.deepEqual((await call('/auth/me', null, cookie)).body.account.endingSoon, []);
+    assert.deepEqual((await call('/auth/me', null, cookie)).body.account.tools, { betting: false, virtual: false }, 'no links to tools the member does not have');
     // Two days left: move the saved end date.
     const db = new DatabaseSync(path.join(dir, 'site.sqlite'));
     const noon = Math.floor(Date.now() / DAY) * DAY + 11 * HOUR;
     const saved = JSON.parse(db.prepare('SELECT user_json FROM site_users WHERE email=?').get(email).user_json);
     saved.expiresAt = saved.plan.expiresAt = noon + 2 * DAY;
+    db.prepare('INSERT INTO site_automation_links VALUES (?,?,?)').run(email, 'c1', 'x');
+    db.prepare('INSERT INTO site_virtual_automation_links VALUES (?,?,?,?)').run(email, 'h1', 'x', Date.now());
     db.prepare('UPDATE site_users SET user_json=? WHERE email=?').run(JSON.stringify(saved), email); db.close();
 
     const me = (await call('/auth/me', null, cookie)).body.account;
-    assert.deepEqual(me.endingSoon.map(item => [item.kind, item.name, item.when]), [['plan', 'Premium plan', 'in 2 days']]); assert.equal(me.planReminders, true);
+    assert.deepEqual(me.endingSoon.map(item => [item.kind, item.name, item.when]), [['plan', 'Premium plan', 'in 2 days']]); assert.equal(me.planReminders, true); assert.deepEqual(me.tools, { betting: true, virtual: true });
     for (const who of ['', cookie]) { assert.equal((await call('/admin/plan-reminders', null, who)).status, 401); assert.equal((await call('/admin/plan-reminders', { on: true }, who)).status, 401); }
     for (const who of ['', owner]) assert.equal((await call('/account/plan-reminders', { on: false }, who)).status, 401);
     assert.equal((await call('/admin/plan-reminders', { on: 'yes' }, owner)).status, 400);

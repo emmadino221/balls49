@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { ECONOMICS, planRows } from '../plan-pictures.js';
 import { GameTabs } from './PageBand.jsx';
 import PlanPictures from './PlanPictures.jsx';
+import { useMemberTools } from '../member-tools.js';
 
 const money = n => `NGN ${n.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const rate = n => n == null ? '--' : `${n}%`;
 
 export default function GameplayPlan({ markets, game, onGameChange, base, onBaseChange, automationWindow, automationDisabled }) {
+  const { betting } = useMemberTools();
   const [bet49ProfitMode, setBet49ProfitMode] = useState('fixed'), [pictures, setPictures] = useState(false);
   const market = markets.find(m => m.key === game);
   if (!market) return null;
@@ -44,9 +46,9 @@ export default function GameplayPlan({ markets, game, onGameChange, base, onBase
     </div>
     {hasRule && <div>
       <details className="cp-more"><summary>Why this plan?</summary><p>{plan.reason}</p><p>Older results: {plan.training.wins} wins / {plan.training.losses} losses ({rate(plan.training.winRate)}). Newer results: {plan.validation.wins} wins / {plan.validation.losses} losses ({rate(plan.validation.winRate)}). Playing every eligible pick on newer results: {rate(plan.baseline.winRate)}.</p><p>Worst played losing run: {worst}, including losses across pauses. Current observed run in this window: {market.currentLosses}. This is not your personal betting state or a live entry signal.</p><p>Rules are ranked by older-sample win rate, then shorter losing runs, then sample size. This compares results, not profit.</p></details>
-      <details className="cp-more"><summary>How the amounts work</summary><p>The table uses {game === 'bet49' && bet49ProfitMode === 'accumulating' ? 'an accumulating base-profit target (base profit times attempt)' : 'a fixed base-profit target'} and one winning selection at {economics ? economics[0].toFixed(2) : "variable"} odds. It shows the historical played-loss run plus one attempt, capped at 12. It does not use your capital or personal loss budget.</p><p>Every row assumes earlier played attempts lost. Pauses and unplayed wins do not reset recovery. Skipped draws do not count as losses. Later stakes round up to whole naira. Fees, payout limits, partial bets and rollover modes are not included. These amounts do not change your extension settings.</p></details>
+      <details className="cp-more"><summary>How the amounts work</summary><p>The table uses {game === 'bet49' && bet49ProfitMode === 'accumulating' ? 'an accumulating base-profit target (base profit times attempt)' : 'a fixed base-profit target'} and one winning selection at {economics ? economics[0].toFixed(2) : "variable"} odds. It shows the historical played-loss run plus one attempt, capped at 12. It does not use your capital or personal loss budget.</p><p>Every row assumes earlier played attempts lost. Pauses and unplayed wins do not reset recovery. Skipped draws do not count as losses. Later stakes round up to whole naira. Fees, payout limits, partial bets and rollover modes are not included.{betting && ' These amounts do not change your extension settings.'}</p></details>
     </div>}
-    {automationWindow && <div className="cp-panel plan-transfer"><h2>Use this plan with your extension</h2><p><a href="automation.html">Choose multiple plans or calculate stakes from capital</a></p>{supported && !automationDisabled && Number.isSafeInteger(Number(base)) && Number(base)>=50 && Number(base)<=50000 ? <a className="btn btn-primary" href={`automation.html?suggestion=${encodeURIComponent(game)}&base=${Number(base)}&window=${automationWindow}&bet49ProfitMode=${bet49ProfitMode}`}>Preview automation setup</a> : <p>A supported plan, fresh history and a whole-naira base stake from 50 to 50,000 are needed to transfer settings.</p>}<p>Requires your linked extension access. On Automation, select multiple eligible plans or enter capital to calculate stakes. Preview and save while stopped.</p></div>}
+    {betting && automationWindow && <div className="cp-panel plan-transfer"><h2>Use this plan with your extension</h2><p><a href="automation.html">Choose multiple plans or calculate stakes from capital</a></p>{supported && !automationDisabled && Number.isSafeInteger(Number(base)) && Number(base)>=50 && Number(base)<=50000 ? <a className="btn btn-primary" href={`automation.html?suggestion=${encodeURIComponent(game)}&base=${Number(base)}&window=${automationWindow}&bet49ProfitMode=${bet49ProfitMode}`}>Preview automation setup</a> : <p>A supported plan, fresh history and a whole-naira base stake from 50 to 50,000 are needed to transfer settings.</p>}<p>Requires your linked extension access. On Automation, select multiple eligible plans or enter capital to calculate stakes. Preview and save while stopped.</p></div>}
     <p className="cp-note">Past results do not guarantee future wins. No bets or settings are changed here.</p>
   </section>;
 }

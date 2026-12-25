@@ -12,7 +12,7 @@ const aliases = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', 
 const fail = message => Object.assign(new Error(message), { status: 409 });
 function state(s) { return s.automationControl ||= { controller: 'extension', revision: 0, executorAt: 0, executorToken: '' }; }
 function stop(s, reason = 'Stopped by user') { s.stats.isHalted = true; s.stats.haltReason = reason; if (!s.betExecutionClaim) s.pendingBetPayload = null; s.failedBetRecovery = null; }
-function guard(s) { const c = state(s); if (c.controller === 'website' && !s.stats.isHalted && Date.now() - c.executorAt > 15000) stop(s, 'Extension connection expired. Reconnect Bet9ja, then start again.'); }
+function guard(s) { const c = state(s); if (c.controller === 'website' && !s.stats.isHalted && Date.now() - c.executorAt > 15000) stop(s, 'Extension connection expired. Reconnect your betting site, then start again.'); }
 function heartbeat(s, token, runtimeStartedAt = null) {
  const c = state(s), now = Date.now();
  if (/^[a-f0-9]{32}$/.test(token) && (!c.executorToken || c.executorToken === token || now - c.executorAt > 15000)) {
@@ -133,7 +133,7 @@ function command(s, cfg, busy, records = []) {
   strategy.install(s, plan); c.revision++;
   return { done: true };
  }
- if (action === 'start') { require('./owner-hold').assertCanStart(s); if (s.config.suggestionStrategy?.needsReview) throw fail('Review and reapply the strategy after resetting execution.'); if (Date.now() - c.executorAt > 10000) throw fail('Open Bet9ja with the updated extension connected first.'); if (s.betExecutionClaim || s.lastBetDetails) throw fail('Wait for the placed bet to settle.'); if (!rollover.enabled(s) && !Object.keys(aliases).some(k => s.config.enabledGames[k] && s.config.initialStakes[k] > 0)) throw fail('Enable a game or the rollover and save a stake first.'); c.revision++; return { config: { running: true } }; }
+ if (action === 'start') { require('./owner-hold').assertCanStart(s); if (s.config.suggestionStrategy?.needsReview) throw fail('Review and reapply the strategy after resetting execution.'); if (Date.now() - c.executorAt > 10000) throw fail('Open your betting site with the updated extension connected first.'); if (s.betExecutionClaim || s.lastBetDetails) throw fail('Wait for the placed bet to settle.'); if (!rollover.enabled(s) && !Object.keys(aliases).some(k => s.config.enabledGames[k] && s.config.initialStakes[k] > 0)) throw fail('Enable a game or the rollover and save a stake first.'); c.revision++; return { config: { running: true } }; }
  // Saving needs automation stopped and no placed bet still waiting to settle. A game partway
  // through a recovery (step 2 and up) does not block it: that can only finish by playing, so
  // blocking it meant settings could never be saved without resetting. Progression is kept.

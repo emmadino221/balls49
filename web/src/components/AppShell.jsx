@@ -5,6 +5,7 @@ import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
 import AssistantChat from './AssistantChat.jsx';
 import PlanEnding from './PlanEnding.jsx';
+import { MemberTools, toolsOf } from '../member-tools.js';
 import './app-shell.css';
 
 export default function AppShell({ page, session, darkMode, onToggleTheme, onSignOut, children }) {
@@ -24,7 +25,7 @@ export default function AppShell({ page, session, darkMode, onToggleTheme, onSig
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [moreOpen]);
 
-  return <div className="app-shell">
+  return <MemberTools.Provider value={toolsOf(session)}><div className="app-shell">
     <SiteHeader page={page} session={session} darkMode={darkMode} onToggleTheme={onToggleTheme} onSignOut={onSignOut} />
     <PlanEnding items={session.user?.endingSoon} />
     <div className="app-main-content" id="main-content">{children}</div>
@@ -32,5 +33,5 @@ export default function AppShell({ page, session, darkMode, onToggleTheme, onSig
     <AssistantChat session={session} />
     <MobileNavigation page={page} session={session} moreOpen={moreOpen}
       onToggleMore={() => setMoreOpen(value => !value)} onCloseMore={() => setMoreOpen(false)} onSignOut={onSignOut} />
-  </div>;
+  </div></MemberTools.Provider>;
 }
