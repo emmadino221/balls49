@@ -273,7 +273,6 @@ const predictionWatchdog = (() => {
 })();
 const SITE_SERVE_WEB = process.env.SITE_SERVE_WEB === 'true';
 if (SITE_SERVE_WEB && !SITE_PUBLIC_MODE) throw new Error('SITE_SERVE_WEB requires SITE_PUBLIC_MODE=true.');
-const serveWebsite = SITE_SERVE_WEB ? createSiteStaticHandler(path.join(__dirname, 'web', 'dist')) : null;
 const PORT = Number.parseInt(process.env.PORT || '3001', 10) || 3001;
 const PREDICTION_INGEST_URL = process.env.PREDICTION_INGEST_URL || '';
 const PREDICTION_INGEST_SECRET = process.env.PREDICTION_INGEST_SECRET || '';
@@ -315,6 +314,7 @@ const SITE_ALLOWED_ORIGINS = new Set((process.env.SITE_ALLOWED_ORIGINS || (SITE_
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const SITE_EMAIL_FROM = process.env.SITE_EMAIL_FROM || '';
 const SITE_PUBLIC_URL = process.env.SITE_PUBLIC_URL || [...SITE_ALLOWED_ORIGINS][0] || 'http://localhost:5173';
+const serveWebsite = SITE_SERVE_WEB ? createSiteStaticHandler(path.join(__dirname, 'web', 'dist'), SITE_PUBLIC_URL) : null;
 let parsedSitePublicUrl;
 try {
     parsedSitePublicUrl = new URL(SITE_PUBLIC_URL);
