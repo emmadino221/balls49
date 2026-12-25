@@ -7,16 +7,22 @@ import './streak-odds.css';
 const whole = value => Math.round(value < 1000 ? value : Number(value.toPrecision(3))).toLocaleString('en-GB');
 const sizeOf = count => (count <= 12 ? 'l' : count <= 24 ? 'm' : count <= 48 ? 's' : 'xs');
 
-const dayName = day => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-
-function useRealStreaks() {
-  const [real, setReal] = useState(null);
+// Each game's longest losing streak in today's draws so far (Nigeria time), the same as on the results page.
+function useToday() {
+  const [today, setToday] = useState(null);
   useEffect(() => {
-    let active = true;
-    apiRequest('/public-daily-streaks').then(body => { if (active) setReal(body); }).catch(() => {});
-    return () => { active = false; };
+    let active = true, timer;
+    async function load() {
+      try {
+        const body = await apiRequest('/public-history?limit=1&offset=0&range=all');
+        if (active) setToday(body.streakDrawCount ? body.worstLosingStreaks : null);
+      } catch { /* keep the last figures */ }
+      finally { if (active) timer = setTimeout(load, 30000); }
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
   }, []);
-  return real;
+  return today;
 }
 
 // How long a losing streak can get in each 49ja game, and how often it comes.
@@ -25,9 +31,9 @@ export default function StreakOdds() {
   const [id, setId] = useState('betzero');
   const game = GAMES.find(item => item.id === id), { win, name } = game;
   const [losses, setLosses] = useState(() => expected(win, 1));
-  const real = useRealStreaks(), last = real?.selected, lastLosses = last?.markets?.[id]?.worstLosses, worst = real?.worst?.markets?.[id];
+  const today = useToday()?.[id];
   const marks = PERIODS.map(([label, days]) => ({ label, count: expected(win, days) }));
-  const longest = marks.at(-1).count, most = Math.max(longest + 1, worst?.losses || 0), jump = Math.ceil(most / 15);
+  const longest = marks.at(-1).count, most = longest + 1, jump = Math.ceil(most / 15);
   const rows = Array.from({ length: Math.floor(most / jump) }, (_, i) => (i + 1) * jump);
   const often = howOften(daysBetween(win, losses));
   const choose = next => { setId(next.id); setLosses(expected(next.win, 1)); };
@@ -53,9 +59,7 @@ export default function StreakOdds() {
       <div ref={marksRef} className={`so-marks${marksSeen ? ' is-seen' : ''}`}>{marks.map(({ label, count }, i) => <button type="button" key={label} aria-pressed={count === losses} aria-label={`${label}: ${count} losses in a row`} onClick={() => setLosses(Math.max(1, count))}>
         <span className="so-column"><b>{count}</b><i style={{ '--share': count / longest, '--turn': i }} /></span><span>{label}</span></button>)}</div>
 
-      {Number.isInteger(lastLosses) && <dl className="so-real">
-        <div><dt>Our longest {name} losing streak on {dayName(last.day)}</dt><dd>{lastLosses} in a row</dd></div>
-        {worst && <div><dt>Our longest since {dayName(real.worst.from)}, on {dayName(worst.day)}</dt><dd>{worst.losses} in a row</dd></div>}</dl>}
+      {Number.isInteger(today) && <dl className="so-real"><dt>Our longest {name} losing streak so far today</dt><dd>{today ? `${today} in a row` : 'No losses yet'}</dd></dl>}
       <details><summary>See the {name} table</summary>
         <table><thead><tr><th scope="col">Losses in a row</th><th scope="col">Chance</th><th scope="col">How often</th></tr></thead>
           <tbody>{rows.map(n => <tr key={n}><th scope="row">{n}</th><td>1 in {n === 1 || oneIn(win, n) < 10 ? oneIn(win, n).toFixed(1) : whole(oneIn(win, n))}</td><td>{howOften(daysBetween(win, n))}</td></tr>)}</tbody></table>

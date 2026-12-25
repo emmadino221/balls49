@@ -36,15 +36,3 @@ test('how often reads plainly', async () => {
         [6.2, 'about every 6 days'], [14, 'about every 2 weeks'], [35, 'about every 5 weeks'], [91, 'about every 3 months'], [496, 'about every 16 months'], [730, 'about every 2 years']];
     for (const [days, text] of said) assert.equal(howOften(days), text);
 });
-
-test('the longest real streak is found over every finished day', () => {
-    const { DatabaseSync } = require('node:sqlite');
-    const archive = require('./daily-streak-archive').createDailyStreakArchive(new DatabaseSync(':memory:'), ['betzero']);
-    assert.deepEqual(archive.worst(), { from: null, markets: {} });
-    const now = Date.now(), DAY = 86400000;
-    const add = (ago, first, results) => archive.recordMany(results.split('').map((r, i) => ({ drawId: String(first + i),
-        settledAt: new Date(now - ago * DAY).toISOString(), result: { betzero: r === 'W' ? 'WIN' : 'LOSS' } })));
-    add(3, 100, 'LLWL'); add(2, 200, 'WLLLLW'); add(1, 300, 'LLLL'); add(0, 400, 'LLLLLLLL');   // today is not finished
-    const day = ago => new Date(now - ago * DAY + 3600000).toISOString().slice(0, 10);
-    assert.deepEqual(archive.worst(), { from: day(3), markets: { betzero: { losses: 4, day: day(1) } } });
-});

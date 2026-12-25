@@ -53,13 +53,6 @@ function createDailyStreakArchive(db, keys, optional = []) {
         closeBefore(time) { db.prepare('UPDATE daily_streak_archive SET outcomes_json = NULL WHERE day < ?').run(nigeriaDay(time)); },
         dates() { return list.all().map(row => row.day).filter(day => day < nigeriaDay(Date.now())); },
         read(day) { const row = get.get(day); return row ? JSON.parse(row.summary_json) : null; },
-        // Each market's longest losing streak inside one finished day, over every day kept.
-        worst() {
-            const days = list.all().filter(row => row.day < nigeriaDay(Date.now())), markets = {};
-            for (const row of days) for (const [key, { worstLosses }] of Object.entries(JSON.parse(row.summary_json).markets))
-                if (!(markets[key]?.losses >= worstLosses)) markets[key] = { losses: worstLosses, day: row.day };
-            return { from: days.at(-1)?.day || null, markets };
-        },
         batch() {
             const rows = list.all();
             if (cursor >= rows.length) cursor = 0;

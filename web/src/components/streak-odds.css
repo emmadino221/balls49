@@ -51,7 +51,7 @@
 .so-marks [aria-pressed='true'] :is(.so-column i) { background: #ffd23f; }
 .site.site .so-marks [aria-pressed='true'] { color: #ffd23f; }
 
-.so-real { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px 32px; margin: 26px 0 0; padding: 16px 20px; border-radius: 6px; background: rgba(0, 0, 0, .24); }
+.so-real { margin: 26px 0 0; padding: 16px 20px; border-radius: 6px; background: rgba(0, 0, 0, .24); }
 .so-real dt { color: #dcebe2; font-size: 15px; line-height: 1.4; }
 .so-real dd { margin: 2px 0 0; color: #fff; font-size: 24px; font-weight: 700; }
 .streak-band details { margin-top: 14px; }

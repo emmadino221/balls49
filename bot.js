@@ -5300,7 +5300,7 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/public-daily-streaks' && req.method === 'GET') {
         const dates = dailyStreakArchive.dates();
         const day = parsedUrl.searchParams.get('day') || dates[0];
-        return sendJson(res, 200, { dates, selected: dates.includes(day) ? dailyStreakArchive.read(day) : null, worst: dailyStreakArchive.worst() });
+        return sendJson(res, 200, { dates, selected: dates.includes(day) ? dailyStreakArchive.read(day) : null });
     }
 
     // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].
