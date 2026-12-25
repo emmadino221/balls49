@@ -4,6 +4,8 @@ import { bestPick } from '../football-picks.js';
 import { postText } from '../pick-post.js';
 import { createVideoFile, drawFrame, drawThumbnail, FORMATS, prepareVideo, THUMBNAILS, timeline } from '../pick-video.js';
 import { mixSoundtrack, readAloud, stopVoice, voiceLines, VOICES } from '../pick-sound.js';
+import { loadPresenter } from '../pick-presenter.js';
+import { mouthTrack, previewTrack } from '../pick-speech.js';
 import './pick-videos.css';
 import PageBand from '../components/PageBand.jsx';
 import SignInPanel from '../components/SignInPanel.jsx';
@@ -40,9 +42,9 @@ async function loadPicks() {
 }
 
 // The thumbnail, title and description for a video. The words can be changed before they are copied.
-function PostKit({ video, prepared, format, fileName }) {
+function PostKit({ video, prepared, format, fileName, presenter }) {
   const [lead, setLead] = useState(0), [copied, setCopied] = useState(''), [error, setError] = useState('');
-  const [post, setPost] = useState(() => postText(video));
+  const [post, setPost] = useState(() => postText({ ...video, presenter }));
   const canvas = useRef(null);
   useEffect(() => { if (prepared && canvas.current) drawThumbnail(canvas.current.getContext('2d'), format, prepared, lead); }, [prepared, format, lead]);
   function change(fields) { setPost({ ...post, ...fields }); setCopied(''); }
@@ -63,8 +65,8 @@ function PostKit({ video, prepared, format, fileName }) {
     <div className={`pick-post-layout is-${format}`}>
       <div className="pick-post-picture">
         <canvas ref={canvas} {...THUMBNAILS[format]} role="img" aria-label={`Thumbnail: ${video.title}, ${video.matches[lead].home} and ${video.matches[lead].away}`} />
-        {video.matches.length > 1 && <><label htmlFor="post-match">Match on the thumbnail</label>
-          <select id="post-match" value={lead} onChange={event => { const index = Number(event.target.value); setLead(index); change({ title: postText(video, index).title }); }}>{video.matches.map((m, i) => <option key={m.id || i} value={i}>{m.home} v {m.away}</option>)}</select></>}
+        {video.matches.length > 1 && <><label htmlFor="post-match">{presenter ? 'First match on the thumbnail' : 'Match on the thumbnail'}</label>
+          <select id="post-match" value={lead} onChange={event => { const index = Number(event.target.value); setLead(index); change({ title: postText({ ...video, presenter }, index).title }); }}>{video.matches.map((m, i) => <option key={m.id || i} value={i}>{m.home} v {m.away}</option>)}</select></>}
         <button type="button" className="btn btn-primary" disabled={!prepared} onClick={download}>Download thumbnail</button>
       </div>
       <div className="pick-post-words">
@@ -84,8 +86,9 @@ function PostKit({ video, prepared, format, fileName }) {
 export default function PickVideosPage() {
   const [state, setState] = useState({ loading: true });
   const [chosen, setChosen] = useState(''), [format, setFormat] = useState('vertical');
+  const [presenter, setPresenter] = useState(true), [images, setImages] = useState(null);
   const [voice, setVoice] = useState('bryce'), [music, setMusic] = useState(true), [step, setStep] = useState('');
-  const [prepared, setPrepared] = useState(null), [progress, setProgress] = useState(null), [file, setFile] = useState(null), [error, setError] = useState('');
+  const [ready, setReady] = useState(null), [progress, setProgress] = useState(null), [file, setFile] = useState(null), [error, setError] = useState('');
   const canvas = useRef(null), cancelled = useRef(false), stopWaiting = useRef(() => {});
 
   useEffect(() => {
@@ -103,24 +106,29 @@ export default function PickVideosPage() {
   useEffect(() => {
     if (!video) return undefined;
     let active = true;
-    setPrepared(null); setFile(null); setError('');
-    prepareVideo(video, API_BASE).then(ready => { if (active) setPrepared(ready); });
+    setReady(null); setFile(null); setError('');
+    prepareVideo(video, API_BASE).then(done => { if (active) setReady(done); }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [video]);
-  useEffect(() => { setFile(null); }, [voice, music]);
+  useEffect(() => {
+    if (!presenter || images || !video) return;
+    loadPresenter().then(setImages).catch(e => { setError(e.message); setPresenter(false); });
+  }, [presenter, images, video]);
+  const prepared = useMemo(() => ready && (!presenter || images) ? { ...ready, presenter: presenter ? images : null } : null, [ready, presenter, images]);
+  useEffect(() => { setFile(null); }, [voice, music, presenter]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
   // The preview plays on a loop until the video is being made.
   const making = progress !== null;
   useEffect(() => {
     if (!prepared || making || file || !canvas.current) return undefined;
-    const ctx = canvas.current.getContext('2d'), { scenes, total } = timeline(format, prepared.matches.length), start = performance.now();
+    const ctx = canvas.current.getContext('2d'), { scenes, total } = timeline(format, prepared.matches.length), track = voice ? previewTrack(scenes, total) : null, start = performance.now();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { drawFrame(ctx, format, 4.5, prepared, scenes); return undefined; }
     let frame;
-    const draw = now => { drawFrame(ctx, format, Math.max(0, now - start) / 1000 % total, prepared, scenes); frame = requestAnimationFrame(draw); };
+    const draw = now => { drawFrame(ctx, format, Math.max(0, now - start) / 1000 % total, prepared, scenes, track); frame = requestAnimationFrame(draw); };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [prepared, making, format, file]);
+  }, [prepared, making, format, file, voice]);
 
   async function make() {
     cancelled.current = false; setError(''); setProgress(0); setFile(null);
@@ -133,6 +141,7 @@ export default function PickVideosPage() {
         if (!clips) return;
       }
       const plan = timeline(format, prepared.matches.length, clips);
+      plan.track = mouthTrack(plan.clips, plan.total);
       setStep('Mixing the sound'); setProgress(0);
       const sound = voice || music ? await mixSoundtrack({ total: plan.total, drop: plan.scenes[1].start, clips: plan.clips, music }) : null;
       setStep('Making the video');
@@ -155,6 +164,7 @@ export default function PickVideosPage() {
         <select id="video-picks" value={chosen} disabled={making} onChange={event => setChosen(event.target.value)}>{state.sets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         <span id="video-shape">Shape</span>
         <div className="pick-videos-shapes" role="group" aria-labelledby="video-shape">{Object.entries(FORMATS).map(([id, item]) => <button type="button" key={id} aria-pressed={format === id} disabled={making} onClick={() => setFormat(id)}><strong>{item.label}</strong><small>{item.use}</small></button>)}</div>
+        <label className="pick-videos-music"><input type="checkbox" checked={presenter} disabled={making} onChange={event => setPresenter(event.target.checked)} /> Presenter who talks and points</label>
         <label htmlFor="video-voice">Voice</label>
         <select id="video-voice" value={voice} disabled={making} onChange={event => setVoice(event.target.value)}>{Object.entries(VOICES).map(([id, name]) => <option key={id} value={id}>{name} (male)</option>)}<option value="">No voice</option></select>
         <label className="pick-videos-music"><input type="checkbox" checked={music} disabled={making} onChange={event => setMusic(event.target.checked)} /> Background music</label>
@@ -163,13 +173,14 @@ export default function PickVideosPage() {
             <button type="button" className="btn btn-secondary" onClick={() => { cancelled.current = true; stopVoice(); stopWaiting.current(); }}>Cancel</button></div>
           : <button type="button" className={`btn ${file ? 'btn-secondary' : 'btn-primary'}`} disabled={!prepared} onClick={make}>{file ? 'Make it again' : 'Make video'}</button>}
         {file && <a className="btn btn-primary" href={file.url} download={file.name}>Download video ({(file.size / 1048576).toFixed(1)} MB)</a>}
+        {file && presenter && <p className="resource-note">The presenter is made with AI. When you post, tick the box that says so: “Altered content” on YouTube, “AI-generated content” on TikTok.</p>}
         {error && <p role="alert">{error}</p>}
         <p className="resource-note">The first video with a voice downloads it (about 60 MB). The music is made here, so nobody else owns it.</p>
       </section>
       <div className={`pick-videos-preview is-${format}`}>{file ? <video src={file.url} controls playsInline aria-label={`Finished video: ${video.title}`} />
         : <canvas ref={canvas} width={FORMATS[format].width} height={FORMATS[format].height} role="img" aria-label={`Preview: ${video.title}`} />}</div>
     </div>}
-    {video && <PostKit key={`${chosen}-${format}`} video={video} prepared={prepared} format={format} fileName={`emmy-bet-${chosen}-${format}`} />}
+    {video && <PostKit key={`${chosen}-${format}-${presenter}`} presenter={presenter} video={video} prepared={prepared} format={format} fileName={`emmy-bet-${chosen}-${format}`} />}
   </div>
   </main>;
 }

@@ -47,7 +47,7 @@ stays in the database, and an open list that was deleted is not published again.
 `pick-videos.html` (Owner menu) makes an MP4 in the browser from a day's surest
 picks or a combination of up to 10 matches: 1080x1920 for TikTok, Reels and
 Shorts, 1920x1080 for YouTube. `web/src/pick-video.js` draws the frames and
-`mediabunny` writes the file. It needs Chrome or Edge. Videos have no sound.
+`mediabunny` writes the file. It needs Chrome or Edge. The sound is described below.
 Club badges come through `GET /public-crest?id=`, which only serves teams in the
 loaded fixtures.
 
@@ -65,3 +65,17 @@ loaded fixtures.
 - The Pick videos page also makes a thumbnail (1280x720 for YouTube, 1080x1920 as a cover for vertical videos), a title and a description for the chosen picks.
 - The owner chooses which match is on the thumbnail and can change the words before copying them. Nothing is posted automatically.
 - The words come from `web/src/pick-post.js`: dates are written out in full, titles stay within YouTube's 100 characters, and every description has the 18+ line.
+
+## The presenter
+
+- A presenter talks in the pick videos and points when each pick appears. It is on by default and can be turned off on the page. He is not a real person: his pictures were made with AI once and are part of the site, so new videos cost nothing.
+- The pictures are in `web/src/assets/presenter/`. They line up exactly, so `web/src/pick-presenter.js` lays the mouth and eyes over the body. To change the presenter, every picture has to come from the same base picture.
+- `web/src/pick-speech.js` picks one of four mouth shapes from the loudness and pitch of the recorded voice. The preview has no voice yet and uses a fixed pattern.
+- With the presenter on, the thumbnail shows him with up to six picks, the club badges and the title. With him off, it is the single-match design.
+- YouTube and TikTok ask for realistic AI people to be labelled. The page reminds the owner after a video is made, and the last scene and the description say it too.
+
+## The look of the videos
+
+- The scenes play in a floodlit stadium at night. `web/src/pick-stage.js` draws it from two pictures per shape in `web/src/assets/stadium/` (one sharp, one out of focus) and adds the camera move, light beams, haze, dust and the sweep of light between scenes. The stadium was made with AI and is not a real ground.
+- Everything depends only on the time, so the preview and the saved video match.
+- The presenter's pictures are lit to suit the stadium. `surprised.webp` is for the thumbnail and keeps its white outline.

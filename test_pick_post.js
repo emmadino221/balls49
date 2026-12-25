@@ -28,3 +28,9 @@ test('a title never passes the 100 characters YouTube allows', async () => {
     const long = 'Borussia Mönchengladbach United Football Club';
     assert.equal(postText({ matches: [match(long, long, '2026-12-26T12:00:00Z')], site }).title, 'Football predictions, Saturday 26 December');
 });
+test('the description says when the presenter is made with AI', async () => {
+    const { postText } = await load();
+    const matches = [match('A', 'B', '2026-12-26T12:00:00Z')];
+    assert.match(postText({ matches, site, presenter: true }).description, /presenter in this video is made with AI/);
+    assert.doesNotMatch(postText({ matches, site }).description, /AI/);
+});

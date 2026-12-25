@@ -11,7 +11,7 @@ function dates(matches) {
   return longDay(first) === longDay(last) ? longDay(first) : `${shortDay(first)} to ${shortDay(last)}`;
 }
 
-export function postText({ matches, combination, site }, lead = 0) {
+export function postText({ matches, combination, site, presenter }, lead = 0) {
   const count = matches.length, when = dates(matches), main = matches[lead] || matches[0], others = count - 1;
   const start = combination ? `${count}-match football combination, ${when}` : `Football predictions, ${when}`;
   const withMatch = `${start}: ${main.home} v ${main.away}${others ? ` and ${others} more` : ''}`;
@@ -27,6 +27,7 @@ export function postText({ matches, combination, site }, lead = 0) {
       zone && `Kick-off times are in ${zone}.`,
       `See every pick and result, wins and losses: https://${site}/football.html`,
       '18+ only. These are estimates, not guarantees. Bet only what you can afford to lose.',
+      presenter && 'The presenter in this video is made with AI.',
       ['FootballPredictions', 'FootballTips', ...leagues.map(name => LEAGUE_TAGS[name]).filter(Boolean)].slice(0, 5).map(tag => `#${tag}`).join(' '),
     ].filter(Boolean).join('\n\n'),
   };
