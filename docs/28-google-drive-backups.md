@@ -2,6 +2,11 @@
 
 > **Documentation status ? 15 November 2026:** Implementation-stage deployment statements below are historical. Check current timer/journal evidence for live status. This review does not establish full restore readiness or backup coverage of the separate virtual-football database/models. See [Current architecture](00-current-architecture.md).
 
+> **Update, 25 December 2026:** the backups of 15, 19, 20, 22 and 24 December failed with "SQLite
+> backup exceeded three minutes". The copy went a few pages at a time and started again whenever a
+> live service wrote to the database. It now copies in one step, like `deploy/backup-site.py`.
+> Test: `python test_backup_vps.py`.
+
 ## Current status
 
 The operator configured `gdrive` with `drive.file` and `gdrive_backup` with

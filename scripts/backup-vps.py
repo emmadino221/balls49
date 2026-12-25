@@ -70,6 +70,23 @@ STATE_NAMES = (
 )
 
 
+def copy_database(database, snapshot):
+    """Copy a live SQLite database in one step, then check the copy.
+
+    One step reads a single WAL snapshot: the services keep writing and cannot disturb it.
+    Copying a few pages at a time restarts from the first page whenever a service writes
+    in between, so on a busy night it never finished (5 of 14 nights in December 2026).
+    """
+    source = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)
+    target = sqlite3.connect(snapshot)
+    try:
+        source.backup(target, pages=-1)
+        return target.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+    finally:
+        target.close()
+        source.close()
+
+
 def service_env(service):
     pid = subprocess.check_output(
         ['systemctl', 'show', service, '--property=MainPID', '--value'], text=True).strip()
@@ -155,15 +172,8 @@ def main():
                 if len(key_before) != 32:
                     raise RuntimeError(f'Invalid vault key length for {label}')
                 snapshot = stage / f'{label}.sqlite'
-                deadline = time.monotonic() + 180
-                def progress(status, remaining, total):
-                    if time.monotonic() > deadline:
-                        raise RuntimeError('SQLite backup exceeded three minutes')
-                with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as source:
-                    with sqlite3.connect(snapshot) as target:
-                        source.backup(target, pages=256, progress=progress)
-                        if target.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
-                            raise RuntimeError(f'Integrity check failed for {label}')
+                if not copy_database(database, snapshot):
+                    raise RuntimeError(f'Integrity check failed for {label}')
                 if key.read_bytes() != key_before:
                     raise RuntimeError('Vault key changed during backup; retry')
                 add_bytes(database, snapshot.read_bytes())
