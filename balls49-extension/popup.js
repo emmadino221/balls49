@@ -312,6 +312,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         return [key, { on: document.getElementById(`${kind}-follow-${key}`)?.checked === true, wins: count(`${kind}-follow-wins`), losses: count(`${kind}-follow-losses`) }];
     }));
     const winFollow = followSettings('win'), lossFollow = followSettings('loss');
+    for (const key of Object.keys(lossFollow)) lossFollow[key].stop = Math.min(50, Math.max(0, parseInt(document.getElementById(`loss-follow-stop-${key}`)?.value, 10) || 0));
     const tipFollowValue = document.getElementById('tip-follow')?.value;
     const tipFollow = ['chosen', 'all', 'wait'].includes(tipFollowValue) ? tipFollowValue : 'off';
     const tipPause = document.getElementById('tip-pause')?.checked === true;
@@ -422,6 +423,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
                 .find(([, sent, kept]) => Object.entries(sent).some(([key, v]) => v.on && kept?.[key]?.on !== true));
             if (ignored) {
                 setFeedback(`Saved, but the bot is not updated yet and ignores ${ignored[0]}: it will bet without waiting. Stop automation until the server is updated.`, false);
+                btn.textContent = originalText;
+                return;
+            }
+            // Extension 3.6's bot follows losses but does not stop again after more of them.
+            if (Object.entries(lossFollow).some(([key, v]) => v.on && v.stop > 0 && result.lossFollow?.[key]?.stop !== v.stop)) {
+                setFeedback('Saved, but the bot is not updated yet and ignores Stop after more losses: it will keep betting until it wins. Stop automation until the server is updated.', false);
                 btn.textContent = originalText;
                 return;
             }
@@ -563,6 +570,7 @@ function loadParameters() {
                 document.getElementById(`${kind}-follow-wins-${key}`).value = follow?.wins || 1;
                 document.getElementById(`${kind}-follow-losses-${key}`).value = follow?.losses || 1;
             }
+            document.getElementById(`loss-follow-stop-${key}`).value = data.lossFollow?.[key]?.stop || 0;
         }
         setCheckState('shadowMode', data.shadowMode);
         setCheckState('weightedStaking', data.weightedStaking);

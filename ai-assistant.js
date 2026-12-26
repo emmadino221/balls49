@@ -251,7 +251,7 @@ function memberSummary({ automation, journal, plan, firstName }) {
                 .map(([m]) => [m, { stake: settings.stakes?.[m], maxSteps: settings.gameSteps?.[m] }])),
             takeProfit: settings?.takeProfit, stopLoss: settings?.stopLoss, flatBetting: settings?.flatBetting,
             accumulatingProfit: settings?.accumulatingProfit, aiOptimizeGate: settings?.optimizerGate, playAfterLosses: settings?.optimizerLossPlay,
-            followLosses: Object.fromEntries(Object.entries(settings?.lossFollow || {}).filter(([, v]) => v?.on).map(([m, v]) => [m, { startAfterLosses: v.losses, waitAgainAfterWins: v.wins }])),
+            followLosses: Object.fromEntries(Object.entries(settings?.lossFollow || {}).filter(([, v]) => v?.on).map(([m, v]) => [m, { startAfterLosses: v.losses, waitAgainAfterWins: v.wins, stopAfterMoreLosses: v.stop || 'never' }])),
             followWins: Object.fromEntries(Object.entries(settings?.winFollow || {}).filter(([, v]) => v?.on).map(([m, v]) => [m, { startAfterWins: v.wins, waitAgainAfterLosses: v.losses }])),
             gapWindows: Object.fromEntries(Object.entries(settings?.gapEntry || {}).filter(([, v]) => v?.enabled).map(([m, v]) => [m, v.losses])),
             bzSingleRollover: settings?.rollover?.enabled ? { baseStake: settings.rollover.baseStake, lossSteps: settings.rollover.lossSteps, recovery: settings.rollover.recoveryMode || 'multiplier' } : 'off',

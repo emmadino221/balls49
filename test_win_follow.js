@@ -99,9 +99,9 @@ test('worker: Follow losses waits and starts on that game\'s own results', () =>
     assert.equal(c.followWait(s, 'sum', { drawId: 4 }), null);
 });
 test('Follow losses: saved, sent back, and refused where it could never bet', () => {
-    assert.ok(source.includes('session.config.lossFollow = winFollow.normalize({ ...session.config.lossFollow, ...cfg.lossFollow });'));
-    assert.ok(source.includes('lossFollow: winFollow.normalize(session.config.lossFollow),'));
-    assert.deepEqual(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, lossFollow: { sum: { on: true, losses: 3 } } } }).lossFollow.sum, { on: true, wins: 1, losses: 3 });
+    assert.ok(source.includes('session.config.lossFollow = winFollow.normalizeLosses({ ...session.config.lossFollow, ...cfg.lossFollow });'));
+    assert.ok(source.includes('lossFollow: winFollow.normalizeLosses(session.config.lossFollow),'));
+    assert.deepEqual(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, lossFollow: { sum: { on: true, losses: 3 } } } }).lossFollow.sum, { on: true, wins: 1, losses: 3, stop: 0 });
     const on = { on: true, wins: 1, losses: 2 };
     assert.match(control.conflict({ winFollow: { u4: on }, lossFollow: { u4: on } }), /cannot both be on/);
     assert.equal(control.conflict({ winFollow: { u4: on }, lossFollow: { sum: on } }), null);
@@ -110,4 +110,31 @@ test('Follow losses: saved, sent back, and refused where it could never bet', ()
     const s = { stats: {}, martingaleState: {}, config: { winFollow: { u4: on } } };
     assert.throws(() => control.command(s, { lossFollow: { u4: on } }), /cannot both be on/);
     assert.equal(control.command(s, { winFollow: { u4: { ...on, on: false } }, lossFollow: { u4: on } }), null);
+});
+
+const stopBets = (line, losses, stop, wins = 1) => [...line].map((_, i) => wf.waitingLosses({ on: true, wins, losses, stop }, [...line.slice(0, i)].reverse().map(x => R[x])) ? '.' : 'B').join('');
+test('Follow losses: stops after more losses, then starts again after new losses', () => {
+    assert.equal(stopBets('WLLLLLLLLLLW', 2, 3), '...BBB..BBB.', 'start after 2, play 3, stop, 2 new ones, play again');
+    assert.equal(stopBets('LLLLWLWLLL', 1, 2), '.BB.B.B.BB', 'after a stop or a win, one new loss starts it');
+    assert.equal(stopBets('LLLWLLLLL', 1, 3, 2), '.BBBBBB.B', 'two wins in a row to wait again: one win only restarts the losses it may play');
+    assert.equal(stopBets('LLLLLL', 2, 0), '..BBBB', '0 never stops on losses');
+});
+test('Follow losses with a stop matches a plain draw-by-draw replay', () => {
+    let seed = 9; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+    for (let round = 0; round < 300; round++) {
+        const losses = 1 + rnd(4), stop = rnd(4), wins = 1 + rnd(3), line = Array.from({ length: 70 }, () => 'WLL-'[(rnd(1000) / 7 | 0) % 4]).join('');
+        let on = false, count = 0, more = 0, good = 0, want = '';
+        for (const x of line) {
+            want += on ? 'B' : '.';
+            if (!on) { if (x === 'L') count++; if (x === 'W') count = 0; if (count >= losses) { on = true; count = more = good = 0; } }
+            else if (x === 'L') { good = 0; more++; if (stop && more >= stop) on = false; }
+            else if (x === 'W') { more = 0; good++; if (good >= wins) on = false; }
+        }
+        assert.equal(stopBets(line, losses, stop, wins), want, `${line} ${losses} ${stop} ${wins}`);
+    }
+});
+test('the stop is cleaned and saved', () => {
+    const n = wf.normalizeLosses({ u4: { on: true, losses: 2, stop: '3' }, sum: { stop: -1 }, color: { stop: 99 } });
+    assert.deepEqual([n.u4, n.sum.stop, n.color.stop, n.bet49.stop], [{ on: true, wins: 1, losses: 2, stop: 3 }, 0, 50, 0]);
+    assert.equal(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, lossFollow: n } }).lossFollow.u4.stop, 3);
 });

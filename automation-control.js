@@ -31,7 +31,7 @@ function settings(s) {
  out.followBestLuck = s.config.followBestLuck === true;
  out.tipPause = s.config.tipPause === true;
  out.winFollow = winFollow.normalize(s.config.winFollow);
- out.lossFollow = winFollow.normalize(s.config.lossFollow);
+ out.lossFollow = winFollow.normalizeLosses(s.config.lossFollow);
  out.logicPlay = logicPlay.of(s.config);
  out.logicFilter = logicFilter.normalize(s.config.logicFilter);
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
@@ -91,7 +91,8 @@ function normalize(input) {
  out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
  // Left out when an older page did not send it, so the saved choice is kept.
  if (input.tipPause !== undefined) out.tipPause = input.tipPause === true;
- for (const key of ['winFollow', 'lossFollow']) if (input[key] !== undefined) out[key] = winFollow.normalize(input[key]);
+ if (input.winFollow !== undefined) out.winFollow = winFollow.normalize(input.winFollow);
+ if (input.lossFollow !== undefined) out.lossFollow = winFollow.normalizeLosses(input.lossFollow);
  // Left out when the page did not send it, so the saved logics are kept.
  if (input.logicFilter !== undefined) out.logicFilter = logicFilter.normalize(input.logicFilter);
  out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);

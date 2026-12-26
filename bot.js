@@ -591,7 +591,7 @@ async function assistantAutomation(account) {
         const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
         const control = status?.linked ? status.control : null;
         if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {},
-            pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {}, winFollow: winFollow.normalize(control.settings?.winFollow), lossFollow: winFollow.normalize(control.settings?.lossFollow) };
+            pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {}, winFollow: winFollow.normalize(control.settings?.winFollow), lossFollow: winFollow.normalizeLosses(control.settings?.lossFollow) };
     } catch { /* not linked or worker unavailable */ }
     assistantAutomationCache.delete(account);
     assistantAutomationCache.set(account, { at: Date.now(), value });
@@ -769,7 +769,7 @@ function getSession(clientId) {
                 tipFollow: 'off',
                 tipPause: false,
                 winFollow: winFollow.normalize(),
-                lossFollow: winFollow.normalize(),
+                lossFollow: winFollow.normalizeLosses(),
                 logicFilter: {},
                 logicPlay: null,
                 unifiedMode: false,
@@ -6394,7 +6394,7 @@ async function handleHttpRequest(req, res) {
                     session.config.winFollow = winFollow.normalize({ ...session.config.winFollow, ...cfg.winFollow });
                 }
                 if (cfg.lossFollow && typeof cfg.lossFollow === 'object' && !Array.isArray(cfg.lossFollow)) {
-                    session.config.lossFollow = winFollow.normalize({ ...session.config.lossFollow, ...cfg.lossFollow });
+                    session.config.lossFollow = winFollow.normalizeLosses({ ...session.config.lossFollow, ...cfg.lossFollow });
                 }
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
                 if (cfg.logicPlay !== undefined || cfg.logicTest !== undefined || cfg.bet49Test !== undefined) {
@@ -6443,7 +6443,7 @@ async function handleHttpRequest(req, res) {
 
                 // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
                 const playing = logicPlay.of(session.config);
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalize(session.config.lossFollow),
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalizeLosses(session.config.lossFollow),
                     logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });

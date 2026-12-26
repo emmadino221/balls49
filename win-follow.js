@@ -4,7 +4,8 @@
 // Saved as config.winFollow = { u4: { on, wins, losses }, ... } with the worker's automation keys.
 // While it waits nothing is bet and the step is kept, so recovery carries on after the next wins.
 // Follow losses (extension 3.6) is the same the other way round: config.lossFollow = { u4: { on, losses,
-// wins }, ... } starts after that many losses in a row and stops after that many wins in a row.
+// wins, stop }, ... } starts after that many losses in a row and stops after that many wins in a row. With stop
+// above 0 it also stops once it has lost that many more in a row, and then counts new losses from zero.
 // Draws are random: wins or losses in a row do not make the next one likelier. This bets less often, not with
 // better odds.
 const { KEY_MARKET } = require('./tip-follow');
@@ -16,6 +17,12 @@ function normalize(input) {
         const v = input?.[key];
         return [key, { on: v?.on === true, wins: whole(v?.wins, 1), losses: whole(v?.losses, 1) }];
     }));
+}
+// Follow losses also has stop: the losses it plays before it waits again, 0 = it plays until it wins.
+function normalizeLosses(input) {
+    const out = normalize(input);
+    for (const key of Object.keys(out)) out[key].stop = whole(input?.[key]?.stop, 0);
+    return out;
 }
 
 // Settled 'WIN' / 'LOSS' results before this draw, newest first, whether or not they were bet.
@@ -46,10 +53,24 @@ function waiting(setting, results) {
 }
 
 // Follow losses: null while the game may bet, else { lost, losses }.
-function* swapped(results) { for (const x of results) yield x === 'WIN' ? 'LOSS' : x === 'LOSS' ? 'WIN' : x; }
+// The wins that end its betting always leave it waiting with no losses counted, so the results since
+// then, played through in order, give where it stands now. Nothing has to be saved.
 function waitingLosses(setting, results) {
-    const wait = setting?.on === true ? waiting({ on: true, wins: setting.losses, losses: setting.wins }, swapped(results)) : null;
-    return wait && { lost: wait.won, losses: wait.wins };
+    if (setting?.on !== true) return null;
+    const { losses, wins, stop = 0 } = setting, since = [];
+    let won = 0;
+    for (const outcome of results) {
+        if (outcome !== 'WIN' && outcome !== 'LOSS') continue;
+        since.push(outcome);
+        won = outcome === 'WIN' ? won + 1 : 0;
+        if (won >= wins) break;
+    }
+    let betting = false, lost = 0; won = 0;                 // lost and won: in a row, since it last started or stopped
+    for (const outcome of since.reverse()) {
+        if (outcome === 'LOSS') { lost++; won = 0; } else { won++; lost = 0; }
+        if (betting ? won >= wins || (stop > 0 && lost >= stop) : lost >= losses) { betting = !betting; lost = won = 0; }
+    }
+    return betting ? null : { lost, losses };
 }
 // A game uses one of the two; saving both on the same game is refused.
 const wait = (wins, losses, results) => wins?.on === true ? waiting(wins, results) : waitingLosses(losses, results);
@@ -65,4 +86,4 @@ function neverBets(winFollow, sniperSettings) {
     });
 }
 
-module.exports = { MAX, normalize, fromLog, fromLogic, waiting, waitingLosses, wait, both, anyOn, neverBets };
+module.exports = { MAX, normalize, normalizeLosses, fromLog, fromLogic, waiting, waitingLosses, wait, both, anyOn, neverBets };
