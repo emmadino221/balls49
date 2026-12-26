@@ -43,17 +43,17 @@ test('settings are cleaned', () => {
 
 const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
 function worker() {
-    const at = source.indexOf('function winWait('), context = vm.createContext({ tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], lastPrediction: null });
+    const at = source.indexOf('function followWait('), context = vm.createContext({ tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], lastPrediction: null });
     vm.runInContext(source.slice(at, source.indexOf('\n}\n', at) + 3), context);
     return context;
 }
 test('worker: the live prediction uses earlier draws of that game only', () => {
     const c = worker(), s = { config: { winFollow: wf.normalize({ u4: { on: true, wins: 2 } }) } };
     c.predictionLog.push({ drawId: '5' }, { drawId: '4', result: { betzero: 'WIN', hilo: 'LOSS' } }, { drawId: '3', result: { betzero: 'WIN' } }, { drawId: '2', result: { betzero: 'LOSS' } });
-    assert.equal(c.winWait(s, 'u4', { drawId: 5 }), null);
-    assert.deepEqual({ ...c.winWait(s, 'u4', { drawId: 4 }) }, { won: 1, wins: 2 });
-    assert.equal(c.winWait(s, 'sum', { drawId: 5 }), null, 'off for that game');
-    assert.equal(c.winWait({ config: {} }, 'u4', { drawId: 5 }), null, 'a session saved before the update');
+    assert.equal(c.followWait(s, 'u4', { drawId: 5 }), null);
+    assert.deepEqual({ ...c.followWait(s, 'u4', { drawId: 4 }) }, { won: 1, wins: 2 });
+    assert.equal(c.followWait(s, 'sum', { drawId: 5 }), null, 'off for that game');
+    assert.equal(c.followWait({ config: {} }, 'u4', { drawId: 5 }), null, 'a session saved before the update');
 });
 test('worker: a game playing one chosen logic goes by that logic', () => {
     const c = worker(), { KEYS } = require('./logic-tracker'), at = KEYS.indexOf('betzero:FAST_STAY');
@@ -61,11 +61,11 @@ test('worker: a game playing one chosen logic goes by that logic', () => {
     c.logicState = { keys: KEYS, draws: [row(1, 'L'), row(2, 'W'), row(3, 'W'), row(4, null)] };
     c.predictionLog.push({ drawId: 3, result: { betzero: 'LOSS' } });
     const s = rule => ({ config: { logicPlay: { betzero: rule }, winFollow: wf.normalize({ u4: { on: true, wins: 2 } }) } });
-    assert.equal(c.winWait(s('FAST_STAY'), 'u4', { drawId: 4 }), null);
-    assert.equal(c.winWait(s('SLOW_STAY'), 'u4', { drawId: 4 }).won, 0);
+    assert.equal(c.followWait(s('FAST_STAY'), 'u4', { drawId: 4 }), null);
+    assert.equal(c.followWait(s('SLOW_STAY'), 'u4', { drawId: 4 }).won, 0);
 });
 test('worker: every bet passes the gate, and the settings are saved and sent back', () => {
-    assert.ok(source.includes('if (isActivePrediction && winWait(session, key)) {'));
+    assert.ok(source.includes('if (isActivePrediction && followWait(session, key)) {'));
     assert.ok(source.includes('session.config.winFollow = winFollow.normalize({ ...session.config.winFollow, ...cfg.winFollow });'));
     assert.ok(source.includes('winFollow: winFollow.normalize(session.config.winFollow),'));
     assert.deepEqual(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, winFollow: { sum: { on: true, wins: 3 } } } }).winFollow.sum, { on: true, wins: 3, losses: 1 });
@@ -76,4 +76,38 @@ test('a Sniper step it can never reach is refused', () => {
     assert.deepEqual([c(2, 2), c(1, 1), c(5, 1, false)], [null, null, null]);
     const s = { stats: {}, martingaleState: {}, config: { sniperSettings: { betzero: { enabled: true, step: 4, resetLosses: 2 } } } };
     assert.throws(() => control.command(s, { winFollow: { u4: { on: true, wins: 1, losses: 1 } } }), /Follow wins and Sniper/);
+});
+
+// Follow losses: the same rule the other way round.
+const lossBets = (line, losses, wins = 1) => [...line].map((_, i) => wf.waitingLosses({ on: true, wins, losses }, [...line.slice(0, i)].reverse().map(x => R[x])) ? '.' : 'B').join('');
+test('Follow losses: starts after the losses, plays until it wins, then waits for the losses again', () => {
+    assert.equal(lossBets('WLWLLLWLWLLW', 1), '..B.BBB.B.BB');
+    assert.equal(lossBets('LLWLLLLWLW', 2), '..B..BBB..');
+    assert.equal(lossBets('LLWLWWLW', 2, 2), '..BBBB..', 'two wins in a row before it waits again');
+    const at = line => wf.waitingLosses({ on: true, wins: 1, losses: 3 }, [...line].reverse().map(x => R[x]));
+    assert.deepEqual([at('WLL'), at('W'), at('L-L')], [2, 0, 2].map(lost => ({ lost, losses: 3 })));
+    assert.equal(at('LLL'), null);
+    const flip = line => line.replace(/[WL]/g, x => x === 'W' ? 'L' : 'W');
+    for (const line of ['WWLWLLWWWLLLWL', 'LLLWWWLWLW-LLWW']) for (const a of [1, 2, 3]) for (const b of [1, 2]) assert.equal(lossBets(flip(line), a, b), bets(line, a, b));
+});
+test('worker: Follow losses waits and starts on that game\'s own results', () => {
+    const c = worker(), s = { config: { lossFollow: wf.normalize({ u4: { on: true, losses: 2 } }), winFollow: wf.normalize() } };
+    c.predictionLog.push({ drawId: '4', result: { betzero: 'WIN' } }, { drawId: '3', result: { betzero: 'LOSS' } }, { drawId: '2', result: { betzero: 'LOSS' } }, { drawId: '1', result: { betzero: 'WIN' } });
+    assert.deepEqual({ ...c.followWait(s, 'u4', { drawId: 3 }) }, { lost: 1, losses: 2 });
+    assert.equal(c.followWait(s, 'u4', { drawId: 4 }), null);
+    assert.deepEqual({ ...c.followWait(s, 'u4', { drawId: 5 }) }, { lost: 0, losses: 2 }, 'it won: waits again');
+    assert.equal(c.followWait(s, 'sum', { drawId: 4 }), null);
+});
+test('Follow losses: saved, sent back, and refused where it could never bet', () => {
+    assert.ok(source.includes('session.config.lossFollow = winFollow.normalize({ ...session.config.lossFollow, ...cfg.lossFollow });'));
+    assert.ok(source.includes('lossFollow: winFollow.normalize(session.config.lossFollow),'));
+    assert.deepEqual(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, lossFollow: { sum: { on: true, losses: 3 } } } }).lossFollow.sum, { on: true, wins: 1, losses: 3 });
+    const on = { on: true, wins: 1, losses: 2 };
+    assert.match(control.conflict({ winFollow: { u4: on }, lossFollow: { u4: on } }), /cannot both be on/);
+    assert.equal(control.conflict({ winFollow: { u4: on }, lossFollow: { sum: on } }), null);
+    assert.match(control.conflict({ lossFollow: { u4: on }, tipFollow: 'chosen', tipPause: true }), /Pause at the usual losses/);
+    assert.equal(control.conflict({ lossFollow: { u4: on }, tipFollow: 'off', tipPause: true }), null);
+    const s = { stats: {}, martingaleState: {}, config: { winFollow: { u4: on } } };
+    assert.throws(() => control.command(s, { lossFollow: { u4: on } }), /cannot both be on/);
+    assert.equal(control.command(s, { winFollow: { u4: { ...on, on: false } }, lossFollow: { u4: on } }), null);
 });

@@ -81,7 +81,7 @@ export function TipCard({ draw, tips, tip, extension, until, fresh }) {
     </section>)}
     {ext && <div className="tip-extension">
       <p>{ext.plays.length ? <>Your extension plays <strong>{ext.plays.join(' + ')}</strong> this draw</> : 'Your extension skips this draw'}</p>
-      {ext.resting?.map(rest => rest.wins ? <p key={rest.name}><strong>{rest.name} is waiting</strong> for {rest.wins} {rest.wins === 1 ? 'win' : 'wins in a row'} ({rest.won} so far).</p> : <p key={rest.name}><strong>{rest.name} is paused</strong> after {rest.lost} {rest.lost === 1 ? 'loss' : 'losses'} in a row (usual {rest.usual}). It bets again after a win.</p>)}
+      {ext.resting?.map(rest => rest.wins ? <p key={rest.name}><strong>{rest.name} is waiting</strong> for {rest.wins} {rest.wins === 1 ? 'win' : 'wins in a row'} ({rest.won} so far).</p> : rest.losses ? <p key={rest.name}><strong>{rest.name} is waiting</strong> for {rest.losses} {rest.losses === 1 ? 'loss' : 'losses in a row'} ({rest.lost} so far).</p> : <p key={rest.name}><strong>{rest.name} is paused</strong> after {rest.lost} {rest.lost === 1 ? 'loss' : 'losses'} in a row (usual {rest.usual}). It bets again after a win.</p>)}
     </div>}
   </article>;
 }

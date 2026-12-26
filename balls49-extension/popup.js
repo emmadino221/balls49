@@ -307,10 +307,11 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
         .map(key => [key, document.getElementById(`optimizer-gate-${key}`)?.checked === true]));
     const optimizerLossPlay = Object.fromEntries(['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1']
         .map(key => [key, Math.min(50, Math.max(0, parseInt(document.getElementById(`optimizer-loss-${key}`)?.value, 10) || 0))]));
-    const winFollow = Object.fromEntries(['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].map(key => {
+    const followSettings = kind => Object.fromEntries(['u4', 'bet49', 'color', 'sum', 'totalColor', 'totalColor1'].map(key => {
         const count = id => Math.min(50, Math.max(1, parseInt(document.getElementById(`${id}-${key}`)?.value, 10) || 1));
-        return [key, { on: document.getElementById(`win-follow-${key}`)?.checked === true, wins: count('win-follow-wins'), losses: count('win-follow-losses') }];
+        return [key, { on: document.getElementById(`${kind}-follow-${key}`)?.checked === true, wins: count(`${kind}-follow-wins`), losses: count(`${kind}-follow-losses`) }];
     }));
+    const winFollow = followSettings('win'), lossFollow = followSettings('loss');
     const tipFollowValue = document.getElementById('tip-follow')?.value;
     const tipFollow = ['chosen', 'all', 'wait'].includes(tipFollowValue) ? tipFollowValue : 'off';
     const tipPause = document.getElementById('tip-pause')?.checked === true;
@@ -367,7 +368,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, tipPause, winFollow, logicFilter, logicPlay, logicTest, bet49Test, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, tipPause, winFollow, lossFollow, logicFilter, logicPlay, logicTest, bet49Test, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 
@@ -416,9 +417,11 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
                 btn.textContent = originalText;
                 return;
             }
-            // An older bot ignores Follow wins and would bet every draw.
-            if (Object.entries(winFollow).some(([key, v]) => v.on && result.winFollow?.[key]?.on !== true)) {
-                setFeedback('Saved, but the bot is not updated yet and ignores Follow wins: it will bet without waiting. Stop automation until the server is updated.', false);
+            // An older bot ignores Follow wins or Follow losses and would bet every draw.
+            const ignored = [['Follow wins', winFollow, result.winFollow], ['Follow losses', lossFollow, result.lossFollow]]
+                .find(([, sent, kept]) => Object.entries(sent).some(([key, v]) => v.on && kept?.[key]?.on !== true));
+            if (ignored) {
+                setFeedback(`Saved, but the bot is not updated yet and ignores ${ignored[0]}: it will bet without waiting. Stop automation until the server is updated.`, false);
                 btn.textContent = originalText;
                 return;
             }
@@ -486,7 +489,7 @@ function loadParameters() {
         'enabledGames', 'stakes', 'gameSteps', 'running', 'takeProfit', 
         'stopLoss', 'dailyLossLimit', 'soundEnabled', 'telegramChatId', 'flatBetting', 'sniperSettings', 'sniperMode',
         'sniperStep', 'sniperResetLosses', 'cbMaxLosses', 'unifiedMode', 'bzRbRollover', 'hiloRollover', 'cbCooldown', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit',
-        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'winFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
+        'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'winFollow', 'lossFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         renderLogics(data.logicFilter, Balls49Logics.plays(data));
         if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
@@ -554,10 +557,12 @@ function loadParameters() {
             if (box) box.checked = data.optimizerGate?.[key] === true;      // off unless ticked
             const wait = document.getElementById(`optimizer-loss-${key}`);
             if (wait) wait.value = Number(data.optimizerLossPlay?.[key]) || 0;
-            const follow = data.winFollow?.[key];
-            document.getElementById(`win-follow-${key}`).checked = follow?.on === true;
-            document.getElementById(`win-follow-wins-${key}`).value = follow?.wins || 1;
-            document.getElementById(`win-follow-losses-${key}`).value = follow?.losses || 1;
+            for (const kind of ['win', 'loss']) {
+                const follow = data[`${kind}Follow`]?.[key];
+                document.getElementById(`${kind}-follow-${key}`).checked = follow?.on === true;
+                document.getElementById(`${kind}-follow-wins-${key}`).value = follow?.wins || 1;
+                document.getElementById(`${kind}-follow-losses-${key}`).value = follow?.losses || 1;
+            }
         }
         setCheckState('shadowMode', data.shadowMode);
         setCheckState('weightedStaking', data.weightedStaking);

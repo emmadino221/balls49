@@ -591,7 +591,7 @@ async function assistantAutomation(account) {
         const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
         const control = status?.linked ? status.control : null;
         if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {},
-            pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {}, winFollow: winFollow.normalize(control.settings?.winFollow) };
+            pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {}, winFollow: winFollow.normalize(control.settings?.winFollow), lossFollow: winFollow.normalize(control.settings?.lossFollow) };
     } catch { /* not linked or worker unavailable */ }
     assistantAutomationCache.delete(account);
     assistantAutomationCache.set(account, { at: Date.now(), value });
@@ -769,6 +769,7 @@ function getSession(clientId) {
                 tipFollow: 'off',
                 tipPause: false,
                 winFollow: winFollow.normalize(),
+                lossFollow: winFollow.normalize(),
                 logicFilter: {},
                 logicPlay: null,
                 unifiedMode: false,
@@ -1806,7 +1807,7 @@ function passesTipGate(session, key, prediction = lastPrediction) {
     if (!tipFollow.isOn(session.config.tipFollow)) return true;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
     // A resting game leaves the list first, so All games can pick the next best one.
-    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction) && !winWait(session, k, prediction)));
+    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction) && !followWait(session, k, prediction)));
 }
 // Pause at the usual losses: { lost, usual } while this game waits for a win, else null.
 function tipRest(session, key, prediction = lastPrediction) {
@@ -1816,13 +1817,14 @@ function tipRest(session, key, prediction = lastPrediction) {
     return tipFollow.resting(tipFollow.KEY_MARKET[key], record?.tip, rule, rule ? logicBoard(prediction) : null);
 }
 
-// Follow wins (win-follow.js): { won, wins } while this game waits for its wins in a row, else null.
+// Follow wins and Follow losses (win-follow.js): { won, wins } or { lost, losses } while this game waits
+// for its wins or losses in a row, else null.
 // A game playing one chosen logic goes by that logic's own results.
-function winWait(session, key, prediction = lastPrediction) {
-    const setting = session.config.winFollow?.[key];
-    if (setting?.on !== true) return null;
+function followWait(session, key, prediction = lastPrediction) {
+    const wins = session.config.winFollow?.[key], losses = session.config.lossFollow?.[key];
+    if (wins?.on !== true && losses?.on !== true) return null;
     const market = tipFollow.KEY_MARKET[key], rule = logicPlay.ruleFor(session.config, key), drawId = prediction?.drawId;
-    return winFollow.waiting(setting, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog(predictionLog, market, drawId));
+    return winFollow.wait(wins, losses, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog(predictionLog, market, drawId));
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
@@ -4070,7 +4072,7 @@ async function tick() {
                             if (isActivePrediction && !passesLogicGate(session, key)) {
                                 isActivePrediction = false;
                             }
-                            if (isActivePrediction && winWait(session, key)) {
+                            if (isActivePrediction && followWait(session, key)) {
                                 isActivePrediction = false;
                             }
 
@@ -4767,11 +4769,11 @@ async function handleHttpRequest(req, res) {
             const picks = publicLivePicks(lastPrediction.pred);
             const active = tipFollow.MARKETS.filter(market => automation.enabled[market] === true && Number(automation.stakes[market]) > 0 && require('./ai-assistant').playText(market, picks[market]));
             const resting = Object.fromEntries(active.map(market => [market, automation.pause ? tipFollow.resting(market, saved, automation.logicPlay[market], lastPrediction.logicStats) : null]));
-            // Follow wins: a chosen logic goes by its latest results on the board, which is what the website has.
+            // Follow wins and Follow losses: a chosen logic goes by its latest results on the board, which is what the website has.
             for (const [key, market] of Object.entries(tipFollow.KEY_MARKET)) {
                 if (resting[market] || !active.includes(market)) continue;
                 const rule = automation.logicPlay[market], recent = rule && lastPrediction.logicStats?.markets?.[market]?.find(l => l.rule === rule)?.recent;
-                resting[market] = winFollow.waiting(automation.winFollow[key], rule ? [...(recent || '')].reverse().map(x => ({ W: 'WIN', L: 'LOSS' })[x]) : winFollow.fromLog(predictionLog, market, live.draw));
+                resting[market] = winFollow.wait(automation.winFollow[key], automation.lossFollow[key], rule ? [...(recent || '')].reverse().map(x => ({ W: 'WIN', L: 'LOSS' })[x]) : winFollow.fromLog(predictionLog, market, live.draw));
             }
             extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active.filter(market => !resting[market])).map(market => names[market]),
                 resting: active.filter(market => resting[market]).map(market => ({ name: names[market], ...resting[market] })) };
@@ -5894,14 +5896,14 @@ async function handleHttpRequest(req, res) {
             const restingKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && tipRest(session, key, lastPredData));
             const logicBlockedKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && !passesLogicGate(session, key, lastPredData));
-            const winWaitKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && winWait(session, key, lastPredData));
+            const followWaitKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && followWait(session, key, lastPredData));
             const readyKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE'
                 && passesSummaryModelGate(session, key, lastPredData)
                 && passesStrategyFilter(session, key, lastPredData)
                 && passesOptimizerGate(session, key, lastPredData)
                 && passesTipGate(session, key, lastPredData)
                 && passesLogicGate(session, key, lastPredData)
-                && !winWait(session, key, lastPredData)
+                && !followWait(session, key, lastPredData)
                 && !gapEntry.reason(session, key, lastPrediction?.drawId));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
@@ -5930,9 +5932,9 @@ async function handleHttpRequest(req, res) {
                     : session.config.tipFollow === 'wait'
                     ? `${decisionLabels[tipBlockedKey]} bets WAIT draws only and the auto tip says PLAY or has no call. Progression is held.`
                     : `${decisionLabels[tipBlockedKey]} is waiting for the auto tip to say PLAY. Progression is held.`;
-            } else if (winWaitKey && !readyKey) {
-                const wait = winWait(session, winWaitKey, lastPredData);
-                decisionReason = `${decisionLabels[winWaitKey]} is waiting for ${wait.wins} ${wait.wins === 1 ? 'win' : 'wins in a row'} (${wait.won} so far). Progression is held.`;
+            } else if (followWaitKey && !readyKey) {
+                const wait = followWait(session, followWaitKey, lastPredData);
+                decisionReason = `${decisionLabels[followWaitKey]} is waiting for ${wait.wins ? `${wait.wins} ${wait.wins === 1 ? 'win' : 'wins in a row'} (${wait.won} so far)` : `${wait.losses} ${wait.losses === 1 ? 'loss' : 'losses in a row'} (${wait.lost} so far)`}. Progression is held.`;
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
             } else if (readyKey) {
@@ -6391,6 +6393,9 @@ async function handleHttpRequest(req, res) {
                 if (cfg.winFollow && typeof cfg.winFollow === 'object' && !Array.isArray(cfg.winFollow)) {
                     session.config.winFollow = winFollow.normalize({ ...session.config.winFollow, ...cfg.winFollow });
                 }
+                if (cfg.lossFollow && typeof cfg.lossFollow === 'object' && !Array.isArray(cfg.lossFollow)) {
+                    session.config.lossFollow = winFollow.normalize({ ...session.config.lossFollow, ...cfg.lossFollow });
+                }
                 if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
                 if (cfg.logicPlay !== undefined || cfg.logicTest !== undefined || cfg.bet49Test !== undefined) {
                     session.config.logicPlay = logicPlay.saved(session.config, cfg);
@@ -6438,7 +6443,7 @@ async function handleHttpRequest(req, res) {
 
                 // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
                 const playing = logicPlay.of(session.config);
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow),
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalize(session.config.lossFollow),
                     logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });

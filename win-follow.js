@@ -3,7 +3,9 @@
 // of draws in a row, and stops again once it has lost a chosen number in a row (1 unless changed).
 // Saved as config.winFollow = { u4: { on, wins, losses }, ... } with the worker's automation keys.
 // While it waits nothing is bet and the step is kept, so recovery carries on after the next wins.
-// Draws are random: wins in a row do not make the next one likelier. This bets less often, not with
+// Follow losses (extension 3.6) is the same the other way round: config.lossFollow = { u4: { on, losses,
+// wins }, ... } starts after that many losses in a row and stops after that many wins in a row.
+// Draws are random: wins or losses in a row do not make the next one likelier. This bets less often, not with
 // better odds.
 const { KEY_MARKET } = require('./tip-follow');
 const MAX = 50;
@@ -43,6 +45,17 @@ function waiting(setting, results) {
     return { won: won ?? (last === 'WIN' ? run : 0), wins };
 }
 
+// Follow losses: null while the game may bet, else { lost, losses }.
+function* swapped(results) { for (const x of results) yield x === 'WIN' ? 'LOSS' : x === 'LOSS' ? 'WIN' : x; }
+function waitingLosses(setting, results) {
+    const wait = setting?.on === true ? waiting({ on: true, wins: setting.losses, losses: setting.wins }, swapped(results)) : null;
+    return wait && { lost: wait.won, losses: wait.wins };
+}
+// A game uses one of the two; saving both on the same game is refused.
+const wait = (wins, losses, results) => wins?.on === true ? waiting(wins, results) : waitingLosses(losses, results);
+const both = (winFollow, lossFollow) => Object.keys(KEY_MARKET).some(key => winFollow?.[key]?.on === true && lossFollow?.[key]?.on === true);
+const anyOn = follow => Object.values(follow || {}).some(v => v?.on === true);
+
 // A Sniper that starts at a later step than Follow wins ever plays: the game would never bet.
 function neverBets(winFollow, sniperSettings) {
     const all = normalize(winFollow);
@@ -52,4 +65,4 @@ function neverBets(winFollow, sniperSettings) {
     });
 }
 
-module.exports = { MAX, normalize, fromLog, fromLogic, waiting, neverBets };
+module.exports = { MAX, normalize, fromLog, fromLogic, waiting, waitingLosses, wait, both, anyOn, neverBets };

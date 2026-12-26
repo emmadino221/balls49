@@ -53,6 +53,9 @@ function gameCard({ id, key, name }) {
                 <div class="rule"><label class="check"><input type="checkbox" id="win-follow-${key}"> Follow wins</label>
                     <div class="rule-fields"><label class="field">Start after wins in a row<input type="number" id="win-follow-wins-${key}" min="1" max="50" step="1" value="1"></label>
                     <label class="field">Wait again after losses<input type="number" id="win-follow-losses-${key}" min="1" max="50" step="1" value="1"></label></div></div>
+                <div class="rule"><label class="check"><input type="checkbox" id="loss-follow-${key}"> Follow losses</label>
+                    <div class="rule-fields"><label class="field">Start after losses in a row<input type="number" id="loss-follow-losses-${key}" min="1" max="50" step="1" value="1"></label>
+                    <label class="field">Wait again after wins<input type="number" id="loss-follow-wins-${key}" min="1" max="50" step="1" value="1"></label></div></div>
                 <div class="rule"><label class="check"><input type="checkbox" id="optimizer-gate-${key}"> Only when AI Optimize says PLAY</label>
                     <div class="rule-fields one"><label class="field">Also play after this many losses (0 = never)<input type="number" id="optimizer-loss-${key}" min="0" max="50" step="1" value="0"></label></div></div>
                 <div class="rule"><label class="check"><input type="checkbox" id="gap-enabled-${id}"> Gap window</label>
@@ -80,6 +83,7 @@ function cardSummary({ id, key }) {
     if (id === 'hilo' && value('hilo-multiplier')) out.push(`${value('hilo-multiplier')}x`);
     if (on({ betzero: 'bzrb-rollover-toggle', rainbow: 'bzrb-rollover-toggle', hilo: 'hilo-rollover-toggle', totalColor: 'tc3-rollover-toggle' }[id])) out.push('rollover');
     if (on(`win-follow-${key}`)) out.push(`after ${value(`win-follow-wins-${key}`) || 1} ${value(`win-follow-wins-${key}`) > 1 ? 'wins' : 'win'}`);
+    if (on(`loss-follow-${key}`)) out.push(`after ${value(`loss-follow-losses-${key}`) || 1} ${value(`loss-follow-losses-${key}`) > 1 ? 'losses' : 'loss'}`);
     if (on(`optimizer-gate-${key}`)) out.push('AI Optimize');
     if (on(`gap-enabled-${id}`)) out.push('gap window');
     if (on(`sniper-enabled-${id}`)) out.push('sniper');
@@ -135,6 +139,11 @@ document.getElementById('tab-body').addEventListener('input', event => {
     if (!event.target.closest('#strategy-section, [data-instant]')) setUnsaved(true);
 });
 document.getElementById('tab-body').addEventListener('click', event => { if (event.target.closest('.game-btn')) setUnsaved(true); });
+// Follow wins and Follow losses are opposites: ticking one unticks the other on that game.
+document.getElementById('tab-body').addEventListener('change', event => {
+    const [, kind, key] = /^(win|loss)-follow-([^-]+)$/.exec(event.target.id) || [];
+    if (kind && event.target.checked) document.getElementById(`${kind === 'win' ? 'loss' : 'win'}-follow-${key}`).checked = false;
+});
 document.getElementById('tab-body').addEventListener('change', refreshLayout);
 new MutationObserver(refreshLayout).observe(document.getElementById('tab-body'), { subtree: true, attributes: true, attributeFilter: ['class'] });
 
