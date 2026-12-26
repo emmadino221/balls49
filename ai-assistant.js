@@ -251,6 +251,7 @@ function memberSummary({ automation, journal, plan, firstName }) {
                 .map(([m]) => [m, { stake: settings.stakes?.[m], maxSteps: settings.gameSteps?.[m] }])),
             takeProfit: settings?.takeProfit, stopLoss: settings?.stopLoss, flatBetting: settings?.flatBetting,
             accumulatingProfit: settings?.accumulatingProfit, aiOptimizeGate: settings?.optimizerGate, playAfterLosses: settings?.optimizerLossPlay,
+            followWins: Object.fromEntries(Object.entries(settings?.winFollow || {}).filter(([, v]) => v?.on).map(([m, v]) => [m, { startAfterWins: v.wins, waitAgainAfterLosses: v.losses }])),
             gapWindows: Object.fromEntries(Object.entries(settings?.gapEntry || {}).filter(([, v]) => v?.enabled).map(([m, v]) => [m, v.losses])),
             bzSingleRollover: settings?.rollover?.enabled ? { baseStake: settings.rollover.baseStake, lossSteps: settings.rollover.lossSteps, recovery: settings.rollover.recoveryMode || 'multiplier' } : 'off',
             recentBets: (c.history || []).slice(0, 10).map(slip => ({ draw: slip.drawId, bets: (slip.games || []).map(g => `${g.game} ₦${g.stake} ${g.result || 'PENDING'}`) }))

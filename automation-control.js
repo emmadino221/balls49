@@ -4,6 +4,7 @@ const strategy = require('./automation-strategy');
 const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
 const logicFilter = require('./logic-filter');
+const winFollow = require('./win-follow');
 const logicPlay = require('./logic-play');
 const rollover = require('./betzero-rollover');
 const { getTotalColorOutcome } = require('./total-color');
@@ -29,6 +30,7 @@ function settings(s) {
  for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking','followBestLuck']) out[key] = s.config[key];
  out.followBestLuck = s.config.followBestLuck === true;
  out.tipPause = s.config.tipPause === true;
+ out.winFollow = winFollow.normalize(s.config.winFollow);
  out.logicPlay = logicPlay.of(s.config);
  out.logicFilter = logicFilter.normalize(s.config.logicFilter);
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
@@ -58,6 +60,7 @@ function conflict(c) {
  if (gap && (c.shadowMode || c.bzRbRollover || c.hiloRollover || c.tc3Rollover)) return 'Gap playing windows cannot be used with Shadow mode or the BetZero / Rainbow, High / Low or 3-way rollovers: a game with gap windows would never play. Turn those off, or turn gap windows off.';
  if (tipFollow.isOn(c.tipFollow) && Object.values(c.optimizerGate || {}).some(v => v === true)) return 'Follow the auto tip and AI Optimize entry both decide when to bet. Untick AI Optimize entry on every game, or set Follow the auto tip to Off.';
  if (tipFollow.isOn(c.tipFollow) && gap) return 'Follow the auto tip and gap playing windows both decide when to bet. Turn gap windows off, or set Follow the auto tip to Off.';
+ if (winFollow.neverBets(c.winFollow, c.sniperSettings)) return 'Follow wins and Sniper cannot work together on the same game here: Follow wins stops before the losing step Sniper waits for, so the game would never bet. Untick one of them on that game.';
  if (c.shadowMode && !(Number(c.cbMaxLosses) > 0)) return 'Shadow mode needs Circuit-breaker losses above 0: it starts after that many losses in a row, so with 0 it never starts.';
  if (Number(c.cbMaxLosses) > 0 && !c.shadowMode && !(Number(c.cbCooldown) > 0)) return 'The circuit breaker needs Cooldown draws above 0 (or Shadow mode on): with 0 cooldown draws it never pauses anything.';
  return null;
@@ -85,6 +88,7 @@ function normalize(input) {
  out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
  // Left out when an older page did not send it, so the saved choice is kept.
  if (input.tipPause !== undefined) out.tipPause = input.tipPause === true;
+ if (input.winFollow !== undefined) out.winFollow = winFollow.normalize(input.winFollow);
  // Left out when the page did not send it, so the saved logics are kept.
  if (input.logicFilter !== undefined) out.logicFilter = logicFilter.normalize(input.logicFilter);
  out.optimizerGate = require('./prediction-optimizer').normalizeGate(input.optimizerGate);
@@ -116,7 +120,7 @@ function command(s, cfg, busy, records = []) {
     bzRbRollover: pick('bzRbRollover'), hiloRollover: pick('hiloRollover'), tc3Rollover: pick('tc3Rollover'), followBestLuck: pick('followBestLuck'),
     enabledGames: { bet49: cfg.enabledGames?.bet49 !== undefined ? cfg.enabledGames.bet49 === true : !!s.config.enabledGames?.bet49 },
     rollover: cfg.rollover !== undefined ? rollover.normalize(cfg.rollover) : rollover.config(s),
-    tipFollow: pick('tipFollow'), optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });
+    tipFollow: pick('tipFollow'), winFollow: { ...(s.config.winFollow || {}), ...(cfg.winFollow || {}) }, sniperSettings: { ...(s.config.sniperSettings || {}), ...(cfg.sniperSettings || {}) }, optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });
    if (problem) throw fail(problem);
   }
   return null;
