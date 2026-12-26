@@ -14,6 +14,8 @@
 .round-tile-pick { display: grid; gap: 1px; }
 .round-tile-pick b { font-size: 16px; line-height: 1.25; }
 .round-tile-match em { color: var(--green); font-size: 22px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.round-tile-side { display: grid; justify-items: end; gap: 2px; color: var(--muted); font-size: 14px; line-height: 1.3; white-space: nowrap; }
+.round-tile-side b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
 .round-tile-none { margin-block: auto; color: var(--muted); font-size: 15px; }
 #virtual-matches { scroll-margin-top: 116px; }
 .vf-round-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; }

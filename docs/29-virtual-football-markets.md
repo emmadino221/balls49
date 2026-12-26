@@ -207,3 +207,12 @@ virtual dashboard automatically, and shown to the member on `virtual-automation.
 ("Your licence"). The virtual service stores only its hash and enforces the expiry. Deleting a
 website account revokes its licence first.
 
+## Odds and daily losing streaks (26 December 2026)
+
+The feed carries `prices` (`over`, `under`, `over25`, `gg`, `ng`); the Win price stays in `winOdds`. The
+collector reads Over/Under 2.5 from the `tab_id_Over_Under_2_5` panel into `over_25_odds`. The website keeps
+the first prices it gets for a match and leaves out missing ones. Deploy the website first, then the collector
+and publisher. Results from before this have odds for Win only, apart from the latest 200 matches.
+
+`/public-streak-averages` adds `virtual`: each market's longest losing streak on every finished Nigerian day,
+averaged over up to 13 days. Days with under 540 rounds (a full day has about 720) are left out.

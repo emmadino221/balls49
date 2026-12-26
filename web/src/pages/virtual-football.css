@@ -323,10 +323,11 @@
 .vf-cell-meter i { display: block; height: 5px; overflow: hidden; border-radius: 4px; background: var(--line); }
 .vf-cell-meter i b { display: block; height: 100%; border-radius: inherit; background: var(--green); }
 
-.vf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vf-chips { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px; }
 .vf-chip { padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); border-radius: 4px; color: var(--ink); background: var(--surface); font-size: var(--text-xs, 13px); font-weight: 700; white-space: nowrap; }
 .vf-chip.is-won { border-color: transparent; color: var(--success); background: color-mix(in srgb, var(--success) 13%, var(--surface)); }
 .vf-chip.is-lost { border-color: transparent; color: var(--error); background: color-mix(in srgb, var(--error) 11%, var(--surface)); }
+.vf-chip-odds { font-weight: 600; font-variant-numeric: tabular-nums; }
 .vf-chip-none { color: var(--muted); }
 
 /* ---------- Latest results ---------- */
@@ -394,6 +395,7 @@ a.vf-fixture-count:hover { border-color: var(--green); color: var(--green); }
 .vf-results-table tbody tr:not(.vf-results-week):hover td { background: color-mix(in srgb, var(--surface-soft) 40%, transparent); }
 .vf-results-table td:first-child strong { display: block; color: var(--ink); font-size: 13.5px; }
 .vf-results-table td:first-child small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--text-xs, 13px); }
+.vf-results-table .vf-results-odds { color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vf-results-table .vf-results-score { color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .vf-results-outcome { display: inline-flex; min-width: 54px; justify-content: center; padding: 5px 10px; border-radius: 4px; font-size: var(--text-xs, 13px); font-weight: 700; }
 .vf-results-outcome-win { color: var(--success); background: color-mix(in srgb, var(--success) 12%, var(--surface)); }
@@ -465,3 +467,19 @@ a.vf-fixture-count:hover { border-color: var(--green); color: var(--green); }
   .vf-match-card,
   .vf-hero-link span { transition: none; }
 }
+
+/* Phones: the whole results table fits, so the odds and the result need no sideways swipe. */
+@media (max-width: 560px) {
+  .site .vf-results-table { min-width: 0; }
+  .site .vf-results-table :is(th, td) { padding: 10px 5px; font-size: 13px; line-height: 1.35; }
+  .site .vf-results-table :is(th, td):first-child { padding-left: 12px; }
+  .site .vf-results-table :is(th, td):last-child { padding-right: 10px; }
+  .site .vf-results-table .vf-results-week th { white-space: normal; }
+  .site .vf-results-table td:first-child small { display: none; }
+  .site .vf-results-table .vf-fixture-inline { gap: 4px; }
+  .site .vf-results-table .vf-fixture-inline .vf-crest { width: 18px; height: 18px; padding: 1px; }
+  .site .vf-results-table td:first-child strong { font-size: 13px; }
+  .site .vf-results-table thead th { font-size: 12px; }
+  .site .vf-results-table .vf-results-outcome { min-width: 0; padding: 3px 5px; }
+}
+@media (max-width: 350px) { .site .vf-results-table .vf-crest { display: none; } }

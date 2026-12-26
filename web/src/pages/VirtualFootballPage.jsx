@@ -68,6 +68,12 @@ function getMarketPrediction(match, market) {
   return null;
 }
 
+// The bookmaker's odds for a market's pick on this match, or null when no price was saved.
+function pickOdds(match, market) {
+  const value = market === 'win' ? match.winOdds : match.prices?.[market];
+  return Number.isFinite(value) ? value.toFixed(2) : null;
+}
+
 /* ---------- Analysis helpers: everything below is counted from the feed itself ---------- */
 
 function parseScore(score) {
@@ -266,7 +272,7 @@ function MatchCard({ match, market, form, record, reported: finished }) {
         <span className="vf-pick-copy">
           <small>{marketPrediction?.label || '1X2 prediction'}</small>
           <strong>{marketPrediction?.value || pickLabel}</strong>
-          {market === 'win' && Number.isFinite(match.winOdds) && <em className="vf-odds">Selection odds <b>{match.winOdds.toFixed(2)}</b></em>}
+          {pickOdds(match, market) && <em className="vf-odds">Odds <b>{pickOdds(match, market)}</b></em>}
         </span>
         {confidence !== null && <span className="vf-ring-wrap">
           <span className="vf-ring" style={{ '--value': Math.min(100, Math.max(0, confidence)) }} role="img" aria-label={`${confidenceLabel} ${confidence.toFixed(1)} percent`}>
@@ -331,11 +337,13 @@ function PickChips({ match, settled }) {
     {markets.map(market => {
       const won = settled ? marketWon(match, market) : null;
       return <span key={market} className={`vf-chip${won === true ? ' is-won' : won === false ? ' is-lost' : ''}`}>
-        {marketLabel(market)}{won === true ? ' · Won' : won === false ? ' · Lost' : ''}
+        {marketLabel(market)}{pickOdds(match, market) && <span className="vf-chip-odds"> · odds {pickOdds(match, market)}</span>}{won === true ? ' · Won' : won === false ? ' · Lost' : ''}
       </span>;
     })}
   </span>;
 }
+
+const CellOdds = ({ match, market }) => pickOdds(match, market) && <small>odds {pickOdds(match, market)}</small>;
 
 function RoundTable({ matches }) {
   return <div className="vf-round-scroll">
@@ -350,9 +358,9 @@ function RoundTable({ matches }) {
               <span className="vf-fixture-line"><Crest code={match.away} size="sm" /><b>{teamInfo(match.away).name}</b></span>
             </th>
             <td>{read.win === null ? '—' : <><strong>{match.pick === 'DRAW' ? 'Draw' : match.pick === 'HOME' ? match.home : match.away}</strong> <span>{percent(read.win)}</span>{Number.isFinite(match.winOdds) && <small>odds {match.winOdds.toFixed(2)}</small>}</>}</td>
-            <td>{read.over === null ? '—' : <span className="vf-cell-meter"><strong>{percent(read.over)}</strong><i aria-hidden="true"><b style={{ width: `${read.over}%` }} /></i></span>}</td>
-            <td>{read.over25 === null ? '—' : <span className="vf-cell-meter"><strong>{percent(read.over25)}</strong><i aria-hidden="true"><b style={{ width: `${read.over25}%` }} /></i></span>}</td>
-            <td>{read.gg === null ? (match.btts || '—') : <span className="vf-cell-meter"><strong>{percent(read.gg)}</strong><i aria-hidden="true"><b style={{ width: `${read.gg}%` }} /></i></span>}</td>
+            <td>{read.over === null ? '—' : <span className="vf-cell-meter"><strong>{percent(read.over)}</strong><i aria-hidden="true"><b style={{ width: `${read.over}%` }} /></i></span>}<CellOdds match={match} market="over" /></td>
+            <td>{read.over25 === null ? '—' : <span className="vf-cell-meter"><strong>{percent(read.over25)}</strong><i aria-hidden="true"><b style={{ width: `${read.over25}%` }} /></i></span>}<CellOdds match={match} market="over25" /></td>
+            <td>{read.gg === null ? (match.btts || '—') : <span className="vf-cell-meter"><strong>{percent(read.gg)}</strong><i aria-hidden="true"><b style={{ width: `${read.gg}%` }} /></i></span>}<CellOdds match={match} market={read.gg === null && match.btts === 'NG' ? 'ng' : 'gg'} /></td>
             <td><PickChips match={match} /></td>
           </tr>;
         })}
@@ -403,7 +411,8 @@ function RoundHero({ data, error, week, picksFor, activeMarket, onChoose }) {
             {picks.length ? picks.map(match => <span className="round-tile-match" key={match.id}>
               <span className="round-tile-teams"><Crest code={match.home} /><i>v</i><Crest code={match.away} /></span>
               <span className="round-tile-pick"><b>{shortPick(match, item.id)}</b><small>{teamInfo(match.home).name} v {teamInfo(match.away).name}</small></span>
-              {tileConfidence(match, item.id) && <em>{tileConfidence(match, item.id)}</em>}
+              <span className="round-tile-side">{tileConfidence(match, item.id) && <em>{tileConfidence(match, item.id)}</em>}
+                {pickOdds(match, item.id) && <span>Odds <b>{pickOdds(match, item.id)}</b></span>}</span>
             </span>) : <span className="round-tile-none">{data ? 'No pick this round' : 'Loading…'}</span>}
           </button>;
         })}
@@ -592,17 +601,18 @@ export default function VirtualFootballPage({ showResults = false }) {
                   <p className="vf-history-note">Statistics cover every saved round within your date and week filters. Result filtering only changes the table. Dates use your local time. {stats.rounds > weekGroups.length ? `The table shows the latest ${weekGroups.length} of ${stats.rounds} rounds; narrow the dates to see older ones. ` : ''}{market.id === 'over' ? 'Both picks must win for a round to win; either pick losing makes it a losing round. ' : ''}Incomplete rounds break the streak; skipped rounds are not counted.</p>
                   <div className="vf-results-table-scroll">
                     <table className="vf-results-table">
-                      <thead><tr><th scope="col">Fixture</th><th scope="col">Prediction</th><th scope="col">Score</th><th scope="col">Result</th></tr></thead>
+                      <thead><tr><th scope="col">Fixture</th><th scope="col">Prediction</th><th scope="col">Odds</th><th scope="col">Score</th><th scope="col">Result</th></tr></thead>
                       {weekGroups.map(group => <tbody key={group.key}>
-                        <tr className="vf-results-week"><th scope="rowgroup" colSpan="4">{group.week} · {formatTime(group.createdAt)} · {group.rows.length} selected {group.rows.length === 1 ? 'pick' : 'picks'} · Round: {group.outcome}</th></tr>
+                        <tr className="vf-results-week"><th scope="rowgroup" colSpan="5">{group.week} · {formatTime(group.createdAt)} · {group.rows.length} selected {group.rows.length === 1 ? 'pick' : 'picks'} · Round: {group.outcome}</th></tr>
                         {group.rows.map(row => <tr key={row.id}>
                           <td><span className="vf-fixture-inline"><Crest code={row.home} size="sm" /><strong>{row.home} vs {row.away}</strong><Crest code={row.away} size="sm" /></span><small>{formatTime(row.createdAt)}</small></td>
                           <td>{row.prediction}</td>
+                          <td className="vf-results-odds">{Number.isFinite(row.odds) ? row.odds.toFixed(2) : '—'}</td>
                           <td className="vf-results-score">{row.score || '—'}</td>
                           <td><span className={`vf-results-outcome vf-results-outcome-${row.result.toLowerCase().replace(' ', '-')}`}>{row.result}</span></td>
                         </tr>)}
                       </tbody>)}
-                      {!weekGroups.length && <tbody><tr><td colSpan="4" className="vf-results-no-picks">{history ? 'No selected picks have reported results for these filters.' : 'Loading saved results…'}</td></tr></tbody>}
+                      {!weekGroups.length && <tbody><tr><td colSpan="5" className="vf-results-no-picks">{history ? 'No selected picks have reported results for these filters.' : 'Loading saved results…'}</td></tr></tbody>}
                     </table>
                   </div>
                 </section>;

@@ -13,6 +13,7 @@ function createVirtualFootball(db) {
     const HISTORY_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
     const HISTORY_ROUNDS_SHOWN = 200;
     const HISTORY_MARKETS = ['over', 'over25', 'under', 'gg', 'ng', 'win'];
+    const PRICED = ['over', 'over25', 'under', 'gg', 'ng'];   // the Win price is the picked team's own: winOdds
     // Over 2.5 is one match per round, published only at this model confidence or higher.
     const OVER25_MIN_CONFIDENCE = 50;
     // Under 1.5 has no model of its own: it is the round's lowest Over 1.5 confidence, and
@@ -55,6 +56,12 @@ function createVirtualFootball(db) {
             if (winRule !== null && winRule !== 'odds') throw error('Invalid winner rule.');
             if (bttsConfidence !== null && (typeof bttsConfidence !== 'number' || !Number.isFinite(bttsConfidence) || bttsConfidence < 0 || bttsConfidence > 100)) throw error('Invalid BTTS confidence.');
             if (winOdds !== null && (typeof winOdds !== 'number' || !Number.isFinite(winOdds) || winOdds <= 1 || winOdds > 10000)) throw error('Invalid winner odds.');
+            // The bookmaker's prices when the round was read. A missing or odd price is left out, never a reason to refuse the feed.
+            const prices = {};
+            for (const key of PRICED) {
+                const value = m.prices?.[key];
+                if (typeof value === 'number' && Number.isFinite(value) && value > 1 && value <= 10000) prices[key] = value;
+            }
             if (selectedMarkets !== null) {
                 if (!Array.isArray(selectedMarkets) || selectedMarkets.length > HISTORY_MARKETS.length || new Set(selectedMarkets).size !== selectedMarkets.length || selectedMarkets.some(k => !HISTORY_MARKETS.includes(k)) || !/^[a-f0-9]{32}$/.test(roundId || '')) throw error('Invalid market shortlist.');
                 if (selectedMarkets.includes('win') && (!(winOdds > 1.70) || confidence === null || !['HOME', 'AWAY'].includes(m.pick))) throw error('Winner shortlist requires a team winner, odds above 1.70 and model confidence.');
@@ -68,7 +75,7 @@ function createVirtualFootball(db) {
                 if (selectedMarkets.includes('over25') && !(over25Confidence !== null && over25Confidence >= OVER25_MIN_CONFIDENCE)) throw error('Over 2.5 shortlist requires model confidence of at least 50%.');
                 if (selectedMarkets.includes('under') && (m.goals15 !== 'UNDER' || over15Confidence === null)) throw error('Under shortlist requires an UNDER call with a market confidence.');
             }
-            return { id, home: m.home.trim(), away: m.away.trim(), week: m.week.trim(), createdAt: m.createdAt, pick: m.pick, goals15: m.goals15 ?? null, btts: m.btts, confidence, bttsConfidence, over15Confidence, over25Confidence, winOdds, winRule, selectedMarkets, roundId, status: m.status, score: m.status === 'REPORTED' ? score : null };
+            return { id, home: m.home.trim(), away: m.away.trim(), week: m.week.trim(), createdAt: m.createdAt, pick: m.pick, goals15: m.goals15 ?? null, btts: m.btts, confidence, bttsConfidence, over15Confidence, over25Confidence, winOdds, winRule, ...(Object.keys(prices).length ? { prices } : {}), selectedMarkets, roundId, status: m.status, score: m.status === 'REPORTED' ? score : null };
         });
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -80,6 +87,8 @@ function createVirtualFootball(db) {
                     const saved = JSON.parse(old.payload);
                     if (saved.home !== row.home || saved.away !== row.away || saved.createdAt !== row.createdAt) throw error('Match identity changed. Use a new source ID after replacing the source database.', 409);
                     // Picks are immutable once published; later snapshots can update scores only.
+                    // Prices are filled in once for matches saved before the feed carried them.
+                    if (!saved.prices && row.prices) saved.prices = row.prices;
                     if (row.status === 'REPORTED') { saved.status = row.status; saved.score = row.score; }
                     db.prepare('UPDATE site_virtual_matches SET payload=? WHERE id=?').run(JSON.stringify(saved), row.id);
                 } else db.prepare('INSERT INTO site_virtual_matches VALUES (?,?,?)').run(row.id, row.createdAt, JSON.stringify(row));
@@ -129,6 +138,8 @@ function createVirtualFootball(db) {
         if (market === 'under') return home + away <= 1 ? 'WIN' : 'LOSS';
         return match.btts === (home > 0 && away > 0 ? 'GG' : 'NG') ? 'WIN' : 'LOSS';
     }
+    // The bookmaker's odds for this pick, or null when no price was saved.
+    const oddsOf = (match, market) => (market === 'win' ? match.winOdds : match.prices?.[market]) ?? null;
     function pickText(match, market) {
         if (market === 'win') return match.pick === 'HOME' ? `Home · ${match.home}` : match.pick === 'AWAY' ? `Away · ${match.away}` : null;
         if (market === 'over') return match.goals15 === 'OVER' ? 'Over 1.5 goals' : match.goals15 == null && match.btts === 'GG' ? 'Over 1.5 goals · GG signal' : null;
@@ -165,7 +176,7 @@ function createVirtualFootball(db) {
                 if (!prediction) continue;
                 const key = `${match.id.split(':')[0]}:${match.roundId}`;
                 if (!markets[market].has(key)) markets[market].set(key, { key, week: match.week, createdAt: match.createdAt, rows: [] });
-                markets[market].get(key).rows.push({ id: match.id, home: match.home, away: match.away, createdAt: match.createdAt, prediction, score: match.score, result: settle(match, market) });
+                markets[market].get(key).rows.push({ id: match.id, home: match.home, away: match.away, createdAt: match.createdAt, prediction, odds: oddsOf(match, market), score: match.score, result: settle(match, market) });
             }
         }
         const summary = {};
@@ -192,6 +203,31 @@ function createVirtualFootball(db) {
         const value = { historyStart: historyStart || null, oldest, roundsShown: HISTORY_ROUNDS_SHOWN, weeks: sortedWeeks, markets: summary };
         if (historyCache.size > 100) historyCache.clear();
         historyCache.set(cacheKey, { at: Date.now(), value });
+        return value;
+    }
+    // Home page: each market's longest losing streak on every finished Nigerian day, averaged over the days.
+    // Same rounds and streaks as the results archive. Today and days cut short (a full day has about 720
+    // rounds) are left out; 13 days, because results are kept for 14.
+    const DAY = 24 * 60 * 60 * 1000, NIGERIA = 60 * 60 * 1000;
+    let averagesCache = null;
+    function dailyAverages({ now = Date.now(), days = 13, leastRounds = 540 } = {}) {
+        const today = Math.floor((now + NIGERIA) / DAY), historyStart = db.prepare('SELECT started_at FROM site_virtual_history_epoch WHERE id=1').get()?.started_at || 0;
+        const key = `${today}:${historyStart}:${days}:${leastRounds}`;
+        if (averagesCache?.key === key && now - averagesCache.at < NIGERIA) return averagesCache.value;
+        const full = [];
+        for (let day = today - 1; day >= today - days; day--) {
+            const from = day * DAY - NIGERIA;
+            if (from + DAY <= historyStart) break;
+            const { markets } = history({ from, to: from + DAY - 1 });
+            if (Math.max(...HISTORY_MARKETS.map(market => markets[market].wins + markets[market].losses)) >= leastRounds) full.push({ day: new Date(day * DAY).toISOString().slice(0, 10), markets });
+        }
+        const markets = {};
+        for (const market of HISTORY_MARKETS) {
+            const worst = full.map(item => item.markets[market]).filter(m => m.wins + m.losses).map(m => m.worst);
+            if (worst.length) markets[market] = { average: Math.round(worst.reduce((sum, value) => sum + value, 0) / worst.length * 10) / 10, days: worst.length };
+        }
+        const value = { days: full.length, from: full.at(-1)?.day || null, to: full[0]?.day || null, markets };
+        averagesCache = { key, at: now, value };
         return value;
     }
     // For the AI assistant: the newest open round's published picks and each market's record over
@@ -371,6 +407,6 @@ function createVirtualFootball(db) {
             recordFrom: past.oldest ? new Date(past.oldest + 3600000).toISOString().slice(0, 16).replace('T', ' ') : null
         };
     }
-    return { ingest, view, history, assistantFacts, callRecord, MARKETS: HISTORY_MARKETS };
+    return { ingest, view, history, dailyAverages, assistantFacts, callRecord, MARKETS: HISTORY_MARKETS };
 }
 module.exports = { createVirtualFootball };

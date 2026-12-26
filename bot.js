@@ -5386,7 +5386,7 @@ async function handleHttpRequest(req, res) {
 
     // Home page: the average worst losing streak a day in each game, never the single worst one.
     if (parsedUrl.pathname === '/public-streak-averages' && req.method === 'GET') {
-        return sendJson(res, 200, dailyStreakArchive.averages());
+        return sendJson(res, 200, { ...dailyStreakArchive.averages(), virtual: virtualFootball.dailyAverages() });
     }
 
     // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].
