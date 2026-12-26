@@ -29,6 +29,7 @@ const stayStatistics = require('./stay-statistics');
 const logicTracker = require('./logic-tracker');
 const logicPlay = require('./logic-play');
 const winFollow = require('./win-follow');
+const { overlayPicks } = require('./overlay-picks');
 const { createTimeHistory } = require('./time-history');
 const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
@@ -5953,6 +5954,8 @@ async function handleHttpRequest(req, res) {
                 ...adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
                 ...logicPlay.tags(session.config, (market, rule) => logicBoard(lastPrediction)?.markets[market].find(l => l.rule === rule)?.longest)
             },
+            // Each enabled game's pick for the draw and whether it is bet, for the overlay.
+            livePicks: livePred ? overlayPicks(session, lastPredData.drawId, publicLivePicks(livePred), betzeroRollover.enabled(session)) : null,
             cbStatus: activeCb,
             retryStatus,
             currentStep: session.config.unifiedMode 

@@ -734,7 +734,7 @@ function injectLiveOverlay() {
         }
         #balls49-overlay-root * { box-sizing: border-box; }
         .b49-panel {
-            width: 300px; min-width: 150px; min-height: 52px; overflow: auto; resize: both; box-sizing: border-box;
+            width: 300px; min-width: 150px; min-height: 52px; max-height: calc(100vh - 24px); overflow: auto; resize: both; box-sizing: border-box;
             background: #0a2317; border: 1px solid #2c5540; border-radius: 10px; box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
             container-type: inline-size; container-name: b49-overlay;
         }
@@ -780,6 +780,29 @@ function injectLiveOverlay() {
         }
         .b49-rule-tag:hover::after, .b49-rule-tag:focus-visible::after { opacity: 1; visibility: visible; }
         .b49-rule-tag:focus-visible { box-shadow: 0 0 0 2px var(--tag); }
+
+        /* The picks for the draw: number balls and colour names in the game's own colours. */
+        .b49-picks { display: grid; gap: 9px; padding-top: 10px; border-top: 1px solid #2c5540; }
+        .b49-picks[hidden] { display: none; }
+        .b49-pick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font-size: 13px; font-weight: 700; color: #fff; }
+        .b49-pick-state { font-size: 11px; font-weight: 600; color: #b3c6bb; }
+        .b49-pick.is-betting .b49-pick-state { padding: 1px 8px; border-radius: 999px; background: #ffd96b; color: #1b1403; font-weight: 800; }
+        .b49-pick-items { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; color: #dbe6df; }
+        .b49-ball {
+            --ball: #d63a32; --light: #ff8f83; --dark: #6b1511;
+            display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 999px; color: #fff; font-size: 14px; font-weight: 800; line-height: 1;
+            font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+            background: radial-gradient(ellipse 34% 20% at 38% 16%, rgba(255, 255, 255, .8), transparent), radial-gradient(circle at 40% 26%, var(--light), var(--ball) 46%, var(--dark) 100%);
+        }
+        .b49-ball.is-blue { --ball: #2468cf; --light: #7fb8ff; --dark: #0c2d66; }
+        .b49-ball.is-green { --ball: #18884d; --light: #6fdd9f; --dark: #07401f; }
+        .b49-ball.is-yellow { --ball: #f0bc2e; --light: #fff0ad; --dark: #8c6108; color: #2a1d02; text-shadow: none; }
+        .b49-colour { height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; background: #c62f27; color: #fff; font-size: 13px; font-weight: 800; }
+        .b49-colour.is-blue { background: #1c62b9; }
+        .b49-colour.is-green { background: #11773f; }
+        .b49-colour.is-yellow { background: #ffd23f; color: #1d1a05; }
+        .b49-colour.is-black { background: #000; }
+        .b49-colour.is-side { background: transparent; }
 
         .b49-decision-reason { font-size: 12px; line-height: 1.45; color: #dbe6df; }
         .b49-decision-label { font-size: 11px; font-weight: 600; color: #b3c6bb; }
@@ -861,6 +884,7 @@ function injectLiveOverlay() {
                     </div>
                     <div class="b49-rule-line" id="overlayRuleLine" hidden>Logic <span class="b49-rule-tag" id="overlayRuleTag" tabindex="0" data-tip=""></span></div>
                 </div>
+                <div class="b49-picks" id="overlayPicks" hidden></div>
                 <div class="b49-decision-reason">
                     <div class="b49-decision-label">Why</div>
                     <div id="overlayDecisionReason">Waiting for the next draw decision.</div>
@@ -982,6 +1006,34 @@ function injectLiveOverlay() {
     });
 }
 
+// The picks for the draw, as the bot sends them (stats.livePicks). Redrawn only when they change.
+let shownPicks = '';
+function showPicks(live, halted) {
+    const box = document.getElementById('overlayPicks');
+    if (!box) return;
+    const key = JSON.stringify([live || null, halted]);
+    if (key === shownPicks && box.childElementCount) return;
+    shownPicks = key;
+    const make = (tag, className, text) => { const el = document.createElement(tag); el.className = className; if (text !== undefined) el.textContent = text; return el; };
+    const colours = ['red', 'blue', 'green', 'yellow', 'black'], tone = colour => colours.includes(colour) ? `is-${colour}` : 'is-side';
+    const ballTone = n => n === 49 ? 'is-yellow' : ['is-green', 'is-red', 'is-blue'][n % 3];
+    const games = Array.isArray(live?.games) ? live.games : [];
+    box.hidden = !games.length;
+    box.replaceChildren();
+    if (!games.length) return;
+    box.append(make('div', 'b49-decision-label', `Picks for draw #${live.drawId}`));
+    for (const game of games) {
+        const row = make('div', `b49-pick${game.betting ? ' is-betting' : ''}`), head = make('div', 'b49-pick-head'), items = make('div', 'b49-pick-items'), pick = game.pick;
+        head.append(make('span', '', game.name), make('span', 'b49-pick-state', game.betting ? 'Betting' : halted ? 'Stopped' : 'Not betting'));
+        if (Array.isArray(pick?.numbers)) items.append(...pick.numbers.map(n => make('span', `b49-ball ${ballTone(Number(n))}`, String(n))));
+        else if (Array.isArray(pick?.colours)) items.append(...pick.colours.map(c => make('span', `b49-colour ${tone(c)}`, c.charAt(0).toUpperCase() + c.slice(1))));
+        else if (pick?.side) items.append(make('span', 'b49-colour is-side', pick.side === 'HIGH' ? '▲ High' : pick.side === 'LOW' ? '▼ Low' : String(pick.side)));
+        else items.textContent = 'No pick this draw';
+        row.append(head, items);
+        box.append(row);
+    }
+}
+
 function updateLiveOverlay(data) {
     if (!document.getElementById('balls49-overlay-root')) injectLiveOverlay();
 
@@ -1052,6 +1104,7 @@ function updateLiveOverlay(data) {
     if (lastLosses === 0 && data.losses > 0) lastLosses = data.losses;
 
     const isHalted = data.status && data.status.includes('Halted');
+    showPicks(data.livePicks, Boolean(isHalted));
     const isCbActive = data.cbStatus && data.cbStatus.active;
     const isWarning = data.status && (data.status.includes('WAITING') || data.status.includes('CB'));
 
