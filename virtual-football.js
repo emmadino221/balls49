@@ -5,6 +5,7 @@ function createVirtualFootball(db) {
         id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, payload TEXT NOT NULL
     ); CREATE TABLE IF NOT EXISTS site_virtual_feed (id INTEGER PRIMARY KEY CHECK(id=1), accepted_at INTEGER NOT NULL, source_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS site_virtual_history_epoch (id INTEGER PRIMARY KEY CHECK(id=1), started_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS site_virtual_rates (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS site_virtual_matches_created ON site_virtual_matches (created_at DESC, id DESC);`);
     const error = (message, status = 400) => Object.assign(new Error(message), { status });
     // Every match of the newest rounds is kept for the live page. Older rows are kept only
@@ -16,6 +17,18 @@ function createVirtualFootball(db) {
     const PRICED = ['over', 'over25', 'under', 'gg', 'ng'];   // the Win price is the picked team's own: winOdds
     // Over 2.5 is one match per round, published only at this model confidence or higher.
     const OVER25_MIN_CONFIDENCE = 50;
+    // How often each price has won, counted by the collector over every finished match: { market: [[from, to, matches, won]] }.
+    // An extra beside the picks, so anything unexpected is left out instead of refusing the feed.
+    function cleanRates(raw) {
+        const rates = {};
+        for (const market of HISTORY_MARKETS) {
+            const bands = raw?.[market];
+            if (!Array.isArray(bands) || bands.length > 50) continue;
+            rates[market] = bands.filter(b => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] >= 1 && b[1] > b[0]
+                && Number.isSafeInteger(b[2]) && Number.isSafeInteger(b[3]) && b[2] > 0 && b[3] >= 0 && b[3] <= b[2]);
+        }
+        return Object.values(rates).some(bands => bands.length) ? rates : null;
+    }
     // Under 1.5 has no model of its own: it is the round's lowest Over 1.5 confidence, and
     // only when that confidence is at most this.
     const SELECTED = "COALESCE(json_array_length(payload, '$.selectedMarkets'), 0) > 0";
@@ -109,6 +122,8 @@ function createVirtualFootball(db) {
                 }
             }
             db.prepare('INSERT INTO site_virtual_feed VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET accepted_at=excluded.accepted_at, source_at=excluded.source_at').run(Number(timestamp), input.sourceAt);
+            const rates = cleanRates(input.rates);
+            if (rates) db.prepare('INSERT INTO site_virtual_rates VALUES (1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(JSON.stringify(rates));
             db.prepare('DELETE FROM site_virtual_matches WHERE created_at < ?').run(Date.now() - HISTORY_RETENTION_MS);
             const boundary = db.prepare('SELECT created_at FROM site_virtual_matches ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET ?').get(RECENT_MATCHES);
             if (boundary) db.prepare(`DELETE FROM site_virtual_matches WHERE created_at < ? AND NOT (${SELECTED})`).run(boundary.created_at);
@@ -126,7 +141,7 @@ function createVirtualFootball(db) {
             const expired = m.status === 'UPCOMING' && (stale || Date.now() - m.createdAt > 180000);
             return { ...m, status: expired ? 'EXPIRED' : m.status };
         });
-        return { updatedAt: feed?.accepted_at || null, sourceAt: feed?.source_at || null, historyStart: historyStart || null, stale, matches };
+        return { updatedAt: feed?.accepted_at || null, sourceAt: feed?.source_at || null, historyStart: historyStart || null, stale, rates: JSON.parse(db.prepare('SELECT payload FROM site_virtual_rates WHERE id=1').get()?.payload || 'null'), matches };
     }
     function settle(match, market) {
         const score = typeof match.score === 'string' ? match.score.match(/^(\d{1,2})-(\d{1,2})$/) : null;

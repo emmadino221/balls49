@@ -8,6 +8,7 @@ import './member-pages.css';
 import { useMemberTools } from '../member-tools.js';
 
 import { teamInfo } from '../virtual-teams.js';
+import { priceRate } from '../price-rate.js';
 
 function formatTime(value) {
   if (!value) return 'Time unavailable';
@@ -72,6 +73,18 @@ function getMarketPrediction(match, market) {
 function pickOdds(match, market) {
   const value = market === 'win' ? match.winOdds : match.prices?.[market];
   return Number.isFinite(value) ? value.toFixed(2) : null;
+}
+
+// The pick's price has won this often; green when it wins often (55% or more).
+function RateTag({ match, market, rates }) {
+  const rate = priceRate(rates?.[market], market === 'win' ? match.winOdds : match.prices?.[market]);
+  return rate && <span className={`vf-rate${rate.often ? ' is-often' : ''}`}>{rate.often ? 'Wins often' : 'Won'} {rate.percent}%</span>;
+}
+
+function RateLine({ match, market, rates }) {
+  const rate = priceRate(rates?.[market], market === 'win' ? match.winOdds : match.prices?.[market]);
+  return rate && <span className="vf-rate-line"><RateTag match={match} market={market} rates={rates} />
+    <span>Odds from {rate.from} to {rate.to} won {rate.percent}% of {rate.matches.toLocaleString('en-GB')} finished matches. Low odds win more often but pay less.</span></span>;
 }
 
 /* ---------- Analysis helpers: everything below is counted from the feed itself ---------- */
@@ -210,7 +223,7 @@ function CompareRow({ label, home, away, format, lowerIsBetter }) {
   </div>;
 }
 
-function MatchCard({ match, market, form, record, reported: finished }) {
+function MatchCard({ match, market, form, record, reported: finished, rates }) {
   // The Under 1.5 pick reuses the Over 1.5 model, so its confidence is the remainder.
   const marketConfidence = market === 'win' ? match.confidence
     : market === 'over25' ? match.over25Confidence
@@ -273,6 +286,7 @@ function MatchCard({ match, market, form, record, reported: finished }) {
           <small>{marketPrediction?.label || '1X2 prediction'}</small>
           <strong>{marketPrediction?.value || pickLabel}</strong>
           {pickOdds(match, market) && <em className="vf-odds">Odds <b>{pickOdds(match, market)}</b></em>}
+          <RateLine match={match} market={market} rates={rates} />
         </span>
         {confidence !== null && <span className="vf-ring-wrap">
           <span className="vf-ring" style={{ '--value': Math.min(100, Math.max(0, confidence)) }} role="img" aria-label={`${confidenceLabel} ${confidence.toFixed(1)} percent`}>
@@ -412,7 +426,8 @@ function RoundHero({ data, error, week, picksFor, activeMarket, onChoose }) {
               <span className="round-tile-teams"><Crest code={match.home} /><i>v</i><Crest code={match.away} /></span>
               <span className="round-tile-pick"><b>{shortPick(match, item.id)}</b><small>{teamInfo(match.home).name} v {teamInfo(match.away).name}</small></span>
               <span className="round-tile-side">{tileConfidence(match, item.id) && <em>{tileConfidence(match, item.id)}</em>}
-                {pickOdds(match, item.id) && <span>Odds <b>{pickOdds(match, item.id)}</b></span>}</span>
+                {pickOdds(match, item.id) && <span>Odds <b>{pickOdds(match, item.id)}</b></span>}
+                <RateTag match={match} market={item.id} rates={data?.rates} /></span>
             </span>) : <span className="round-tile-none">{data ? 'No pick this round' : 'Loading…'}</span>}
           </button>;
         })}
@@ -624,7 +639,7 @@ export default function VirtualFootballPage({ showResults = false }) {
               <p>{activeMarket === 'over'
                 ? 'This round is skipped for Over 1.5 because two qualifying matches are not available. Check again next round.'
                 : 'No current match meets the selection requirements. Check again next round.'}</p></div>
-            : <div className="vf-match-grid">{visibleMatches.map(match => <MatchCard key={match.id} match={match} market={activeMarket} form={form} record={record} reported={reported} />)}</div>}
+            : <div className="vf-match-grid">{visibleMatches.map(match => <MatchCard key={match.id} match={match} market={activeMarket} form={form} record={record} reported={reported} rates={data.rates} />)}</div>}
       </section>
 
       {!showResults && roundTable.length > 0 && <section className="vf-fixtures vf-round">

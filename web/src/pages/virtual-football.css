@@ -243,6 +243,9 @@
 .vf-pick-copy small { color: var(--light-gold, var(--muted)); font-size: var(--text-xs, 13px); font-weight: 700; }
 .vf-pick-copy strong { overflow-wrap: anywhere; color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: clamp(19px, 2.2vw, 23px); font-weight: 700; line-height: 1.2; }
 .vf-odds { justify-self: start; margin-top: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); background: var(--surface); font-size: 13px; font-style: normal; font-weight: 600; }
+.vf-rate { justify-self: start; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vf-rate.is-often { border-color: transparent; color: var(--success); background: color-mix(in srgb, var(--success) 13%, var(--surface)); font-weight: 700; }
+.vf-rate-line { display: grid; gap: 5px; margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .vf-odds b { margin-left: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .vf-ring-wrap { display: grid; flex: 0 0 auto; justify-items: center; gap: 6px; }
 .vf-ring-wrap small { color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 700; }

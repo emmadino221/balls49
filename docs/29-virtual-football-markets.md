@@ -216,3 +216,10 @@ and publisher. Results from before this have odds for Win only, apart from the l
 
 `/public-streak-averages` adds `virtual`: each market's longest losing streak on every finished Nigerian day,
 averaged over up to 13 days. Days with under 540 rounds (a full day has about 720) are left out.
+
+## Win rate beside the odds (26 December 2026)
+
+`price_rates.py` in the virtual repository counts how often each price band has won, over every finished match
+since 14 November 2026 (Over 2.5 since its prices started on 26 December), and the publisher sends it as `rates`.
+The page shows it from 200 matches a band; the green "Wins often" tag needs 55% or more. It says how often a
+price wins, not that it pays: every market has returned about 95 for each 100 staked.
