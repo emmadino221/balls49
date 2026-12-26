@@ -82,7 +82,7 @@ export default function AccountPage() {
             <span className={`member-state${approved ? ' is-approved' : ''}`}>{status}</span>
             <h2>{tier === 'premium' && account.plan?.period === 'week' ? 'Premium · Weekly' : planNames[tier] || 'Free Trial'}</h2>
             {daysLeft !== null && <p className="member-days">{daysLeft} {daysLeft === 1 ? 'day' : 'days'} left</p>}
-            <p>{paid ? 'Your approved markets are ready whenever new predictions arrive.' : 'Choose one market per draw. Your free pick appears in the final 10 seconds.'}</p>
+            <p>{paid ? 'Your approved markets are ready whenever new predictions arrive.' : 'You have 5 free picks every 3 hours. Each one appears in the final 10 seconds of the draw.'}</p>
             <div className="cp-call-actions"><a className="btn cp-btn-main" href={paid ? 'predictions.html' : 'free-trial.html'}>{paid ? 'Open predictions' : 'Open free trial'}</a><a className="btn cp-btn-line" href="history.html">View results</a></div>
           </article>
           <article className="cp-panel member-details"><h2>Membership details</h2>
@@ -93,7 +93,7 @@ export default function AccountPage() {
             <p className="cp-note">Dates are shown in your local time.</p></article>
         </section>
 
-        <section aria-labelledby="member-markets"><div className="cp-head"><div><h2 id="member-markets">Your markets</h2><p className="cp-lead">{paid ? (available.length ? 'The markets with a tick are in your plan.' : 'No markets are listed for this plan. Contact the owner to review your approval.') : 'Free Trial lets you select one market on each draw. Premium unlocks selected games; Elite includes every market.'}</p></div><a className="btn btn-secondary" href="pricing.html">Compare plans</a></div>
+        <section aria-labelledby="member-markets"><div className="cp-head"><div><h2 id="member-markets">Your markets</h2><p className="cp-lead">{paid ? (available.length ? 'The markets with a tick are in your plan.' : 'No markets are listed for this plan. Contact the owner to review your approval.') : 'Free Trial gives you 5 picks every 3 hours, from any market. Premium unlocks selected games; Elite includes every market.'}</p></div><a className="btn btn-secondary" href="pricing.html">Compare plans</a></div>
           <ul className="member-markets">{markets.map(([id, name]) => { const open = available.some(([key]) => key === id);
             return <li key={id} className={open ? 'is-open' : ''}><strong>{name}</strong><span>{open ? 'Approved' : 'Not in your plan'}</span></li>; })}</ul></section>
 

@@ -35,3 +35,8 @@ Each plan is stored in that user's SQLite-backed user record and is independent 
 - Keep the admin key, Telegram token, database, cookies, and runtime state out of source control.
 
 For environment setup, approval steps, and deployment details, see `SITE_ACCESS_SETUP.md` and `DEPLOYMENT_GUIDE.md`.
+
+## Free trial limit and assistant per prediction (26 December 2026)
+
+- **Free trial:** a signed-in account gets 5 picks every 3 hours, one market per draw (`trial-market.js`, table `site_trial_picks`). The 3 hours start with the first pick. A pick is used only when the free trial page asks for it (`take=1`); a skipped market costs nothing. Plan holders are not limited in their own markets, and the owner never is.
+- **Assistant:** the owner can turn it on for every prediction or only chosen ones (`markets` in `site_assistant_access`, empty = every prediction). The server keeps questions and tips to those games. Live picks still need a plan that includes the game.

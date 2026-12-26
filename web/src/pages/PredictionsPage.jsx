@@ -346,7 +346,7 @@ export default function PredictionsPage() {
               {shownPick
                 ? <LiveMarketPick key={closedPick ? `${closedPick.drawId}:${JSON.stringify(closedPick.predicted || {})}` : activePredictionKey} record={shownPick} marketId={activeGame.id} />
                 : <div className="pick-locked"><strong>{activeMarketHasAccess ? 'Waiting for the next pick' : previewPlan?.tier === 'trial' || accountPlan?.tier === 'trial' ? 'Your trial pick is on the free trial page' : `${activeGame.name} is a premium market`}</strong>
-                  <span>{activeMarketHasAccess ? 'It will appear here when the bot publishes it.' : 'Try one market free in the last 10 seconds of a draw, or choose a plan to see every pick early.'}</span>
+                  <span>{activeMarketHasAccess ? 'It will appear here when the bot publishes it.' : 'Sign up for 5 free picks every 3 hours, or choose a plan to see every pick early.'}</span>
                   {!activeMarketHasAccess && <div className="home-actions"><a className="btn btn-primary" href="free-trial.html">Open free trial</a><a className="btn btn-secondary" href="pricing.html">Compare plans</a></div>}</div>}
             </div>
             {shownPick?.ruleTag && <div className="prediction-rule-row"><span>Rule</span><RuleTag tag={shownPick.ruleTag} /></div>}

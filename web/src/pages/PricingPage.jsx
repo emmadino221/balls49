@@ -17,14 +17,14 @@ export default function PricingPage() {
   const toggle = id => setSelected(current => current.includes(id) ? current.filter(game => game !== id) : [...current, id]);
 
   return <main className="cp-page plans-page">
-    <PageBand title="Plans and pricing" text="Start with one free market, choose Premium markets, or get all predictions with Elite.">
+    <PageBand title="Plans and pricing" text="Start with 5 free picks every 3 hours, choose Premium markets, or get all predictions with Elite.">
       <span>Premium starts at</span><strong>{naira(PERIODS.week.price)}</strong><span>for one game, 7 days</span></PageBand>
     <div className="cp-wrap cp-body">
       <section className="plan-row" aria-label="Plans">
         <article className="plan-card">
           <h2>Free trial</h2><p className="plan-price">Free</p>
-          <p>Try one market and learn how each prediction works.</p>
-          <ul><li>Choose one market for each draw</li><li>Prediction appears in the final 10 seconds</li><li>Prediction guide and public history</li></ul>
+          <p>Create a free account and learn how each prediction works.</p>
+          <ul><li>5 free picks every 3 hours</li><li>Any market, one for each draw</li><li>Prediction appears in the final 10 seconds</li><li>Prediction guide and public history</li></ul>
           <a className="btn btn-secondary" href="free-trial.html">Open free trial</a>
         </article>
         <article className="plan-card is-main">

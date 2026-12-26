@@ -125,7 +125,11 @@ export default function AssistantChat({ session }) {
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(loadChat);
-  const [games, setGames] = useState(loadGames);
+  const [picked, setGames] = useState(loadGames);
+  // The owner can turn the assistant on for some predictions only (status.markets); null = every game.
+  const covers = status?.markets || null;
+  const games = !covers ? picked : covers.length === 1 ? covers : picked.filter(id => covers.includes(id));
+  const gameChoices = !covers ? GAMES : GAMES.filter(([id]) => id ? covers.includes(id) : covers.length > 1);
   const [football, setFootball] = useState(loadFootball);
   const footballKey = football.join(',');     // '' = all football markets
   const pickFootball = id => setFootball(current => !id ? [] : current.includes(id) ? current.filter(m => m !== id) : FOOTBALL_IDS.filter(m => m === id || current.includes(m)));
@@ -353,7 +357,7 @@ export default function AssistantChat({ session }) {
         </div>
       </header>
       <div className="assistant-games" role="group" aria-label="Games to get suggestions for (pick one or more)">
-        {GAMES.map(([id, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
+        {gameChoices.map(([id, name]) => <button type="button" key={id || 'all'} aria-pressed={id ? games.includes(id) : !games.length} disabled={busy}
           onClick={() => pickGame(id)}>{name}</button>)}
       </div>
       {games.includes('vfootball') && <div className="assistant-games is-football" role="group" aria-label="Virtual Football predictions to get (pick one or more)">
@@ -363,8 +367,8 @@ export default function AssistantChat({ session }) {
       <div className="assistant-log" ref={log} aria-live="polite">
         {!messages.length && <div className="assistant-empty">
           <h3>Hi{session.user?.name ? ` ${String(session.user.name).split(' ')[0]}` : ''}! What do you want to play?</h3>
-          <p>Pick one or more games above, then ask me what to play, how your sessions went, or how a feature works.</p>
-          <div className="assistant-starters">{STARTERS.filter(text => betting || !/automation/.test(text)).map(starter => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}>{starter}</button>)}</div>
+          <p>{covers?.length === 1 ? 'Ask me' : 'Pick one or more games above, then ask me'} what to play, how your sessions went, or how a feature works.</p>
+          <div className="assistant-starters">{STARTERS.filter(text => (betting || !/automation/.test(text)) && (covers?.length !== 1 || !/Which market/.test(text))).map(starter => <button type="button" key={starter} disabled={busy} onClick={() => send(starter)}>{starter}</button>)}</div>
         </div>}
         {messages.map((message, i) => {
           if (message.role === 'ftip') return <FootballTipCard key={i} football={message.football} fresh={i === messages.length - 1} />;

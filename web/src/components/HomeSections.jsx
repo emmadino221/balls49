@@ -68,7 +68,7 @@ export function NextMatch({ match }) {
 
 export function TrialBand() {
   return <section className="trial-band"><div className="page-container">
-    <div><h2>Try one 49ja market free</h2><p>The pick is shown in the last 10 seconds before each draw.</p></div>
+    <div><h2>Try our 49ja picks free</h2><p>Sign up for 5 free picks every 3 hours, shown in the last 10 seconds before the draw.</p></div>
     <a className="btn btn-primary" href="free-trial.html">Start free trial</a>
   </div></section>;
 }

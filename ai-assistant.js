@@ -10,6 +10,9 @@ const PRICES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'clau
 const MEMBER_DAILY_LIMIT = 30, OWNER_DAILY_LIMIT = 200;
 const MAX_QUESTION = 1000, MAX_ANSWER = 8000, MAX_MESSAGES = 12;
 
+// What the owner can turn the assistant on for, one by one. BetZero Single comes with Bet49, as in the plans.
+const GRANT_MARKETS = ['betzero', 'bet49', 'rainbow', 'totalColor', 'totalColor1', 'hilo', 'vfootball'];
+
 const lagosDay = (now = Date.now()) => new Date(now + 3600000).toISOString().slice(0, 10);
 
 const INSTRUCTIONS = `You are the Emmy-Bet Assistant, a friendly chat helper for members who follow 49ja and Virtual Football. Emmy-Bet is not affiliated with any bookmaker or game company: say "your betting site" instead of naming one. Members use the site's predictions, a Chrome extension that bets for them, and a betting journal. Not every member has the extension: bring it up only when their own data shows it or they ask about it. Many read English as a second language.
@@ -22,7 +25,7 @@ HOW TO ANSWER
 - Always use the member's exact picks from <live_draw>: say the exact numbers or colours to play.
 
 CHOSEN GAME
-- The member picks games in the chat; they are given as <chosen_game> (one game, several games separated by commas, or "All games"). Talk only about the chosen games (the facts only cover them). If the member asks about another game, say in one line to pick that game at the top of the chat.
+- The member picks games in the chat; they are given as <chosen_game> (one game, several games separated by commas, or "All games"). Talk only about the chosen games (the facts only cover them). If the member asks about another game, say in one line to pick that game at the top of the chat. But if <assistant_covers> is given, this member's assistant covers only those games: for any other game say in one line that their assistant covers only those, and that they can ask the owner to add more.
 - Several games: answer "what should I play?" with one short block per chosen game (PLAY calls first), each in the answer shape below. Keep each block to 2 to 4 lines.
 - If it is "All games", answer "what should I play?" with the ONE best game only: the PLAY call with the highest score. If no game has a PLAY call, say to wait and name the game closest to PLAY. Do not list every game.
 
@@ -92,10 +95,12 @@ function createAssistant(db, { getSetting, setSetting }) {
         account TEXT NOT NULL, day TEXT NOT NULL, messages INTEGER NOT NULL DEFAULT 0,
         input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (account, day));`);
-    const accessRow = db.prepare('SELECT granted_at FROM site_assistant_access WHERE account = ?');
-    const grantRow = db.prepare('INSERT INTO site_assistant_access (account, granted_at) VALUES (?, ?) ON CONFLICT(account) DO NOTHING');
+    // markets: the predictions the owner chose for the member, as a comma list. Empty = every prediction.
+    if (!db.prepare('PRAGMA table_info(site_assistant_access)').all().some(c => c.name === 'markets')) db.exec("ALTER TABLE site_assistant_access ADD COLUMN markets TEXT NOT NULL DEFAULT ''");
+    const accessRow = db.prepare('SELECT granted_at, markets FROM site_assistant_access WHERE account = ?');
+    const grantRow = db.prepare('INSERT INTO site_assistant_access (account, granted_at, markets) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET markets = excluded.markets');
     const revokeRow = db.prepare('DELETE FROM site_assistant_access WHERE account = ?');
-    const allAccess = db.prepare('SELECT account, granted_at FROM site_assistant_access ORDER BY granted_at DESC');
+    const allAccess = db.prepare('SELECT account, granted_at, markets FROM site_assistant_access ORDER BY granted_at DESC');
     const usageRow = db.prepare('SELECT messages, input_tokens, output_tokens FROM site_assistant_usage WHERE account = ? AND day = ?');
     const countMessage = db.prepare(`INSERT INTO site_assistant_usage (account, day, messages) VALUES (?, ?, 1)
         ON CONFLICT(account, day) DO UPDATE SET messages = messages + 1`);
@@ -110,13 +115,32 @@ function createAssistant(db, { getSetting, setSetting }) {
     const configured = () => Boolean(process.env.ANTHROPIC_API_KEY);
     const switchedOn = () => getSetting('assistant_enabled') !== 'false';
     const hasAccess = account => account === OWNER || Boolean(accessRow.get(account));
+    const chosen = row => row?.markets ? row.markets.split(',') : null;
+    // The games a member's assistant covers, or null for all of them.
+    function marketsFor(account) {
+        const list = account === OWNER ? null : chosen(accessRow.get(account));
+        return list && list.flatMap(m => m === 'bet49' ? ['bet49', 'betzeroSingle'] : [m]);
+    }
+    // The games picked in the chat, kept to the ones this member's assistant covers. None left = all of those.
+    function keepTo(account, focus) {
+        const allowed = marketsFor(account);
+        if (!allowed) return focus;
+        const kept = focus.filter(m => allowed.includes(m));
+        return kept.length ? kept : allowed;
+    }
+    // markets: null for every prediction, or a list from GRANT_MARKETS. False when the list is not valid.
+    function grant(account, markets = null) {
+        if (markets !== null && (!Array.isArray(markets) || !markets.length || markets.some(m => !GRANT_MARKETS.includes(m)))) return false;
+        grantRow.run(account, Date.now(), markets ? GRANT_MARKETS.filter(m => markets.includes(m)).join(',') : '');
+        return true;
+    }
     const limitFor = account => account === OWNER ? OWNER_DAILY_LIMIT : MEMBER_DAILY_LIMIT;
     const used = (account, now) => usageRow.get(account, lagosDay(now))?.messages || 0;
 
     function status(account, now = Date.now()) {
         const access = hasAccess(account), count = used(account, now), limit = limitFor(account);
         return { available: access && configured() && switchedOn(), access, configured: configured(), enabled: switchedOn(),
-            limit, used: count, remaining: Math.max(0, limit - count) };
+            markets: marketsFor(account), limit, used: count, remaining: Math.max(0, limit - count) };
     }
     // Counts the message before it is answered, so a failing or abandoned answer still counts.
     function claim(account, now = Date.now()) {
@@ -137,7 +161,7 @@ function createAssistant(db, { getSetting, setSetting }) {
         return { configured: configured(), enabled: switchedOn(), model: MODEL, memberDailyLimit: MEMBER_DAILY_LIMIT,
             today: withCost(sum(today)), last30Days: withCost(sum(month)),
             owner: { messagesToday: todayBy.get(OWNER)?.messages || 0, messages30Days: byAccount.get(OWNER)?.messages || 0 },
-            members: allAccess.all().map(r => ({ email: r.account, grantedAt: r.granted_at,
+            members: allAccess.all().map(r => ({ email: r.account, grantedAt: r.granted_at, markets: chosen(r),
                 messagesToday: todayBy.get(r.account)?.messages || 0, messages30Days: byAccount.get(r.account)?.messages || 0 })) };
     }
 
@@ -159,7 +183,7 @@ function createAssistant(db, { getSetting, setSetting }) {
     function system(context) {
         return [
             { type: 'text', text: INSTRUCTIONS },
-            { type: 'text', text: `<chosen_game>${context.focus || 'All games'}</chosen_game>\n<site_data>\n${JSON.stringify(context.site)}\n</site_data>\n<live_draw>\n${JSON.stringify(context.live)}\n</live_draw>${context.football ? `\n<virtual_football>\n${JSON.stringify(context.football)}\n</virtual_football>` : ''}\n<member_data>\n${JSON.stringify(context.member)}\n</member_data>\nNow (Nigeria time): ${context.nowLagos}` }
+            { type: 'text', text: `<chosen_game>${context.focus || 'All games'}</chosen_game>${context.covers ? `\n<assistant_covers>${context.covers}</assistant_covers>` : ''}\n<site_data>\n${JSON.stringify(context.site)}\n</site_data>\n<live_draw>\n${JSON.stringify(context.live)}\n</live_draw>${context.football ? `\n<virtual_football>\n${JSON.stringify(context.football)}\n</virtual_football>` : ''}\n<member_data>\n${JSON.stringify(context.member)}\n</member_data>\nNow (Nigeria time): ${context.nowLagos}` }
         ];
     }
 
@@ -202,7 +226,7 @@ function createAssistant(db, { getSetting, setSetting }) {
     return {
         OWNER, MODEL, status, claim, record, overview, cleanMessages, system, answer, failure,
         hasAccess, configured, setEnabled: on => setSetting('assistant_enabled', on ? 'true' : 'false'),
-        grant: (account, now = Date.now()) => { grantRow.run(account, now); },
+        grant, marketsFor, keepTo,
         revoke: account => { revokeRow.run(account); },
         forget: account => { revokeRow.run(account); forgetUsage.run(account); }
     };
@@ -266,4 +290,4 @@ function memberSummary({ automation, journal, plan, firstName }) {
     return { firstName: firstName || undefined, plan, automation: auto, journal: sessions.length ? sessions : 'No journal sessions yet.' };
 }
 
-module.exports = { createAssistant, memberSummary, playText, pickParts, INSTRUCTIONS, MODEL, MEMBER_DAILY_LIMIT, OWNER_DAILY_LIMIT, lagosDay };
+module.exports = { createAssistant, GRANT_MARKETS, memberSummary, playText, pickParts, INSTRUCTIONS, MODEL, MEMBER_DAILY_LIMIT, OWNER_DAILY_LIMIT, lagosDay };

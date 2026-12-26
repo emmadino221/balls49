@@ -4,7 +4,7 @@ import './auth-page.css';
 
 const HISTORY_API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
 const FREE_ACCOUNT = [
-  ['A free 49ja pick', 'Choose a game and see its pick in the last 10 seconds before each draw.'],
+  ['5 free 49ja picks every 3 hours', 'Choose a game and see its pick in the last 10 seconds before the draw.'],
   ['Your own betting journal', 'Keep a private record of what you staked, won and lost.'],
   ['Quick to start', 'Your name and email are all we ask for. We send a code to confirm it is you.'],
 ];

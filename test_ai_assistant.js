@@ -24,6 +24,34 @@ test('owner always has the assistant; members only after the owner turns it on',
     assert.equal(assistant.status('ada@example.com').access, false);
 });
 
+test('the owner can turn it on for one prediction only, change it, or open every prediction', () => {
+    const { assistant, db } = setup();
+    assert.equal(assistant.grant('ada@example.com', ['betzero']), true);
+    assert.deepEqual(assistant.status('ada@example.com').markets, ['betzero']);
+    assert.deepEqual(assistant.keepTo('ada@example.com', []), ['betzero'], 'no choice means their own prediction');
+    assert.deepEqual(assistant.keepTo('ada@example.com', ['hilo', 'vfootball']), ['betzero'], 'other games are never sent');
+    assert.equal(assistant.grant('ada@example.com', ['hilo', 'bet49']), true);
+    assert.deepEqual(assistant.marketsFor('ada@example.com'), ['bet49', 'betzeroSingle', 'hilo'], 'BetZero Single comes with Bet49');
+    assert.deepEqual(assistant.keepTo('ada@example.com', ['hilo', 'betzero']), ['hilo']);
+    assert.deepEqual(assistant.overview().members[0].markets, ['bet49', 'hilo']);
+    for (const bad of [[], ['nope'], 'betzero', ['betzero', 'nope']]) assert.equal(assistant.grant('ada@example.com', bad), false);
+    assert.deepEqual(assistant.overview().members[0].markets, ['bet49', 'hilo'], 'a bad choice changes nothing');
+    assistant.grant('ada@example.com');
+    assert.equal(assistant.status('ada@example.com').markets, null);
+    assert.deepEqual([assistant.keepTo('ada@example.com', []), assistant.keepTo(assistant.OWNER, ['hilo'])], [[], ['hilo']]);
+    const text = c => assistant.system(c).map(p => p.text).join('');
+    assert.ok(text({ site: {}, live: {}, member: {}, covers: 'BetZero' }).includes('\n<assistant_covers>BetZero</assistant_covers>'));
+    assert.ok(!text({ site: {}, live: {}, member: {} }).includes('</assistant_covers>'));
+    db.close();
+});
+
+test('members who already had the assistant keep every prediction', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec("CREATE TABLE site_assistant_access (account TEXT PRIMARY KEY, granted_at INTEGER NOT NULL); INSERT INTO site_assistant_access VALUES ('old@example.com', 1)");
+    const assistant = createAssistant(db, { getSetting: () => undefined, setSetting: () => {} });
+    assert.deepEqual([assistant.status('old@example.com').access, assistant.status('old@example.com').markets], [true, null]);
+});
+
 test('the switch and a missing API key turn it off for everyone, the owner included', () => {
     const { assistant } = setup();
     process.env.ANTHROPIC_API_KEY = 'test-key';

@@ -10,7 +10,6 @@ const bestAgainstLuck = require('./best-against-luck');
 const betzeroRollover = require('./betzero-rollover');
 const tradingRuns = require('./trading-runs');
 const dailyLossLimit = require('./daily-loss-limit');
-const trialMarkets = require('./trial-market').createTrialMarkets();
 const predictionOptimizer = require('./prediction-optimizer');
 const ownerHold = require('./owner-hold');
 const betzeroSingle = require('./betzero-single');
@@ -143,6 +142,9 @@ const tradeJournal = createTradeJournal(siteDb);
 // Messages from the Contact page, and "Forgot password?" links.
 const supportMessages = createSupportMessages(siteDb);
 const passwordReset = createPasswordReset(siteDb);
+// The 49ja free trial: sign in, one market per draw, five picks every three hours.
+const { createTrialMarkets, hasPick } = require('./trial-market');
+const trialMarkets = createTrialMarkets(siteDb);
 let timeHistoryBackfilled = false;
 function publicOutcomes(p) {
     return { betzero: p.result?.betzero || 'SKIP', bet49: p.result?.bet49 || 'SKIP',
@@ -4737,7 +4739,7 @@ async function handleHttpRequest(req, res) {
         const insights = require('./assistant-insights').cachedInsights(predictionLog);
         const names = require('./assistant-insights').MARKET_NAMES;
         // Auto tips are per Balls49 draw: Virtual Football has no tip of its own.
-        const picked = assistantFocus(parsedUrl.searchParams.get('market'));
+        const picked = aiAssistant.keepTo(account, assistantFocus(parsedUrl.searchParams.get('market')));
         const focus = picked.filter(market => market !== VFOOTBALL);
         const football = picked.includes(VFOOTBALL) ? footballTip(footballFocus(parsedUrl.searchParams.get('football'))) : null;
         if (picked.length && !focus.length) return sendJson(res, 200, { ready: false, football });
@@ -4806,7 +4808,7 @@ async function handleHttpRequest(req, res) {
         catch { automation = { unavailable: true }; }
         const user = session.admin ? null : getSiteUser(session.email);
         // The member can pick games in the chat; then only those games' figures are sent.
-        const focus = assistantFocus(data?.markets ?? data?.market);
+        const focus = aiAssistant.keepTo(account, assistantFocus(data?.markets ?? data?.market));
         const football = focus.includes(VFOOTBALL);
         const ballsFocus = focus.filter(market => market !== VFOOTBALL);
         const focusMarkets = ballsFocus.length ? ballsFocus : football ? [] : ASSISTANT_MARKETS;
@@ -4817,7 +4819,9 @@ async function handleHttpRequest(req, res) {
         // The assistant decides from its own figures: AI Optimize's record is left out.
         const siteFacts = { ...insights, markets: Object.fromEntries(focusMarkets.map(m => {
             const { aiOptimizeRecord, ...rest } = insights.markets[m]; return [m, rest]; })) };
+        const covers = aiAssistant.marketsFor(account);
         const context = {
+            covers: covers && covers.map(m => m === VFOOTBALL ? 'Virtual Football' : require('./assistant-insights').MARKET_NAMES[m]).join(', '),
             focus: focus.length ? focus.map(m => m === VFOOTBALL ? `Virtual Football (${footballMarkets.length ? footballMarkets.map(k => FOOTBALL_NAMES[k]).join(', ') : 'all markets'})` : require('./assistant-insights').MARKET_NAMES[m]).join(', ') : 'All games',
             football: footballFacts,
             site: siteFacts,
@@ -5027,7 +5031,7 @@ async function handleHttpRequest(req, res) {
         const email = String(data?.email || '').trim().toLowerCase();
         if (data?.action === 'grant') {
             if (!getSiteUser(email)) return sendJson(res, 404, { error: 'No account uses this email. The member needs to sign up first.' });
-            aiAssistant.grant(email);
+            if (!aiAssistant.grant(email, data.markets ?? null)) return sendJson(res, 400, { error: 'Choose at least one prediction for the assistant.' });
             return sendJson(res, 200, aiAssistant.overview());
         }
         if (data?.action === 'revoke') { aiAssistant.revoke(email); return sendJson(res, 200, aiAssistant.overview()); }
@@ -5599,16 +5603,19 @@ async function handleHttpRequest(req, res) {
         const planMarket = market === 'betzeroSingle' ? 'bet49' : market;
         const fullAccess = (planTier === 'elite' || (planTier === 'premium' && planGames?.includes(planMarket)))
             && (session?.admin || (activePlan?.expiresAt && activePlan.expiresAt > Date.now()));
+        const onTrial = !fullAccess && !session?.admin;
         if (!clockFresh || !predictionMatchesClock || (!fullAccess && (secondsRemaining === null || secondsRemaining > 10 || secondsRemaining === 0))) {
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-            return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: secondsRemaining === null ? null : Math.max(0, secondsRemaining - 10), access: { tier: planTier || 'trial', games: planGames || [] } }));
+            return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: secondsRemaining === null ? null : Math.max(0, secondsRemaining - 10), ...(onTrial && { trial: trialMarkets.status(account?.email) }), access: { tier: planTier || 'trial', games: planGames || [] } }));
         }
-        // Free trial: a signed-in account sees one market per draw (the first it asks for in the
-        // reveal window). Guests are asked to sign in. Plan holders and the owner are not limited.
-        const trialBlock = !fullAccess && !session?.admin ? trialMarkets.claim(account?.email, lastPrediction.drawId, planMarket) : null;
-        if (trialBlock) {
+        // Free trial: a pick is used only when the free trial page asks for it (take=1), never by another
+        // page checking for updates. Guests must sign in. Plan holders and the owner are not limited.
+        const trial = !onTrial ? null : parsedUrl.searchParams.get('take') === '1'
+            ? trialMarkets.claim(account?.email, lastPrediction.drawId, market, hasPick(publicPrediction.predicted, market))
+            : trialMarkets.status(account?.email);
+        if (onTrial && !trial.show) {
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-            return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: 0, trial: trialBlock, access: { tier: planTier || 'trial', games: planGames || [] } }));
+            return res.end(JSON.stringify({ prediction: null, previous: publicPrevious, lastUpdated, secondsUntilReveal: 0, trial, access: { tier: planTier || 'trial', games: planGames || [] } }));
         }
         const suppliedMarketStats = lastPrediction.marketStats?.[market] || {};
         const calculatedMarketStats = buildPublicMarketStats(logged);
@@ -5642,7 +5649,7 @@ async function handleHttpRequest(req, res) {
         if (market === 'hilo') selectedPicks.hilo = publicPrediction.predicted.hilo;
         publicPrediction.predicted = selectedPicks;
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        return res.end(JSON.stringify({ prediction: publicPrediction, previous: publicPrevious, lastUpdated, secondsUntilReveal: 0, access: { tier: planTier || 'trial', games: planGames || [] } }));
+        return res.end(JSON.stringify({ prediction: publicPrediction, previous: publicPrevious, lastUpdated, secondsUntilReveal: 0, ...(trial && { trial }), access: { tier: planTier || 'trial', games: planGames || [] } }));
     }
 
     if (parsedUrl.pathname === '/public-clock' && req.method === 'GET') {

@@ -21,8 +21,8 @@ export default function AboutPage() {
         <section className="cp-panel"><h2>For educational purposes only</h2><p>Emmy-Bet is here to help you learn how these games behave: the statistics, the patterns and how often picks lose. Football predictions, results, time and gap analysis, our record, the guide and the calculator are free to use. 49ja predictions need a plan, apart from the free trial.</p></section>
         <section className="cp-panel"><h2>We are independent</h2><p>Emmy-Bet is not a bookmaker, and it is not affiliated with any bookmaker or game company. We do not take bets or hold betting money.</p></section>
       </div>
-      <section className="cp-call"><div><h2>See how it works for yourself</h2><p>Follow one market for free, or read what each pick means first.</p></div>
-        <div className="cp-call-actions"><a className="btn cp-btn-main" href="free-trial.html">Try the free market</a><a className="btn cp-btn-line" href="guide.html">Read the prediction guide</a></div></section>
+      <section className="cp-call"><div><h2>See how it works for yourself</h2><p>Try 5 free picks every 3 hours, or read what each pick means first.</p></div>
+        <div className="cp-call-actions"><a className="btn cp-btn-main" href="free-trial.html">Try the free picks</a><a className="btn cp-btn-line" href="guide.html">Read the prediction guide</a></div></section>
     </div>
   </main>;
 }

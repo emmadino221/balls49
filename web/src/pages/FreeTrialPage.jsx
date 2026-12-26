@@ -56,11 +56,13 @@ export default function FreeTrialPage() {
   const [clock, setClock] = useState(null);
   const [prediction, setPrediction] = useState(null);
   const [previous, setPrevious] = useState(null);
-  // Why the server held back the pick: { signIn: true } for guests, { market } when another market was already chosen this draw.
-  const [trialBlock, setTrialBlock] = useState(null);
+  // From the server: { signIn: true } for guests, the free picks left for accounts, null with a plan. undefined until it answers.
+  const [trial, setTrial] = useState(undefined);
+  const [takenDraw, setTakenDraw] = useState(null);   // the draw this visitor asked a free pick for
   const [now, setNow] = useState(Date.now());
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const revealOpen = secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 10;
+  const taking = Boolean(clock) && takenDraw === String(clock.drawId);
   const activePrediction = prediction && String(prediction.drawId) === String(clock?.drawId) ? prediction : null;
   const activePredictionKey = activePrediction
     ? `${activePrediction.drawId}:${selectedMarket}:${JSON.stringify(activePrediction.predicted || {})}`
@@ -93,16 +95,17 @@ export default function FreeTrialPage() {
       try {
         const url = new URL(PREDICTION_API, window.location.href);
         url.searchParams.set('market', selectedMarket);
+        if (taking) url.searchParams.set('take', '1');
         const response = await fetch(url, { cache: 'no-store', credentials: 'include' });
         if (!response.ok) throw new Error('prediction unavailable');
         const value = await response.json();
-        if (active) { setPrediction(value.prediction || null); setPrevious(value.previous || null); setTrialBlock(value.trial || null); }
-      } catch { if (active) { setPrediction(null); setPrevious(null); setTrialBlock(null); } }
+        if (active) { setPrediction(value.prediction || null); setPrevious(value.previous || null); setTrial(value.trial || null); }
+      } catch { if (active) setPrediction(null); }
     }
     refreshPrediction();
     const poll = window.setInterval(refreshPrediction, 2000);
     return () => { active = false; window.clearInterval(poll); };
-  }, [selectedMarket]);
+  }, [selectedMarket, taking]);
 
   function changeMarket(value) {
     setSelectedMarket(value);
@@ -113,23 +116,26 @@ export default function FreeTrialPage() {
   const game = markets.find(item => item.id === selectedMarket);
   const revealed = activePrediction && revealOpen;
   const lastOutcome = previous?.result?.[selectedMarket];
-  const message = revealOpen && trialBlock?.signIn ? <>Sign in to see your free pick. <a href="login.html">Log in</a> or <a href="signup.html">create a free account</a>.</>
-    : revealOpen && trialBlock?.market ? `Your free pick for this draw is ${markets.find(item => item.id === trialBlock.market)?.name || trialBlock.market}. You can choose another game from the next draw.`
-      : secondsLeft === null ? 'Waiting for the live countdown'
-        : secondsLeft === 0 ? 'Draw closing. Waiting for the next one.'
-          : revealOpen ? 'Waiting for this draw’s pick'
-            : `Your pick appears here in ${secondsLeft - 10} seconds`;
+  const backAt = trial?.resetsAt ? new Date(trial.resetsAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null;
+  // The last pick stays on show for its own draw, so "none left" waits for the next one.
+  const noneLeft = trial?.left === 0 && !(taking && revealOpen && !trial.market);
+  const canAsk = trial?.left > 0 && !taking && secondsLeft > 0;
+  const message = trial?.market ? `You already used your pick for this draw on ${markets.find(item => item.id === trial.market)?.name || trial.market}. You can choose another game from the next draw.`
+    : secondsLeft === null || trial === undefined ? 'Waiting for the live countdown'
+      : secondsLeft === 0 ? 'Draw closing. Waiting for the next one.'
+        : revealOpen ? 'Waiting for this draw’s pick'
+          : `Your pick appears here in ${secondsLeft - 10} seconds`;
 
   return <main className="cp-page trial-page">
     <div className="trial-stage">
       <HeroBoard balls={previous?.result?.balls} cells={294} />
       <div className="cp-wrap trial-row">
         <div className="trial-copy">
-          <h1>See a 49ja pick free, every draw</h1>
-          <p>Try any game before you pay for a plan. Your pick shows in the last 10 seconds before each draw closes.</p>
+          <h1>Try our 49ja picks free</h1>
+          <p>Get 5 free picks every 3 hours, for any game. Each one shows in the last 10 seconds before the draw closes.</p>
           <ol className="trial-steps">
-            <li><strong>Log in</strong><span>A free account is all you need. <a href="signup.html">Create one</a></span></li>
-            <li><strong>Choose a game</strong><span>You can change it until the last 10 seconds.</span></li>
+            <li><strong>Sign up free</strong><span>Your picks are saved to your account. <a href="signup.html">Create one</a></span></li>
+            <li><strong>Choose a game</strong><span>Ask for its pick when you are ready to use one.</span></li>
             <li><strong>Watch the countdown</strong><span>At 00:10 your pick appears.</span></li>
           </ol>
         </div>
@@ -139,17 +145,22 @@ export default function FreeTrialPage() {
             <b className={revealOpen ? 'is-open' : ''} aria-live="off">{countdown(secondsLeft)}</b>
           </div>
           <h2 id="trial-choose">Choose your game</h2>
-          <GameTabs items={markets.map(item => [item.id, item.name])} value={selectedMarket} onChange={changeMarket} disabled={revealOpen} />
-          <p className="trial-help">{game?.help}{revealOpen && ' Your choice is locked for this draw.'}</p>
+          <GameTabs items={markets.map(item => [item.id, item.name])} value={selectedMarket} onChange={changeMarket} disabled={revealOpen && taking} />
+          <p className="trial-help">{game?.help}{revealOpen && taking && ' Your choice is locked for this draw.'}</p>
           <div className={`trial-pick${revealed ? ' is-open' : ''}`}>
-            {revealed ? <><span>Your free {game?.name} pick</span><Pick key={activePredictionKey} record={activePrediction} market={selectedMarket} /></> : <p>{message}</p>}
+            {revealed ? <><span>Your free {game?.name} pick</span><Pick key={activePredictionKey} record={activePrediction} market={selectedMarket} /></>
+              : trial?.signIn ? <><p>Sign up first to use your 5 free picks</p><div className="trial-actions"><a className="btn btn-primary" href="signup.html">Create free account</a><a className="btn btn-secondary" href="login.html">Log in</a></div></>
+                : noneLeft ? <><p>You have used your {trial.limit} free picks.{backAt && ` Your next ${trial.limit} open at ${backAt}.`}</p><a className="btn btn-primary" href="pricing.html">See every pick with a plan</a></>
+                  : canAsk ? <><p>Use a free pick on this draw?</p><button className="btn btn-primary" type="button" onClick={() => setTakenDraw(String(clock.drawId))}>Get the {game?.name} pick</button></>
+                    : <p>{message}</p>}
           </div>
+          {trial?.limit && <p className="trial-left"><span aria-hidden="true">{Array.from({ length: trial.limit }, (_, i) => <i key={i} className={i < trial.left ? 'is-left' : ''} />)}</span><span><strong>{trial.left} of {trial.limit}</strong> free picks left{backAt && trial.left > 0 && `. All ${trial.limit} are back at ${backAt}`}</span></p>}
           {revealed && <SummaryModelBadge label={activePrediction.summaryLabel} />}
           {revealed && <OptimizerCall optimizer={activePrediction.optimizer} />}
           <div className="trial-last"><span>Last draw{previous ? ` #${previous.drawId}` : ''}</span><Pick record={previous} market={selectedMarket} /><span className={`outcome-badge ${String(lastOutcome || 'pending').toLowerCase()}`}>{lastOutcome || 'Waiting'}</span></div>
         </section>
       </div>
     </div>
-    <section className="cp-wrap trial-plans"><div><h2>Want picks earlier than the last 10 seconds?</h2><p>Premium covers selected games. Elite includes all six markets and Telegram access.</p></div><a className="btn btn-primary" href="predictions.html#plans">Compare plans</a></section>
+    <section className="cp-wrap trial-plans"><div><h2>Want every pick, and earlier?</h2><p>Premium covers selected games. Elite includes all six markets and Telegram access.</p></div><a className="btn btn-primary" href="predictions.html#plans">Compare plans</a></section>
   </main>;
 }
