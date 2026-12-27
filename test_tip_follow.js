@@ -54,6 +54,15 @@ test('wait: each enabled game with a pick bets on its own WAIT', () => {
     assert.equal(tipFollow.allows('wait', 'u4', tips, ['u4', 'sum']), false);
 });
 
+test('both: each enabled game bets on PLAY and on WAIT, but not without a tip', () => {
+    assert.equal(tipFollow.normalizeMode('both'), 'both');
+    assert.deepEqual(tipFollow.plays('both', tips, ['betzero', 'hilo', 'rainbow']), ['betzero', 'rainbow', 'hilo']);
+    assert.deepEqual([tipFollow.plays('both', tips, ['bet49']), tipFollow.plays('both', null, ['hilo'])], [[], []]);
+    assert.deepEqual(['u4', 'sum'].map(key => tipFollow.allows('both', key, tips, ['u4', 'sum'])), [true, true]);
+    assert.deepEqual([{ betzeroSingle: { call: 'PLAY' } }, { betzeroSingle: { call: 'WAIT' } }, {}, null].map(t => tipFollow.rolloverAllows('both', t)), [true, true, false, false]);
+    assert.equal(control.command(websiteSession(), { dashboardAction: 'save', revision: 1, settings: websiteSettings({ tipFollow: 'both' }) }).config.tipFollow, 'both');
+});
+
 test('saved calls: built from the assistant figures and cleaned when read back', () => {
     const insights = { markets: {
         hilo: { ownCall: { call: 'PLAY', score: 2, reasons: ['a', 'b', 'c'], against: [] } },

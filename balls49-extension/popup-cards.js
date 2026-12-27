@@ -55,8 +55,8 @@ function gameCard({ id, key, name }) {
                     <label class="field">Wait again after losses<input type="number" id="win-follow-losses-${key}" min="1" max="50" step="1" value="1"></label></div></div>
                 <div class="rule"><label class="check"><input type="checkbox" id="loss-follow-${key}"> Follow losses</label>
                     <div class="rule-fields"><label class="field">Start after losses in a row<input type="number" id="loss-follow-losses-${key}" min="1" max="50" step="1" value="1"></label>
-                    <label class="field">Wait again after wins<input type="number" id="loss-follow-wins-${key}" min="1" max="50" step="1" value="1"></label>
-                    <label class="field" style="grid-column: 1 / -1;">Stop after more losses (0 = never)<input type="number" id="loss-follow-stop-${key}" min="0" max="50" step="1" value="0"></label></div></div>
+                    <label class="field">Stop after wins in a row<input type="number" id="loss-follow-wins-${key}" min="1" max="50" step="1" value="1"></label>
+                    <label class="field" style="grid-column: 1 / -1;">Stop after more losses in a row (0 = never)<input type="number" id="loss-follow-stop-${key}" min="0" max="50" step="1" value="0"></label></div></div>
                 <div class="rule"><label class="check"><input type="checkbox" id="optimizer-gate-${key}"> Only when AI Optimize says PLAY</label>
                     <div class="rule-fields one"><label class="field">Also play after this many losses (0 = never)<input type="number" id="optimizer-loss-${key}" min="0" max="50" step="1" value="0"></label></div></div>
                 <div class="rule"><label class="check"><input type="checkbox" id="gap-enabled-${id}"> Gap window</label>
@@ -95,7 +95,8 @@ const TIP_NOTES = {
     off: 'Each game plays every draw its own options allow.',
     chosen: 'Each game bets only on draws where its own tip says PLAY.',
     all: 'Only the one game with the best PLAY tip bets on each draw.',
-    wait: 'Each game bets only on draws where its own tip says WAIT.'
+    wait: 'Each game bets only on draws where its own tip says WAIT.',
+    both: 'Each game bets whether its own tip says PLAY or WAIT, so on every draw that has a tip.'
 };
 
 function refreshLayout() {

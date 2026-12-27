@@ -852,6 +852,7 @@ function isTimeUp(schedule) {
 }
 
 const DAILY_PENDING_FILE = path.join(__dirname, 'daily_pending_settlements.json');
+const FOLLOW_TAIL_FILE = path.join(__dirname, 'follow_tail.json');
 const PREDICTIONS_FILE = path.join(__dirname, 'predictions.json');
 const LAST_PRED_FILE = path.join(__dirname, 'last_prediction.json');
 // Each market's rule and its losing runs of the last 100 draws (adaptive-rules.js); survives restarts and midnight.
@@ -1086,6 +1087,9 @@ function getBallEmoji(n) {
 }
 
 let dailyPendingSettlements = SITE_PUBLIC_MODE ? [] : loadJSON(DAILY_PENDING_FILE, []);
+// The latest results from before midnight, newest first. The daily reset empties predictionLog, and without
+// these a game that Follow losses stopped would forget it and start again inside the same losing run.
+let followTail = SITE_PUBLIC_MODE ? [] : loadJSON(FOLLOW_TAIL_FILE, []);
 if (!Array.isArray(dailyPendingSettlements)) throw new Error('Invalid daily settlement checkpoint; refusing to discard pending bets.');
 let predictionLog = SITE_PUBLIC_MODE ? [] : loadJSON(PREDICTIONS_FILE, []).map(betzeroSingle.enrich);
 if (!Array.isArray(predictionLog)) {
@@ -1246,6 +1250,7 @@ function applyDailyHistoryReset(resetAt) {
             ...predictionLog.filter(record => needed.has(String(record.drawId)))
         ].map(record => [String(record.drawId), record])).values()];
         saveJSON(DAILY_PENDING_FILE, dailyPendingSettlements);
+        saveJSON(FOLLOW_TAIL_FILE, [...predictionLog, ...followTail].slice(0, 200).map(({ drawId, result }) => ({ drawId, result })));
         saveJSON(PREDICTIONS_FILE, []);
         saveJSON(LAST_PRED_FILE, null);
         telegramPredictionOutbox = [];
@@ -1273,6 +1278,7 @@ function applyDailyHistoryReset(resetAt) {
         setSiteSettingStatement.run('history_streak_cutoff', JSON.stringify({ resetAt, lastDrawId: null }));
         siteDb.exec('COMMIT');
     } catch (error) { siteDb.exec('ROLLBACK'); throw error; }
+    followTail = [...predictionLog, ...followTail].slice(0, 200);
     predictionLog = [];
     lastPrediction = null;
     console.log(`[DailyReset] Prediction history cleared for ${new Date(resetAt).toISOString()} (Nigeria midnight).`);
@@ -1821,13 +1827,13 @@ function tipRest(session, key, prediction = lastPrediction) {
 }
 
 // Follow wins and Follow losses (win-follow.js): { won, wins } or { lost, losses } while this game waits
-// for its wins or losses in a row, else null.
+// for its wins or losses in a row (stopped: true when it first needs a win), else null.
 // A game playing one chosen logic goes by that logic's own results.
 function followWait(session, key, prediction = lastPrediction) {
     const wins = session.config.winFollow?.[key], losses = session.config.lossFollow?.[key];
     if (wins?.on !== true && losses?.on !== true) return null;
     const market = tipFollow.KEY_MARKET[key], rule = logicPlay.ruleFor(session.config, key), drawId = prediction?.drawId;
-    return winFollow.wait(wins, losses, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog(predictionLog, market, drawId));
+    return winFollow.wait(wins, losses, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog([...predictionLog, ...followTail], market, drawId));
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
@@ -4776,7 +4782,7 @@ async function handleHttpRequest(req, res) {
             for (const [key, market] of Object.entries(tipFollow.KEY_MARKET)) {
                 if (resting[market] || !active.includes(market)) continue;
                 const rule = automation.logicPlay[market], recent = rule && lastPrediction.logicStats?.markets?.[market]?.find(l => l.rule === rule)?.recent;
-                resting[market] = winFollow.wait(automation.winFollow[key], automation.lossFollow[key], rule ? [...(recent || '')].reverse().map(x => ({ W: 'WIN', L: 'LOSS' })[x]) : winFollow.fromLog(predictionLog, market, live.draw));
+                resting[market] = winFollow.wait(automation.winFollow[key], automation.lossFollow[key], rule ? [...(recent || '')].reverse().map(x => ({ W: 'WIN', L: 'LOSS' })[x]) : winFollow.fromLog([...predictionLog, ...followTail], market, live.draw));
             }
             extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active.filter(market => !resting[market])).map(market => names[market]),
                 resting: active.filter(market => resting[market]).map(market => ({ name: names[market], ...resting[market] })) };
@@ -5939,10 +5945,12 @@ async function handleHttpRequest(req, res) {
                     ? 'Follow the auto tip (all games): no enabled game has a PLAY tip this draw. Progression is held.'
                     : session.config.tipFollow === 'wait'
                     ? `${decisionLabels[tipBlockedKey]} bets WAIT draws only and the auto tip says PLAY or has no call. Progression is held.`
+                    : session.config.tipFollow === 'both'
+                    ? `${decisionLabels[tipBlockedKey]} has no auto tip this draw. Progression is held.`
                     : `${decisionLabels[tipBlockedKey]} is waiting for the auto tip to say PLAY. Progression is held.`;
             } else if (followWaitKey && !readyKey) {
                 const wait = followWait(session, followWaitKey, lastPredData);
-                decisionReason = `${decisionLabels[followWaitKey]} is waiting for ${wait.wins ? `${wait.wins} ${wait.wins === 1 ? 'win' : 'wins in a row'} (${wait.won} so far)` : `${wait.losses} ${wait.losses === 1 ? 'loss' : 'losses in a row'} (${wait.lost} so far)`}. Progression is held.`;
+                decisionReason = wait.stopped ? `${decisionLabels[followWaitKey]} has stopped after its losses. It waits for a win, then for ${wait.losses} new ${wait.losses === 1 ? 'loss' : 'losses in a row'}. Progression is held.` : `${decisionLabels[followWaitKey]} is waiting for ${wait.wins ? `${wait.wins} ${wait.wins === 1 ? 'win' : 'wins in a row'} (${wait.won} so far)` : `${wait.losses} ${wait.losses === 1 ? 'loss' : 'losses in a row'} (${wait.lost} so far)`}. Progression is held.`;
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
             } else if (readyKey) {
@@ -6453,7 +6461,7 @@ async function handleHttpRequest(req, res) {
 
                 // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
                 const playing = logicPlay.of(session.config);
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalizeLosses(session.config.lossFollow),
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipFollow: tipFollow.normalizeMode(session.config.tipFollow), tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalizeLosses(session.config.lossFollow),
                     logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });

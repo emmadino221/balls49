@@ -4,6 +4,8 @@
 //  - 'chosen' : each enabled game bets only when its own tip says PLAY.
 //  - 'all'    : each draw, only the enabled game with the strongest PLAY bets (one bet at most).
 //  - 'wait'   : each enabled game bets only when its own tip says WAIT (the member's choice).
+//  - 'both'   : each enabled game bets when its own tip says PLAY or WAIT, so on every draw that has a tip.
+//               Unlike 'off', Pause at the usual losses works with it.
 // The tip is worked out once, when the draw's prediction is made, from earlier draws only, and
 // kept with the draw's record. The chat's auto tip and the automation read that same saved call.
 // Pause at the usual losses (config.tipPause): a game whose prediction has lost its usual number in a
@@ -11,7 +13,7 @@
 // A check on 1,497 past draws found no better win rate on PLAY draws: this bets less often, not
 // with better odds.
 const { usualLosses } = require('./assistant-insights');
-const MODES = ['off', 'chosen', 'all', 'wait'];
+const MODES = ['off', 'chosen', 'all', 'wait', 'both'];
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 // The automation's own games, plus BetZero Single, which the BetZero Single Number Rollover bets.
 const GAME_MARKETS = Object.values(KEY_MARKET);
@@ -68,6 +70,7 @@ function resting(market, tips, rule = null, board = null) {
 function plays(mode, tips, active) {
     mode = normalizeMode(mode);
     if (mode === 'off') return null;
+    if (mode === 'both') return MARKETS.filter(market => active.includes(market) && ['PLAY', 'WAIT'].includes(tips?.[market]?.call));
     if (mode === 'wait') return MARKETS.filter(market => active.includes(market) && tips?.[market]?.call === 'WAIT');
     const playing = MARKETS.filter(market => active.includes(market) && tips?.[market]?.call === 'PLAY');
     if (mode === 'chosen') return playing;
@@ -78,10 +81,11 @@ function plays(mode, tips, active) {
 }
 
 // BetZero Single Number Rollover: a run of its own, so it follows its own tip whatever the mode:
-// PLAY draws for Chosen games and All games, WAIT draws for WAIT draws only.
+// PLAY draws for Chosen games and All games, WAIT draws for WAIT draws only, either for PLAY and WAIT draws.
 function rolloverAllows(mode, tips) {
     mode = normalizeMode(mode);
     if (mode === 'off') return true;
+    if (mode === 'both') return ['PLAY', 'WAIT'].includes(tips?.betzeroSingle?.call);
     return tips?.betzeroSingle?.call === (mode === 'wait' ? 'WAIT' : 'PLAY');
 }
 

@@ -314,7 +314,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const winFollow = followSettings('win'), lossFollow = followSettings('loss');
     for (const key of Object.keys(lossFollow)) lossFollow[key].stop = Math.min(50, Math.max(0, parseInt(document.getElementById(`loss-follow-stop-${key}`)?.value, 10) || 0));
     const tipFollowValue = document.getElementById('tip-follow')?.value;
-    const tipFollow = ['chosen', 'all', 'wait'].includes(tipFollowValue) ? tipFollowValue : 'off';
+    const tipFollow = ['chosen', 'all', 'wait', 'both'].includes(tipFollowValue) ? tipFollowValue : 'off';
     const tipPause = document.getElementById('tip-pause')?.checked === true;
     const shadowMode = getToggleValue('shadowMode');
     const weightedStaking = false;
@@ -412,6 +412,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
                 btn.textContent = originalText;
                 return;
             }
+            // An older bot does not know PLAY and WAIT tips together, and turns the tip choice off.
+            if (tipFollow === 'both' && result.tipFollow !== 'both') {
+                setFeedback('Saved, but the bot is not updated yet and does not know PLAY and WAIT tips together. Stop automation until the server is updated.', false);
+                btn.textContent = originalText;
+                return;
+            }
             // An older bot ignores the pause and would keep betting through the losses.
             if (tipPause && tipFollow !== 'off' && result.tipPause !== true) {
                 setFeedback('Saved, but the bot is not updated yet and ignores Pause at the usual losses: it will keep betting. Stop automation until the server is updated.', false);
@@ -499,7 +505,7 @@ function loadParameters() {
         'tc3Rollover', 'tc3RolloverTarget', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'winFollow', 'lossFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters', 'shadowMode', 'weightedStaking', 'followBestLuck', 'rollover'
     ], (data) => {
         renderLogics(data.logicFilter, Balls49Logics.plays(data));
-        if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait'].includes(data.tipFollow) ? data.tipFollow : 'off';
+        if (document.getElementById('tip-follow')) document.getElementById('tip-follow').value = ['chosen', 'all', 'wait', 'both'].includes(data.tipFollow) ? data.tipFollow : 'off';
         if (document.getElementById('tip-pause')) document.getElementById('tip-pause').checked = data.tipPause === true;
         const rollover = data.rollover || {};
         document.getElementById('btn-rollover')?.classList.toggle('active', rollover.enabled === true);

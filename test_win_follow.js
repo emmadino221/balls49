@@ -43,7 +43,7 @@ test('settings are cleaned', () => {
 
 const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
 function worker() {
-    const at = source.indexOf('function followWait('), context = vm.createContext({ tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], lastPrediction: null });
+    const at = source.indexOf('function followWait('), context = vm.createContext({ tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], followTail: [], lastPrediction: null });
     vm.runInContext(source.slice(at, source.indexOf('\n}\n', at) + 3), context);
     return context;
 }
@@ -113,25 +113,42 @@ test('Follow losses: saved, sent back, and refused where it could never bet', ()
 });
 
 const stopBets = (line, losses, stop, wins = 1) => [...line].map((_, i) => wf.waitingLosses({ on: true, wins, losses, stop }, [...line.slice(0, i)].reverse().map(x => R[x])) ? '.' : 'B').join('');
-test('Follow losses: stops after more losses, then starts again after new losses', () => {
-    assert.equal(stopBets('WLLLLLLLLLLW', 2, 3), '...BBB..BBB.', 'start after 2, play 3, stop, 2 new ones, play again');
-    assert.equal(stopBets('LLLLWLWLLL', 1, 2), '.BB.B.B.BB', 'after a stop or a win, one new loss starts it');
-    assert.equal(stopBets('LLLWLLLLL', 1, 3, 2), '.BBBBBB.B', 'two wins in a row to wait again: one win only restarts the losses it may play');
+test('Follow losses: after its losses it stays stopped until a win, then waits for new losses', () => {
+    assert.equal(stopBets('WLLLLLLLLLLW', 2, 3), '...BBB......', 'start after 2, play 3, stop: the same losing run never starts it again');
+    assert.equal(stopBets('LLLLLLWLLLLL', 1, 2), '.BB.....BB..', 'a win, then one new loss, and it plays and stops again');
+    assert.equal(stopBets('LLLLWWLWLL', 1, 2), '.BB....B.B');
+    assert.equal(stopBets('LLL-LLWLL', 1, 2), '.BB.....B', 'a skipped draw neither ends the run nor starts it');
+    const at = line => wf.waitingLosses({ on: true, wins: 1, losses: 2, stop: 2 }, [...line].reverse().map(x => R[x]));
+    assert.deepEqual([at('LLLL'), at('LLLLLLL'), at('LLLLLW'), at('LLLLLWL')], [{ lost: 0, losses: 2, stopped: true }, { lost: 0, losses: 2, stopped: true }, { lost: 0, losses: 2 }, { lost: 1, losses: 2 }]);
+    assert.equal(at('LLLLLWLL'), null);
+    assert.equal(stopBets('LLLWLLLLL', 1, 3, 2), '.BBBBBB..', 'two wins in a row to wait again: one win only restarts the losses it may play');
     assert.equal(stopBets('LLLLLL', 2, 0), '..BBBB', '0 never stops on losses');
 });
 test('Follow losses with a stop matches a plain draw-by-draw replay', () => {
     let seed = 9; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
     for (let round = 0; round < 300; round++) {
         const losses = 1 + rnd(4), stop = rnd(4), wins = 1 + rnd(3), line = Array.from({ length: 70 }, () => 'WLL-'[(rnd(1000) / 7 | 0) % 4]).join('');
-        let on = false, count = 0, more = 0, good = 0, want = '';
+        let on = false, stopped = false, count = 0, more = 0, good = 0, want = '';
         for (const x of line) {
             want += on ? 'B' : '.';
-            if (!on) { if (x === 'L') count++; if (x === 'W') count = 0; if (count >= losses) { on = true; count = more = good = 0; } }
-            else if (x === 'L') { good = 0; more++; if (stop && more >= stop) on = false; }
+            if (stopped) { if (x === 'W') stopped = false; }
+            else if (!on) { if (x === 'L') count++; if (x === 'W') count = 0; if (count >= losses) { on = true; count = more = good = 0; } }
+            else if (x === 'L') { good = 0; more++; if (stop && more >= stop) { on = false; stopped = true; } }
             else if (x === 'W') { more = 0; good++; if (good >= wins) on = false; }
         }
         assert.equal(stopBets(line, losses, stop, wins), want, `${line} ${losses} ${stop} ${wins}`);
     }
+});
+test('worker: a stopped game stays stopped when the history is cleared at midnight', () => {
+    const c = worker(), s = { config: { lossFollow: wf.normalizeLosses({ u4: { on: true, losses: 1, stop: 2 } }) } };
+    const day = [5, 4, 3, 2].map(drawId => ({ drawId, result: { betzero: 'LOSS' } }));
+    c.followTail.push(...day);
+    assert.deepEqual({ ...c.followWait(s, 'u4', { drawId: 6 }) }, { lost: 0, losses: 1, stopped: true });
+    c.predictionLog.unshift({ drawId: 6, result: { betzero: 'LOSS' } });
+    assert.equal(c.followWait(s, 'u4', { drawId: 7 }).stopped, true, 'the same losing run goes on after midnight');
+    c.predictionLog.unshift({ drawId: 8, result: { betzero: 'LOSS' } }, { drawId: 7, result: { betzero: 'WIN' } });
+    assert.equal(c.followWait(s, 'u4', { drawId: 9 }), null, 'a win and a new loss: it plays');
+    assert.ok(source.includes('followTail = [...predictionLog, ...followTail].slice(0, 200);\n    predictionLog = [];'));
 });
 test('the stop is cleaned and saved', () => {
     const n = wf.normalizeLosses({ u4: { on: true, losses: 2, stop: '3' }, sum: { stop: -1 }, color: { stop: 99 } });

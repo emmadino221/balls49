@@ -5,7 +5,8 @@
 // While it waits nothing is bet and the step is kept, so recovery carries on after the next wins.
 // Follow losses (extension 3.6) is the same the other way round: config.lossFollow = { u4: { on, losses,
 // wins, stop }, ... } starts after that many losses in a row and stops after that many wins in a row. With stop
-// above 0 it also stops once it has lost that many more in a row, and then counts new losses from zero.
+// above 0 it also stops once it has lost that many more in a row. It then stays stopped until the prediction
+// wins, however long that losing run gets, and only after that win counts new losses from zero.
 // Draws are random: wins or losses in a row do not make the next one likelier. This bets less often, not with
 // better odds.
 const { KEY_MARKET } = require('./tip-follow');
@@ -52,7 +53,8 @@ function waiting(setting, results) {
     return { won: won ?? (last === 'WIN' ? run : 0), wins };
 }
 
-// Follow losses: null while the game may bet, else { lost, losses }.
+// Follow losses: null while the game may bet, else { lost, losses }, with stopped: true while it waits for
+// the win that ends the losing run it stopped in.
 // The wins that end its betting always leave it waiting with no losses counted, so the results since
 // then, played through in order, give where it stands now. Nothing has to be saved.
 function waitingLosses(setting, results) {
@@ -65,12 +67,14 @@ function waitingLosses(setting, results) {
         won = outcome === 'WIN' ? won + 1 : 0;
         if (won >= wins) break;
     }
-    let betting = false, lost = 0; won = 0;                 // lost and won: in a row, since it last started or stopped
+    let betting = false, stopped = false, lost = 0; won = 0;                 // lost and won: in a row, since it last started or stopped
     for (const outcome of since.reverse()) {
+        if (stopped) { stopped = outcome === 'LOSS'; continue; }   // the losing run it stopped in: only a win ends it
         if (outcome === 'LOSS') { lost++; won = 0; } else { won++; lost = 0; }
-        if (betting ? won >= wins || (stop > 0 && lost >= stop) : lost >= losses) { betting = !betting; lost = won = 0; }
+        const enough = betting && stop > 0 && lost >= stop;
+        if (betting ? enough || won >= wins : lost >= losses) { betting = !betting; stopped = enough; lost = won = 0; }
     }
-    return betting ? null : { lost, losses };
+    return betting ? null : { lost, losses, ...(stopped && { stopped }) };
 }
 // A game uses one of the two; saving both on the same game is refused.
 const wait = (wins, losses, results) => wins?.on === true ? waiting(wins, results) : waitingLosses(losses, results);

@@ -87,7 +87,7 @@ function normalize(input) {
  out.gapEntry = gapEntry.normalize(input.gapEntry);
  if (Object.values(out.gapEntry).some(v => v.enabled && v.policy !== 'CONTINUOUS_GAP_WINDOWS_V2')) throw fail('Review and confirm continuous gap windows on the updated website before saving.');
  out.rollover = rollover.normalize(input.rollover || {});
- if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games, All games or WAIT draws only for Follow the auto tip.');
+ if (input.tipFollow !== undefined && !tipFollow.MODES.includes(input.tipFollow)) throw fail('Choose Off, Chosen games, All games, WAIT draws only or PLAY and WAIT draws for Follow the auto tip.');
  out.tipFollow = tipFollow.normalizeMode(input.tipFollow);
  // Left out when an older page did not send it, so the saved choice is kept.
  if (input.tipPause !== undefined) out.tipPause = input.tipPause === true;
