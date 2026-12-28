@@ -118,6 +118,7 @@ function command(s, cfg, busy, records = []) {
   // From the extension. Under website control it may only stop. Under extension control its
   // saves get the same conflicting-settings check as a website save.
   if (c.controller === 'website') { if (cfg.running === false) { stop(s); c.revision++; return { done: true }; } throw fail('Website controls this session. Stop or switch back to extension control first.'); }
+  if (cfg.running === true && cfg.manualSave !== true && strategy.needsSaving(s)) throw fail('Your suggested plan needs saving again before it can run. Open More, preview it and press Save this plan. To play your own settings instead, press Save settings.');
   if (Object.keys(cfg).some(key => key !== 'running' && key !== 'revision')) {
    const pick = key => cfg[key] !== undefined ? cfg[key] : s.config[key];
    const problem = conflict({ accumulatingProfit: pick('accumulatingProfit'), flatBetting: pick('flatBetting'), weightedStaking: pick('weightedStaking'), gapEntry: cfg.gapEntry !== undefined ? gapEntry.normalize(cfg.gapEntry) : s.config.gapEntry, shadowMode: pick('shadowMode'), cbMaxLosses: pick('cbMaxLosses'), cbCooldown: pick('cbCooldown'),

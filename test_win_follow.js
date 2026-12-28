@@ -43,7 +43,7 @@ test('settings are cleaned', () => {
 
 const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
 function worker() {
-    const at = source.indexOf('function followWait('), context = vm.createContext({ tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], followTail: [], lastPrediction: null });
+    const at = source.indexOf('function followWait('), context = vm.createContext({ automationStrategy: require('./automation-strategy'), tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), winFollow: wf, logicState: null, predictionLog: [], followTail: [], lastPrediction: null });
     vm.runInContext(source.slice(at, source.indexOf('\n}\n', at) + 3), context);
     return context;
 }

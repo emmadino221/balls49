@@ -135,6 +135,8 @@ siteDb.exec(`
 const footballService = createFootballService(siteDb);
 // Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
 const timeHistory = createTimeHistory(siteDb);
+// Losing streak warning for each 49ja prediction, from the last 30 days of results.
+const streakWarnings = require('./streak-warning').createStreakWarning(timeHistory);
 // Why each pick lost: the situation before the draw and what the draw did (loss-review.js).
 const lossReview = createLossReview(siteDb);
 // Each member's own betting journal.
@@ -340,7 +342,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -1804,23 +1806,28 @@ function keepOwnerBoards() {
 // Play any logic (logic-play.js): the prediction as this session bets it. Games playing a chosen logic
 // use that logic's pick; the shared prediction others see stays as it is.
 function sessionPred(session, pred, drawId) {
+    // A suggested plan is worked out from the live predictions, so it plays those.
+    if (automationStrategy.enabled(session)) return pred;
     return logicPlay.apply(pred, session.config, (market, rule) => logicTracker.pickOf(logicState, drawId, market, rule));
 }
 // Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
 // A game playing one chosen logic plays it on every draw, so its ticks do not apply.
+// A suggested plan decides when to bet, so the entry rules below (logics, tips, Follow wins and losses,
+// AI Optimize) are left out while one is in use. They are kept for when it is replaced.
 function passesLogicGate(session, key, prediction = lastPrediction) {
+    if (automationStrategy.enabled(session)) return true;
     if (logicPlay.ruleFor(session.config, key)) return true;
     return logicFilter.allows(session.config.logicFilter, key, prediction?.pred);
 }
 function passesTipGate(session, key, prediction = lastPrediction) {
-    if (!tipFollow.isOn(session.config.tipFollow)) return true;
+    if (automationStrategy.enabled(session) || !tipFollow.isOn(session.config.tipFollow)) return true;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
     // A resting game leaves the list first, so All games can pick the next best one.
     return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction) && !followWait(session, k, prediction)));
 }
 // Pause at the usual losses: { lost, usual } while this game waits for a win, else null.
 function tipRest(session, key, prediction = lastPrediction) {
-    if (session.config.tipPause !== true || !tipFollow.isOn(session.config.tipFollow)) return null;
+    if (automationStrategy.enabled(session) || session.config.tipPause !== true || !tipFollow.isOn(session.config.tipFollow)) return null;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
     const rule = logicPlay.ruleFor(session.config, key);
     return tipFollow.resting(tipFollow.KEY_MARKET[key], record?.tip, rule, rule ? logicBoard(prediction) : null);
@@ -1831,14 +1838,14 @@ function tipRest(session, key, prediction = lastPrediction) {
 // A game playing one chosen logic goes by that logic's own results.
 function followWait(session, key, prediction = lastPrediction) {
     const wins = session.config.winFollow?.[key], losses = session.config.lossFollow?.[key];
-    if (wins?.on !== true && losses?.on !== true) return null;
+    if (automationStrategy.enabled(session) || (wins?.on !== true && losses?.on !== true)) return null;
     const market = tipFollow.KEY_MARKET[key], rule = logicPlay.ruleFor(session.config, key), drawId = prediction?.drawId;
     return winFollow.wait(wins, losses, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog([...predictionLog, ...followTail], market, drawId));
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
 function passesOptimizerGate(session, key, prediction = lastPrediction) {
-    if (session.config.optimizerGate?.[key] !== true) return true;
+    if (automationStrategy.enabled(session) || session.config.optimizerGate?.[key] !== true) return true;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
     return predictionOptimizer.gateAllows(session.config, key, record, predictionLog, prediction?.drawId);
 }
@@ -4049,7 +4056,8 @@ async function tick() {
                             if (!sniperAllowsEntry(session, key)) return;
                             if (gapEntry.reason(session, key, nextId)) return;
 
-                            if (!automationStrategy.warningOnly(session) && session.config.maxSteps[key] > 0 && state.localStep > session.config.maxSteps[key]) {
+                            // A suggested plan counts its own steps; steps left from manual bets do not stop it.
+                            if (!automationStrategy.enabled(session) && session.config.maxSteps[key] > 0 && state.localStep > session.config.maxSteps[key]) {
                                 session.stats.isHalted = true;
                                 session.stats.haltReason = `🛑 Max Step Reached (${session.config.maxSteps[key]})`;
                                 clearStrandedStates(session);
@@ -4183,7 +4191,7 @@ async function tick() {
                             rollover: rolloverBet ? rolloverBet.number : null,
                             rolloverStake: rolloverBet ? rolloverBet.stake : 0,
                             // The games playing a chosen logic, so the bet is settled on its own pick.
-                            logicPlay: logicPlay.of(session.config),
+                            logicPlay: automationStrategy.enabled(session) ? {} : logicPlay.of(session.config),
                             
                             steps: {
                                 betzero: session.martingaleState.u4.isRollover ? 'ROLLOVER' : session.martingaleState.u4.localStep,
@@ -5399,6 +5407,12 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { ...dailyStreakArchive.averages(), virtual: virtualFootball.dailyAverages() });
     }
 
+    // The losing streak warning of every 49ja game for the draw being played. It holds past results only, no picks.
+    if (parsedUrl.pathname === '/public-streak-warnings' && req.method === 'GET') {
+        try { return sendJson(res, 200, await streakWarnings()); }
+        catch (error) { console.error('[StreakWarning]', error.message); return sendJson(res, 503, { error: 'The losing streak warning is not available right now.' }); }
+    }
+
     // Compact per-draw outcomes for Time Analysis: [drawId, drawDate, one letter per market].
     if (parsedUrl.pathname === '/public-time-history' && req.method === 'GET') {
         return sendJson(res, 200, timeHistory.read({ days: parsedUrl.searchParams.get('days'), afterDrawId: parsedUrl.searchParams.get('after') }));
@@ -5918,7 +5932,9 @@ async function handleHttpRequest(req, res) {
                 && passesTipGate(session, key, lastPredData)
                 && passesLogicGate(session, key, lastPredData)
                 && !followWait(session, key, lastPredData)
-                && !gapEntry.reason(session, key, lastPrediction?.drawId));
+                && !gapEntry.reason(session, key, lastPrediction?.drawId)
+                && !automationStrategy.waitReason(session, key));
+            const planWaitKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && automationStrategy.waitReason(session, key));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
                 decisionReason = 'No prediction market is enabled.';
@@ -5951,6 +5967,8 @@ async function handleHttpRequest(req, res) {
             } else if (followWaitKey && !readyKey) {
                 const wait = followWait(session, followWaitKey, lastPredData);
                 decisionReason = wait.stopped ? `${decisionLabels[followWaitKey]} has stopped after its losses. It waits for a win, then for ${wait.losses} new ${wait.losses === 1 ? 'loss' : 'losses in a row'}. Progression is held.` : `${decisionLabels[followWaitKey]} is waiting for ${wait.wins ? `${wait.wins} ${wait.wins === 1 ? 'win' : 'wins in a row'} (${wait.won} so far)` : `${wait.losses} ${wait.losses === 1 ? 'loss' : 'losses in a row'} (${wait.lost} so far)`}. Progression is held.`;
+            } else if (planWaitKey && !readyKey) {
+                decisionReason = `${decisionLabels[planWaitKey]} ${automationStrategy.waitReason(session, planWaitKey)}`;
             } else if (gapBlockedKey && !readyKey) {
                 decisionReason = gapEntry.reason(session, gapBlockedKey, lastPrediction?.drawId);
             } else if (readyKey) {
@@ -6243,6 +6261,10 @@ async function handleHttpRequest(req, res) {
                 const controlResult = automationControl.command(session, cfg, presetSessionBusy(session), predictionLog);
                 if (controlResult?.done) { enforceSessionLimits(session); persistSessions(); return sendJson(res, 200, { ok: true, ...controlResult.result }); }
                 if (controlResult?.config) cfg = controlResult.config;
+                // Opening the betting page sends the extension's stored settings. They must not change a plan in use.
+                else if (cfg.manualSave !== true && !cfg.historyPreset && automationStrategy.enabled(session)) {
+                    cfg = Object.fromEntries(['running', 'telegramChatId'].filter(key => cfg[key] !== undefined).map(key => [key, cfg[key]]));
+                }
                 const validateNumber = (val, min = 0, max = null, defaultVal = 0) => {
                     const num = parseInt(val, 10);
                     if (!Number.isSafeInteger(num)) return defaultVal;

@@ -19,9 +19,12 @@ function riskLevelFor(input) {
 function budgetFor(capital, level) { return Math.floor(capital * riskFractions[level]); }
 function warningThreshold(plan) { return plan.request.riskLevel && plan.request.riskLevel !== 'off' ? plan.sizingBudget : plan.reserve; }
 function current(s) { return s.config.suggestionStrategy; }
-function enabled(s) { return s.automationControl?.controller === 'website' && !current(s)?.needsReview && current(s); }
+// A plan runs under website and extension control. One saved before the extension could run plans has no
+// `extension` mark: its lanes counted the manual bets' losses, so it must be saved again first.
+function needsSaving(s) { const plan = current(s); return Boolean(plan && (plan.needsReview || (s.automationControl?.controller !== 'website' && !plan.extension))); }
+function enabled(s) { return !needsSaving(s) && current(s); }
 function warningOnly(s) {
-    // enabled() can return false for extension-controlled or review-paused sessions.
+    // enabled() can return false for review-paused sessions.
     const request = enabled(s)?.request;
     return request?.autoUpdate === true && request?.riskWarningOnly === true;
 }
@@ -103,7 +106,7 @@ function install(s, plan, previous) {
     config.strategyFilters = { u4: 'follow', color: 'follow' };
     config.summaryModelMarkets = { u4: false, color: false, sum: false, totalColor: false };
     for (const key of Object.keys(config.sniperSettings || {})) config.sniperSettings[key] = { enabled: false, step: 0, resetLosses: 0 };
-    config.suggestionStrategy = { ...plan, lanes: Object.fromEntries(plan.request.games.map(k => [k, fresh()])), lastObserved: Number(plan.toDraw) || 0, lastSettled: previous?.lastSettled || null, capital: plan.request.capitalMode ? plan.request.capital : null, available: plan.request.capitalMode ? plan.request.capital : null, appliedAt: Date.now(), message: 'Plan saved. Waiting for a fresh win before entry.' };
+    config.suggestionStrategy = { ...plan, extension: true, lanes: Object.fromEntries(plan.request.games.map(k => [k, fresh()])), lastObserved: Number(plan.toDraw) || 0, lastSettled: previous?.lastSettled || null, capital: plan.request.capitalMode ? plan.request.capital : null, available: plan.request.capitalMode ? plan.request.capital : null, appliedAt: Date.now(), message: 'Plan saved. Waiting for a fresh win before entry.' };
     // Re-selection starts a new entry observation, never a new execution session.
     if (plan.request.riskWarningOnly) config.suggestionStrategy.risk = { threshold: warningThreshold(plan), net: 0, loss: 0, warnedAt: null };
     if (previous) config.suggestionStrategy.message = 'Settled recovery completed. Latest eligible plan applied.';
@@ -131,6 +134,15 @@ function allows(s, key) {
     if (!lane || !plan) return false;
     if (!warningOnly(s) && lane.attempts >= plan.steps) { s.stats.isHalted = true; s.stats.haltReason = 'Suggested recovery attempts exhausted. Review before restarting.'; return false; }
     return lane.active || (!lane.waiting && lane.observed === plan.waitLosses);
+}
+// Why the plan does not bet this game on the next draw, or null when it may.
+function waitReason(s, key) {
+    const strategy = enabled(s); if (!strategy) return null;
+    const external = Object.keys(games).find(g => games[g] === key), lane = strategy.lanes[external], plan = strategy.plans.find(p => p.key === external);
+    if (!lane || !plan) return 'is not in the suggested plan.';
+    if (lane.active || (!lane.waiting && lane.observed === plan.waitLosses)) return null;
+    if (lane.waiting || lane.observed > plan.waitLosses) return 'is waiting for a win before the suggested plan starts it.';
+    return `is waiting for ${plan.waitLosses} ${plan.waitLosses === 1 ? 'loss' : 'losses in a row'} (${lane.observed} so far), as the suggested plan says.`;
 }
 function stake(s, key) {
     const strategy = enabled(s); if (!strategy) return null;
@@ -222,4 +234,4 @@ function checkExposure(s, payload, exposure) {
     s.stats.isHalted = true; s.stats.haltReason = reason; s.pendingBetPayload = null;
     return false;
 }
-module.exports = { reserve, preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly };
+module.exports = { reserve, preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly, enabled, needsSaving, waitReason };

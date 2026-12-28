@@ -100,6 +100,9 @@ plan earlier. Saving the manual Game setup replaces the suggested strategy and
 turns off its updates. Reset execution or switching to extension control marks
 the suggested plan for review; reapply it before returning to website automation.
 
+Since extension 4.0 a plan saved in the extension runs too: see
+[63-suggested-plan-in-the-extension.md](63-suggested-plan-in-the-extension.md).
+
 Deploy both worker and website code together. This feature uses the existing
 website-controlled extension protocol; no new extension package is required.
 

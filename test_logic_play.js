@@ -181,7 +181,7 @@ test('worker: Bet49 on one chosen number is staked as one number, and as none on
 });
 
 test('the receipt keeps the chosen logic\'s picks, the overlay names it, and the records are owner only', () => {
-    assert.match(source, /logicPlay: logicPlay\.of\(session\.config\),\n/);
+    assert.match(source, /logicPlay: automationStrategy\.enabled\(session\) \? \{\} : logicPlay\.of\(session\.config\),\n/);
     assert.match(source, /if \(placed\[key\] && payload\.logicPlay\?\.\[logicFilter\.KEY_MARKET\[key\]\]\) \(details\.ownPicks \|\|= \{\}\)\[key\] = placed\[key\];/);
     assert.deepEqual(play.tags({ logicPlay: { hilo: 'MINORITY' } }, () => 6), { hilo: { short: 'Your logic: Minority', long: 'Less frequent side, every draw', tone: 'least', worst: 6 } });
     const at = source.indexOf("parsedUrl.pathname === '/admin/logic-statistics'");

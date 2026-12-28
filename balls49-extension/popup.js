@@ -218,6 +218,12 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             alert('Save settings on the website, or select Use extension control first.');
             return;
         }
+        if (!mayReplacePlan(status.control?.suggestionStrategy)) {
+            const feedback = document.getElementById('save-feedback');
+            feedback.textContent = 'You have a suggested plan saved. Saving these settings removes it. Press Save settings again to remove the plan, or just press Start to use it.';
+            feedback.style.color = 'var(--accent-red)'; feedback.style.display = 'block';
+            return;
+        }
     } catch (error) { alert(error.message); return; }
     if (!LICENSE_KEY) return;
     const btn = document.getElementById('save-btn');

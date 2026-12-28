@@ -47,7 +47,7 @@ const session = (config = {}) => ({ stats: {}, balanceVerification: {}, wallets:
 const logicState = { keys: ['betzero:FAST_STAY', 'betzero:SLOW_STAY', 'bet49:FAST_FOUR'], draws: [[1, '10,11,12,13|20,21,22,23|10,11,12,13', null]] };
 function worker(s) {
     const ctx = vm.createContext({ logicPlay: require('./logic-play'), logicTracker: require('./logic-tracker'), logicState: require('./logic-tracker').clean(logicState), logicFilter: require('./logic-filter'), Bet49Staking: require('./balls49-extension/bet49-staking'),
-        automationStrategy: { stake: () => null }, accumulatingProfit: { quote: () => null },
+        automationStrategy: { ...require('./automation-strategy'), stake: () => null }, accumulatingProfit: { quote: () => null },
         bet49Numbers: nums, getSession: () => s, lastPrediction: { drawId: 1, pred: { bet49Pick: [26] } } });
     vm.runInContext(tests + cut('getMartingaleStake'), ctx);
     return ctx;
@@ -57,7 +57,8 @@ test('worker: the test plays Fast\'s 4 numbers for that session only', () => {
     assert.deepEqual([...w.sessionPred(s, shared, 1).bet49Pick], [10, 11, 12, 13]);
     assert.equal(w.sessionPred(s, shared, 1).unlikely4, shared.unlikely4, 'BetZero is untouched');
     assert.deepEqual([...w.sessionPred(s, shared, 2).bet49Pick], [], 'no Fast pick: no bet');
-    assert.deepEqual([...w.sessionPred(session({ suggestionStrategy: {} }), shared, 1).bet49Pick], [], 'not under a suggested plan');
+    assert.deepEqual([...w.sessionPred(session({ suggestionStrategy: {} }), shared, 1).bet49Pick], [], 'not under a plan that must be saved again');
+    assert.equal(w.sessionPred(session({ suggestionStrategy: { extension: true } }), shared, 1), shared, 'a plan in use plays the live prediction');
     assert.equal(w.sessionPred(session({ bet49Test: false }), shared, 1), shared, 'other sessions are untouched');
     assert.deepEqual(shared.bet49Pick, [26]);
     assert.equal(w.passesLogicGate(s, 'bet49'), true);

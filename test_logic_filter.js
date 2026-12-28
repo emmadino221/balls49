@@ -56,7 +56,7 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
     const session = { stats: {}, cooldowns: {}, martingaleState: { u4: state() },
         config: { enabledGames: { u4: true }, maxSteps: { u4: 3 }, initialStakes: { u4: 100 }, logicFilter: { betzero: ['COLDEST'] } } };
     const ctx = vm.createContext({ logicFilter: logic, logicPlay: require('./logic-play'), session, nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
-        passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: { warningOnly: () => false }, clearStrandedStates() {},
+        passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: require('./automation-strategy'), clearStrandedStates() {},
         sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null,
         getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
     vm.runInContext(gate, ctx);
@@ -96,7 +96,7 @@ test('worker: a logic test bets Fast\'s numbers on every draw, only for that ses
     const ctx = vm.createContext({ logicFilter: logic, logicPlay: require('./logic-play'), logicTracker: tracker,
         logicState: tracker.clean({ keys: ['betzero:FAST_STAY', 'betzero:SLOW_STAY'], draws: [[1, '10,11,12,13|20,21,22,23', null]] }),
         nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
-        passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: { warningOnly: () => false }, clearStrandedStates() {},
+        passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: require('./automation-strategy'), clearStrandedStates() {},
         sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null,
         getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
     vm.runInContext(helpers, ctx);

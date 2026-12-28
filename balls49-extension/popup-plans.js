@@ -6,6 +6,10 @@ const naira = value => `₦${Math.round(Number(value) || 0).toLocaleString()}`;
 let planControl = null;      // the bot's automation control view: controller, revision, settings, plan
 let planPreview = null;      // the last preview, whose token "Save this plan" sends back
 
+// How the plan plays one game. Each game has its own rules.
+const lossCount = n => `${n} ${n === 1 ? 'loss' : 'losses'}`;
+const planRules = p => `${naira(p.base)} per selection · enters ${p.waitLosses ? `after ${lossCount(p.waitLosses)}` : 'after a win'} · pauses after ${lossCount(p.pauseLosses)} · up to ${p.steps} steps`;
+
 function buildPlanRows() {
     const games = document.getElementById('strategy-games');
     if (games && !games.children.length) games.innerHTML = PLAN_MARKETS.map(([id, label]) =>
@@ -63,11 +67,14 @@ function showPlanStatus() {
     const plan = c?.suggestionStrategy;
     if (current) {
         current.style.whiteSpace = 'pre-line';
-        current.textContent = plan
-            ? `Saved plan (${plan.request.autoUpdate ? 'auto updates ON' : 'auto updates OFF'}): ${plan.message}\n` +
-              plan.plans.map(p => `${p.name}: ${naira(p.base)} per selection`).join(' · ') +
+        const old = plan && (plan.needsReview || (!byWebsite && !plan.extension));
+        current.textContent = old
+            ? 'Your saved plan is not in use. Preview it and press Save this plan to use it again, or press Save settings to play your own settings.'
+            : plan
+            ? `Plan in use (${plan.request.autoUpdate ? 'auto updates ON' : 'auto updates OFF'}): ${plan.message}\n` +
+              plan.plans.map(p => `${p.name}: ${planRules(p)}`).join('\n') +
               (plan.capital !== null ? `\nCapital ${naira(plan.capital)} · available ${naira(plan.available)}` : '') +
-              '\nPressing Save settings replaces this plan with your manual settings.'
+              '\nThe plan sets the stakes and when to bet. Follow wins, Follow losses, tips and chosen logics wait until you replace it.\nSave settings removes the plan and plays your own settings.'
             : 'No suggested plan saved. Choose games and preview one below.';
     }
     // Each screen changes plans only while it is in control, like every other setting.
@@ -154,8 +161,7 @@ async function previewStrategy() {
         out.style.whiteSpace = 'pre-line';
         out.textContent = `${preview.draws} draws reviewed · planned reserve ${naira(preview.reserve)}` +
             (preview.sizingBudget ? ` · risk budget ${naira(preview.sizingBudget)}` : '') + '\n' +
-            preview.plans.map(p => `${p.name}: ${naira(p.base)} per selection · enters ${p.waitLosses ? `after ${p.waitLosses} losses` : 'after a win'}` +
-                ` · pauses after ${p.pauseLosses} losses · up to ${p.steps} steps · reserve ${naira(p.reserve)}`).join('\n');
+            preview.plans.map(p => `${p.name}: ${planRules(p)} · reserve ${naira(p.reserve)}`).join('\n');
     } catch (error) { out.textContent = ''; showStrategyError(error.message); }
     showPlanStatus();
 }
@@ -168,7 +174,7 @@ async function applyStrategy() {
         await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token });
         planPreview = null;
         saveStrategyDraft();
-        document.getElementById('strategy-preview').textContent = 'Plan saved. Press Start when ready.';
+        document.getElementById('strategy-preview').textContent = 'Plan saved and in use. Press Start when ready. Do not press Save settings: that removes the plan.';
         await refreshPlans(true);
         // Copy the plan's games and stakes into Chrome, so the form and the page-load sync match it.
         await chrome.storage.sync.set({ ...planControl.settings });
@@ -186,6 +192,14 @@ async function refreshPlans(fillInputs = false) {
         // The bot status line already reports connection problems; still show the last choices.
         if (fillInputs) restoreStrategyInputs(null).catch(() => {});
     }
+}
+
+// Save settings removes a plan in use, so the first press only says so. Returns true when it may save.
+let planWarned = false;
+function mayReplacePlan(plan) {
+    if (!plan || planWarned) { planWarned = false; return true; }
+    planWarned = true; setTimeout(() => { planWarned = false; }, 15000);
+    return false;
 }
 
 function initPlans() {

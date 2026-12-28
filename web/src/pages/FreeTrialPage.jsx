@@ -2,6 +2,7 @@ import Bet49Pick from '../components/Bet49Pick';
 import React, { useEffect, useState } from 'react';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import { OptimizerCall } from '../components/OptimizerCall.jsx';
+import StreakWarning, { useStreakWarnings } from '../components/StreakWarning.jsx';
 import { GameTabs } from '../components/PageBand.jsx';
 import { HeroBoard } from '../components/HomeHero.jsx';
 import './free-trial.css';
@@ -60,6 +61,7 @@ export default function FreeTrialPage() {
   const [trial, setTrial] = useState(undefined);
   const [takenDraw, setTakenDraw] = useState(null);   // the draw this visitor asked a free pick for
   const [now, setNow] = useState(Date.now());
+  const streakWarnings = useStreakWarnings();
   const secondsLeft = clock ? Math.max(0, Math.ceil((clock.deadline - now) / 1000)) : null;
   const revealOpen = secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 10;
   const taking = Boolean(clock) && takenDraw === String(clock.drawId);
@@ -157,6 +159,7 @@ export default function FreeTrialPage() {
           {trial?.limit && <p className="trial-left"><span aria-hidden="true">{Array.from({ length: trial.limit }, (_, i) => <i key={i} className={i < trial.left ? 'is-left' : ''} />)}</span><span><strong>{trial.left} of {trial.limit}</strong> free picks left{backAt && trial.left > 0 && `. All ${trial.limit} are back at ${backAt}`}</span></p>}
           {revealed && <SummaryModelBadge label={activePrediction.summaryLabel} />}
           {revealed && <OptimizerCall optimizer={activePrediction.optimizer} />}
+          <StreakWarning warnings={streakWarnings} market={selectedMarket} name={game.name} drawId={clock?.drawId} />
           <div className="trial-last"><span>Last draw{previous ? ` #${previous.drawId}` : ''}</span><Pick record={previous} market={selectedMarket} /><span className={`outcome-badge ${String(lastOutcome || 'pending').toLowerCase()}`}>{lastOutcome || 'Waiting'}</span></div>
         </section>
       </div>

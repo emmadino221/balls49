@@ -1,0 +1,25 @@
+/* Losing streak warning under a 49ja pick: an on/off button, the warning, and the losses so far. */
+.streak-warning { display: grid; gap: 14px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); text-align: left; }
+.streak-warning.is-warning, .streak-warning.is-long { border-color: #d9a400; background: rgba(255, 210, 63, .16); }
+.streak-warning.is-watch { border-color: #d9a400; }
+.site .streak-warning-switch { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 12px; margin: -6px 0; padding: 0; border: 0; color: var(--ink); background: none; font: 600 16px/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.streak-warning-switch span { flex: 1; }
+.streak-warning-switch b { color: var(--text-secondary); font-weight: 600; }
+.streak-warning-switch i { position: relative; flex: 0 0 auto; width: 46px; height: 26px; border-radius: 13px; background: #8a9a91; }
+.streak-warning-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.streak-warning-switch[aria-checked=true] i { background: #0b6b3c; }
+.streak-warning-switch[aria-checked=true] i::after { transform: translateX(20px); }
+.site .streak-warning-switch:focus-visible { outline: 3px solid var(--bar-accent); outline-offset: 3px; }
+.streak-warning-text strong { display: block; font-size: 18px; line-height: 1.3; }
+.streak-warning p { max-width: 68ch; margin: 4px 0 0; color: var(--text-secondary); font-size: 15px; line-height: 1.5; }
+.streak-warning-run { display: flex; gap: 4px; }
+.streak-warning-run i { flex: 1 1 0; max-width: 44px; height: 10px; border-radius: 3px; background: rgba(128, 140, 133, .45); }
+.streak-warning-run i.is-lost { background: #d9a400; }
+.streak-warning summary { min-height: 32px; color: var(--ink); font-size: 15px; font-weight: 600; line-height: 32px; cursor: pointer; }
+.streak-warning ul { display: grid; gap: 6px; margin: 10px 0; padding-left: 20px; color: var(--ink); font-size: 15px; line-height: 1.45; }
+.streak-warning li span { color: var(--text-secondary); }
+.pick-tabs button.has-warning::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 1px rgba(29, 26, 5, .55); }
+@media (max-width: 767px) { .streak-warning { padding: 14px; } .streak-warning-run { gap: 3px; } }
+@media (prefers-reduced-motion: reduce) { .streak-warning-switch i::after { transition: none; } }
+.pick-tabs .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.trial-card .streak-warning { margin: 18px 0 0; }

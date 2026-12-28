@@ -6,6 +6,7 @@ import PredictionMarketStats from '../components/PredictionMarketStats.jsx';
 import PredictionAnalysisPanel from '../components/PredictionAnalysisPanel.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import RuleTag from '../components/RuleTag.jsx';
+import StreakWarning, { hasWarning, useStreakWarnings } from '../components/StreakWarning.jsx';
 import './predictions-page.css';
 import '../components/home-hero.css';
 import './pick-stage.css';
@@ -127,6 +128,7 @@ export default function PredictionsPage() {
   const [stakeDrafts, setStakeDrafts] = useState({});
   const [tryStake, setTryStake] = useState('100');
   const optimizerRecord = useOptimizerBoard();
+  const streakWarnings = useStreakWarnings();
   const [stakePlanNotice, setStakePlanNotice] = useState('');
   const [stakePlanError, setStakePlanError] = useState('');
   const [stakePlansLoading, setStakePlansLoading] = useState(false);
@@ -334,7 +336,7 @@ export default function PredictionsPage() {
           }}>
             {games.map(game => {
               const selected = game.id === activeGame.id;
-              return <button className={selected ? 'is-active' : ''} id={`market-tab-${game.id}`} type="button" role="tab" aria-selected={selected} aria-controls="prediction-market-panel" tabIndex={selected ? 0 : -1} key={game.id} onClick={() => setActiveMarketId(game.id)}>{game.name}</button>;
+              return <button className={[selected && 'is-active', hasWarning(streakWarnings, game.id) && 'has-warning'].filter(Boolean).join(' ')} id={`market-tab-${game.id}`} type="button" role="tab" aria-selected={selected} aria-controls="prediction-market-panel" tabIndex={selected ? 0 : -1} key={game.id} onClick={() => setActiveMarketId(game.id)}>{game.name}{hasWarning(streakWarnings, game.id) && <span className="sr-only"> (losing streak warning)</span>}</button>;
             })}
           </div>
           <article className="pick-stage" id="prediction-market-panel" role="tabpanel" aria-labelledby={`market-tab-${activeGame.id}`}>
@@ -350,6 +352,7 @@ export default function PredictionsPage() {
                   {!activeMarketHasAccess && <div className="home-actions"><a className="btn btn-primary" href="free-trial.html">Open free trial</a><a className="btn btn-secondary" href="pricing.html">Compare plans</a></div>}</div>}
             </div>
             {shownPick?.ruleTag && <div className="prediction-rule-row"><span>Rule</span><RuleTag tag={shownPick.ruleTag} /></div>}
+            <StreakWarning warnings={streakWarnings} market={activeGame.id} name={activeGame.name} drawId={clock?.drawId} />
             <div className="pick-last">
               <span>Last draw{previousPrediction ? ` #${previousPrediction.drawId}` : ''}</span>
               <LiveMarketPick record={previousPrediction} marketId={activeGame.id} />
