@@ -101,6 +101,15 @@ export default function AutomationPage() {
    else setError(e.message);
   }finally{setBusy(false);}
  }
+ // A switch of its own: saved at once, also while running, and a suggested plan stays in place.
+ async function warningPause(on){
+  setBusy(true); setNotice(''); setError('');
+  try { await apiRequest('/account/automation/command',{method:'POST',body:JSON.stringify({action:'warning-pause',revision:data.control.revision,settings:{on}})});
+   setData(d=>({...d,control:{...d.control,settings:{...d.control.settings,warningPause:on}}})); setDraft(d=>d&&{...d,warningPause:on});
+   if(loadedSettings.current)loadedSettings.current=JSON.stringify({...JSON.parse(loadedSettings.current),warningPause:on});
+   setNotice(on?'Each game now stops betting while its losing streak warning is on.':'Games no longer stop for the losing streak warning.');
+  } catch(e){setError(e.message);} finally{setBusy(false);}
+ }
  function field(name,value){setDraft(d=>({...d,[name]:value}));}
  // An old saved rollover has maxDoublings (doublings before a pause), which is loss steps - 1.
  function rolloverDraft(){const{maxDoublings,...rest}=draft.rollover||{};return{enabled:false,baseStake:0,...rest,lossSteps:rest.lossSteps??(maxDoublings!=null?Number(maxDoublings)+1:4)};}
@@ -172,6 +181,11 @@ export default function AutomationPage() {
    </section>
    <section id="automation-settings" role="tabpanel" aria-labelledby="automation-tab-settings" hidden={section!=='settings'}>
    <div className="automation-section-title"><div><h2>Settings &amp; access</h2></div></div>
+   {c?.warningFrom && <section className="content-card automation-warning-pause">
+    <label className="automation-check"><input type="checkbox" checked={c.settings?.warningPause===true} disabled={busy||stale} onChange={e=>warningPause(e.target.checked)} /><span><strong>Stop betting while the losing streak warning is on</strong></span></label>
+    <p className="automation-help">Each game stops on its own and carries on from the same step after a win. It does not bet on that win. It stops after this many losses in a row: {games.filter(([id])=>c.warningFrom[id]).map(([id,label])=>`${label} ${c.warningFrom[id]}`).join(', ')}.</p>
+    <p className="automation-help">This is saved at once and also works with a suggested plan. It means fewer bets, not a better chance on the next one. The BetZero Single rollover is not included.</p>
+   </section>}
   <details className="content-card automation-account"><summary>Extension access <span>Membership &amp; private access key</span></summary><h2>Extension membership</h2><p>After the owner approves extension access, retrieve your key here to unlock the extension.</p><button className="btn btn-secondary" onClick={()=>accessKey?setAccessKey(''):revealKey()}>{accessKey?'Hide my access key':'Show my extension access key'}</button>{accessKey&&<label>Keep this key private<input type="text" readOnly value={accessKey} onFocus={e=>e.target.select()} /></label>}</details>
    {draft && <details className="automation-setup-panel" open={setupOpen} onToggle={e=>setSetupOpen(e.currentTarget.open)}><summary>Game setup <span>Games, stakes, sniper &amp; limits</span></summary><form className="automation-settings" onSubmit={e=>{e.preventDefault();command('save');}}>
     <div className="automation-section-title"><div><h2>Games &amp; stakes</h2></div><button type="button" className="btn btn-secondary" disabled={busy||stale} onClick={()=>{loadedSettings.current=JSON.stringify(c.settings);setDraft(copy(c.settings));setDraftRevision(c.revision);}}>Reload saved settings</button></div>

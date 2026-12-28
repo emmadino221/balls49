@@ -28,6 +28,7 @@ const stayStatistics = require('./stay-statistics');
 const logicTracker = require('./logic-tracker');
 const logicPlay = require('./logic-play');
 const winFollow = require('./win-follow');
+const warningPause = require('./warning-pause');
 const { overlayPicks } = require('./overlay-picks');
 const { createTimeHistory } = require('./time-history');
 const { createLossReview, worstByRule } = require('./loss-review');
@@ -595,7 +596,8 @@ async function assistantAutomation(account) {
     try {
         const status = await Promise.race([automationBridge.status(account), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))]);
         const control = status?.linked ? status.control : null;
-        if (control) value = { running: control.running === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {},
+        // A suggested plan in use bets by its own rules, not by the tip.
+        if (control) value = { running: control.running === true && !(control.suggestionStrategy && !control.suggestionStrategy.needsReview), warningPause: control.settings?.warningPause === true, mode: tipFollow.normalizeMode(control.settings?.tipFollow), enabled: control.settings?.enabledGames || {}, stakes: control.settings?.stakes || {},
             pause: control.settings?.tipPause === true, logicPlay: control.settings?.logicPlay || {}, winFollow: winFollow.normalize(control.settings?.winFollow), lossFollow: winFollow.normalizeLosses(control.settings?.lossFollow) };
     } catch { /* not linked or worker unavailable */ }
     assistantAutomationCache.delete(account);
@@ -772,7 +774,7 @@ function getSession(clientId) {
                 optimizerGate: predictionOptimizer.normalizeGate(),
                 optimizerLossPlay: predictionOptimizer.normalizeLossPlay(),
                 tipFollow: 'off',
-                tipPause: false,
+                tipPause: false, warningPause: false,
                 winFollow: winFollow.normalize(),
                 lossFollow: winFollow.normalizeLosses(),
                 logicFilter: {},
@@ -1823,7 +1825,7 @@ function passesTipGate(session, key, prediction = lastPrediction) {
     if (automationStrategy.enabled(session) || !tipFollow.isOn(session.config.tipFollow)) return true;
     const record = predictionLog.find(item => String(item.drawId) === String(prediction?.drawId));
     // A resting game leaves the list first, so All games can pick the next best one.
-    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction) && !followWait(session, k, prediction)));
+    return tipFollow.allows(session.config.tipFollow, key, record?.tip, tipActiveKeys(session, prediction?.pred).filter(k => !tipRest(session, k, prediction) && !followWait(session, k, prediction) && !warningRest(session, k, prediction)));
 }
 // Pause at the usual losses: { lost, usual } while this game waits for a win, else null.
 function tipRest(session, key, prediction = lastPrediction) {
@@ -1841,6 +1843,14 @@ function followWait(session, key, prediction = lastPrediction) {
     if (automationStrategy.enabled(session) || (wins?.on !== true && losses?.on !== true)) return null;
     const market = tipFollow.KEY_MARKET[key], rule = logicPlay.ruleFor(session.config, key), drawId = prediction?.drawId;
     return winFollow.wait(wins, losses, rule ? winFollow.fromLogic(logicState, market, rule, drawId) : winFollow.fromLog([...predictionLog, ...followTail], market, drawId));
+}
+
+// Pause on a losing streak warning (warning-pause.js): { lost, from } while this game is held, else null.
+// It holds a suggested plan too, which plays the live predictions.
+function warningRest(session, key, prediction = lastPrediction) {
+    if (session.config.warningPause !== true) return null;
+    const rule = automationStrategy.enabled(session) ? null : logicPlay.ruleFor(session.config, key);
+    return warningPause.resting(tipFollow.KEY_MARKET[key], { rule, logicState, log: [...predictionLog, ...followTail], drawId: prediction?.drawId });
 }
 
 // AI Optimize entry: when ticked for this market, bet only on draws called PLAY (progression is held).
@@ -4089,7 +4099,7 @@ async function tick() {
                             if (isActivePrediction && !passesLogicGate(session, key)) {
                                 isActivePrediction = false;
                             }
-                            if (isActivePrediction && followWait(session, key)) {
+                            if (isActivePrediction && (followWait(session, key) || warningRest(session, key))) {
                                 isActivePrediction = false;
                             }
 
@@ -4788,8 +4798,12 @@ async function handleHttpRequest(req, res) {
             const resting = Object.fromEntries(active.map(market => [market, automation.pause ? tipFollow.resting(market, saved, automation.logicPlay[market], lastPrediction.logicStats) : null]));
             // Follow wins and Follow losses: a chosen logic goes by its latest results on the board, which is what the website has.
             for (const [key, market] of Object.entries(tipFollow.KEY_MARKET)) {
-                if (resting[market] || !active.includes(market)) continue;
-                const rule = automation.logicPlay[market], recent = rule && lastPrediction.logicStats?.markets?.[market]?.find(l => l.rule === rule)?.recent;
+                if (!active.includes(market)) continue;
+                const rule = automation.logicPlay[market];
+                const held = automation.warningPause && !rule && warningPause.resting(market, { log: [...predictionLog, ...followTail], drawId: live.draw });
+                if (held) resting[market] = { ...held, warning: true };
+                if (resting[market]) continue;
+                const recent = rule && lastPrediction.logicStats?.markets?.[market]?.find(l => l.rule === rule)?.recent;
                 resting[market] = winFollow.wait(automation.winFollow[key], automation.lossFollow[key], rule ? [...(recent || '')].reverse().map(x => ({ W: 'WIN', L: 'LOSS' })[x]) : winFollow.fromLog([...predictionLog, ...followTail], market, live.draw));
             }
             extension = { mode: automation.mode, plays: tipFollow.plays(automation.mode, saved, active.filter(market => !resting[market])).map(market => names[market]),
@@ -5932,8 +5946,10 @@ async function handleHttpRequest(req, res) {
                 && passesTipGate(session, key, lastPredData)
                 && passesLogicGate(session, key, lastPredData)
                 && !followWait(session, key, lastPredData)
+                && !warningRest(session, key, lastPredData)
                 && !gapEntry.reason(session, key, lastPrediction?.drawId)
                 && !automationStrategy.waitReason(session, key));
+            const warningKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && warningRest(session, key, lastPredData));
             const planWaitKey = enabledKeys.find(key => predictionByKey[key] === 'ACTIVE' && automationStrategy.waitReason(session, key));
             const gapBlockedKey = enabledKeys.find(key => gapEntry.reason(session, key, lastPrediction?.drawId));
             if (!enabledKeys.length) {
@@ -5946,6 +5962,8 @@ async function handleHttpRequest(req, res) {
                 decisionReason = `${decisionLabels[strategyBlockedKey]} is waiting for the ${session.config.strategyFilters[strategyBlockedKey]} strategy. Progression is held.${readyKey ? ` ${decisionLabels[readyKey]} meets its prediction gates.` : ''}`;
             } else if (summaryBlockedKey) {
                 decisionReason = `${decisionLabels[summaryBlockedKey]} is waiting for Summary ${getSummaryGateTarget(session.config, summaryBlockedKey)} on this draw.`;
+            } else if (warningKey && !readyKey) {
+                decisionReason = `${decisionLabels[warningKey]} is paused by its losing streak warning (${warningRest(session, warningKey, lastPredData).lost} losses in a row). It carries on after a win. Progression is held.`;
             } else if (logicBlockedKey && !readyKey) {
                 decisionReason = `${decisionLabels[logicBlockedKey]} is waiting for a logic you ticked (${logicFilter.describe(session.config.logicFilter, logicBlockedKey, lastPredData?.pred)}). Progression is held.`;
             } else if (optimizerBlockedKey && !readyKey) {

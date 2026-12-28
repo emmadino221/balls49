@@ -46,7 +46,31 @@ function fillGapInputs(settings) {
     refreshLayout();
 }
 
+// Stop betting while the losing streak warning is on: saved in the bot at once, apart from Save settings.
+let warningBusy = false;
+function showWarningPause(message = '') {
+    const box = document.getElementById('warning-pause'), note = document.getElementById('warning-pause-note');
+    if (!box || warningBusy) return;
+    const from = planControl?.warningFrom;
+    box.disabled = !from;
+    if (from) box.checked = planControl.settings?.warningPause === true;
+    note.textContent = message || (from ? `Stops after this many losses in a row: ${PLAN_MARKETS.map(([id, label]) => `${label} ${from[id]}`).join(', ')}.`
+        : planControl ? 'The bot is not updated yet, so this cannot be used.' : 'Connecting to the bot…');
+}
+async function saveWarningPause(event) {
+    const on = event.target.checked;
+    let message = '';
+    warningBusy = true; event.target.disabled = true;
+    try {
+        await strategyCommand('warning-pause', { on });
+        planControl = await fetchControl();
+    } catch (error) { message = `Not changed. ${error.message}`; }
+    warningBusy = false;
+    showWarningPause(message);
+}
+
 function showPlanStatus() {
+    if (!document.getElementById('warning-pause-note')?.textContent.startsWith('Not changed')) showWarningPause();
     const c = planControl;
     // The website's own Start and Stop show here too, with the way to take control back.
     const byWebsite = c?.controller === 'website';
@@ -220,6 +244,7 @@ function initPlans() {
     for (const type of ['input', 'change']) document.getElementById('strategy-section')?.addEventListener(type, e => {
         if (!e.target.closest('button') && e.isTrusted) saveStrategyDraft();
     });
+    document.getElementById('warning-pause')?.addEventListener('change', saveWarningPause);
     document.getElementById('strategy-preview-btn')?.addEventListener('click', previewStrategy);
     document.getElementById('strategy-apply-btn')?.addEventListener('click', applyStrategy);
     // After Save Settings the bot holds the gap windows; show its status again.

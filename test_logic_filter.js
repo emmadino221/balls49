@@ -57,7 +57,7 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
         config: { enabledGames: { u4: true }, maxSteps: { u4: 3 }, initialStakes: { u4: 100 }, logicFilter: { betzero: ['COLDEST'] } } };
     const ctx = vm.createContext({ logicFilter: logic, logicPlay: require('./logic-play'), session, nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
         passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: require('./automation-strategy'), clearStrandedStates() {},
-        sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null,
+        sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null, warningRest: () => null,
         getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
     vm.runInContext(gate, ctx);
     const draw = rule => {
@@ -76,6 +76,9 @@ test('worker: bets on Cold, waits on Hot with the recovery step kept, carries on
     assert.equal(draw('COLDEST'), 0, 'Follow wins: no bet while it waits');
     assert.equal(session.martingaleState.u4.localStep, 2, 'and the step is kept');
     ctx.followWait = () => null;
+    ctx.warningRest = () => ({ lost: 3, from: 3 });
+    assert.equal(draw('COLDEST'), 0, 'paused by its losing streak warning');
+    ctx.warningRest = () => null;
     assert.equal(draw('COLDEST'), 254);
     session.martingaleState.u4.localStep = 4;
     assert.equal(draw('HOTTEST'), 0);
@@ -97,7 +100,7 @@ test('worker: a logic test bets Fast\'s numbers on every draw, only for that ses
         logicState: tracker.clean({ keys: ['betzero:FAST_STAY', 'betzero:SLOW_STAY'], draws: [[1, '10,11,12,13|20,21,22,23', null]] }),
         nextId: '1', clientId: 'x', followBest: false, bestCandidates: [], localMlScores: {}, lastPrediction: null,
         passesStrategyFilter: yes, sniperAllowsEntry: yes, gapEntry: { reason: () => null }, automationStrategy: require('./automation-strategy'), clearStrandedStates() {},
-        sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null,
+        sendSessionDM: async () => {}, bet49Numbers: () => [], passesSummaryModelGate: yes, passesOptimizerGate: yes, passesTipGate: yes, followWait: () => null, warningRest: () => null,
         getMartingaleStake: (id, key, step) => ({ stake: [100, 254, 645][step - 1] }) });
     vm.runInContext(helpers, ctx);
     const shared = pred('HOTTEST', { betzeroStatus: 'ACTIVE', unlikely4: [1, 2, 3, 4].map(number => ({ number })) });

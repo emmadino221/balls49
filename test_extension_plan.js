@@ -55,7 +55,7 @@ test('a plan saved in the extension decides when to bet and the stake, exactly a
 
 test('while it runs, the other entry rules wait; they come back when it is removed', () => {
     const cut = name => { const at = source.indexOf(`function ${name}(`); return source.slice(at, source.indexOf('\n}\n', at) + 3); };
-    const c = vm.createContext({ automationStrategy: strategy, tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), logicFilter: require('./logic-filter'), winFollow: require('./win-follow'), logicTracker: { pickOf: () => null },
+    const c = vm.createContext({ automationStrategy: strategy, tipFollow: require('./tip-follow'), logicPlay: require('./logic-play'), logicFilter: require('./logic-filter'), winFollow: require('./win-follow'), warningRest: () => null, logicTracker: { pickOf: () => null },
         predictionOptimizer: { gateAllows: () => false }, logicState: null, predictionLog: [], followTail: [], lastPrediction: { drawId: 9, pred: {} }, tipActiveKeys: () => [] });
     vm.runInContext(['sessionPred', 'passesLogicGate', 'passesTipGate', 'tipRest', 'followWait', 'passesOptimizerGate'].map(cut).join('\n'), c);
     const { s } = saved('extension'), live = { betzeroStatus: 'ACTIVE' };

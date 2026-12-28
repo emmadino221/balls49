@@ -83,6 +83,12 @@
 
         <section id="tab-tips" role="tabpanel" aria-label="Tips" hidden>
             <div class="block">
+                <h2>Losing streak warning</h2>
+                <label class="check"><input type="checkbox" id="warning-pause" data-instant disabled> Stop betting while the warning is on</label>
+                <p class="note" id="warning-pause-note" role="status">Connecting to the bot…</p>
+                <p class="note">Each game stops on its own and carries on from the same step after a win. It does not bet on that win. This works at once, without Save settings, and also with a suggested plan. The BetZero Single rollover is not included.</p>
+            </div>
+            <div class="block">
                 <h2>Follow the auto tip</h2>
                 <select id="tip-follow" aria-label="Follow the auto tip"><option value="off">Off</option><option value="chosen">My games, each on its own PLAY tip</option><option value="all">Only the best PLAY tip each draw</option><option value="wait">My games, on WAIT tips only</option><option value="both">My games, on PLAY and WAIT tips</option></select>
                 <p class="note" id="tip-note"></p>

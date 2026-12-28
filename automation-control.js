@@ -5,6 +5,7 @@ const gapEntry = require('./automation-gap-entry');
 const tipFollow = require('./tip-follow');
 const logicFilter = require('./logic-filter');
 const winFollow = require('./win-follow');
+const warningPause = require('./warning-pause');
 const logicPlay = require('./logic-play');
 const rollover = require('./betzero-rollover');
 const { getTotalColorOutcome } = require('./total-color');
@@ -30,6 +31,7 @@ function settings(s) {
  for (const key of ['takeProfit','stopLoss','hiloMultiplier','tc1ProfitMode','bet49ProfitMode','flatBetting','unifiedMode','gapEntry','sniperSettings','summaryModelMarkets','summaryModelTargets','optimizerGate','optimizerLossPlay','tipFollow','bzRbRollover','hiloRollover','tc3Rollover','tc3RolloverTarget','cbMaxLosses','cbCooldown','shadowMode','weightedStaking','followBestLuck']) out[key] = s.config[key];
  out.followBestLuck = s.config.followBestLuck === true;
  out.tipPause = s.config.tipPause === true;
+ out.warningPause = s.config.warningPause === true;
  out.winFollow = winFollow.normalize(s.config.winFollow);
  out.lossFollow = winFollow.normalizeLosses(s.config.lossFollow);
  out.logicPlay = logicPlay.of(s.config);
@@ -44,7 +46,7 @@ function bestLuckView(s) {
  const b = s.bestLuck || {}, name = key => key ? aliases[key] || key : null;
  return { deficit: b.deficit || 0, lossesInARow: Math.max(0, (b.step || 1) - 1), next: name(b.pending?.key), nextStake: b.pending?.stake || 0, last: name(b.lastKey), note: b.note || null };
 }
-function view(s) { guard(s); const c = state(s); return { journalRuns: require('./trading-runs').pending(s), rollover: rollover.view(s), gapEntry: gapEntry.view(s), suggestionStrategy: s.config.suggestionStrategy || null, controller: c.controller, revision: c.revision, resetAt: c.resetAt || null, runtimeStartedAt: c.runtimeStartedAt != null && c.runtimeStartedAt < (c.resetAt || 0) ? 0 : c.runtimeStartedAt ?? null, online: Date.now() - c.executorAt < 15000, ownerPaused: !!s.ownerHold, lastSeen: c.executorAt || null, running: !s.stats.isHalted, reason: s.stats.haltReason || (s.lastBetDetails ? 'Waiting for settlement' : s.pendingBetPayload ? 'Bet queued' : 'Waiting for next eligible draw'), settings: settings(s), busy: presetSessionBusy(s) || strategy.recovery(s), balanceAt: s.stats.balanceAt || null, liveBalance: s.stats.balanceAt ? s.stats.liveAccountBalance : null, virtualBalance: s.stats.virtualBalance, profit: s.stats.totalReturned, settledDraws: s.stats.settledDraws || 0, currentLossStreak: s.stats.currentLossStreak || 0, maxLossStreak: s.stats.maxLossStreak || 0, wins: s.stats.wins, losses: s.stats.losses, steps: Object.fromEntries(Object.entries(s.martingaleState).map(([key,value]) => [aliases[key] || key, (s.config.unifiedMode ? s.masterState.step : value.localStep)])), bestLuck: bestLuckView(s), history: s.automationHistory || [] }; }
+function view(s) { guard(s); const c = state(s); return { warningFrom: warningPause.FROM, journalRuns: require('./trading-runs').pending(s), rollover: rollover.view(s), gapEntry: gapEntry.view(s), suggestionStrategy: s.config.suggestionStrategy || null, controller: c.controller, revision: c.revision, resetAt: c.resetAt || null, runtimeStartedAt: c.runtimeStartedAt != null && c.runtimeStartedAt < (c.resetAt || 0) ? 0 : c.runtimeStartedAt ?? null, online: Date.now() - c.executorAt < 15000, ownerPaused: !!s.ownerHold, lastSeen: c.executorAt || null, running: !s.stats.isHalted, reason: s.stats.haltReason || (s.lastBetDetails ? 'Waiting for settlement' : s.pendingBetPayload ? 'Bet queued' : 'Waiting for next eligible draw'), settings: settings(s), busy: presetSessionBusy(s) || strategy.recovery(s), balanceAt: s.stats.balanceAt || null, liveBalance: s.stats.balanceAt ? s.stats.liveAccountBalance : null, virtualBalance: s.stats.virtualBalance, profit: s.stats.totalReturned, settledDraws: s.stats.settledDraws || 0, currentLossStreak: s.stats.currentLossStreak || 0, maxLossStreak: s.stats.maxLossStreak || 0, wins: s.stats.wins, losses: s.stats.losses, steps: Object.fromEntries(Object.entries(s.martingaleState).map(([key,value]) => [aliases[key] || key, (s.config.unifiedMode ? s.masterState.step : value.localStep)])), bestLuck: bestLuckView(s), history: s.automationHistory || [] }; }
 // Settings that cannot work together. Checked on every save, from the website or the extension,
 // so neither can store a combination that silently stops a game or makes two bets cancel out.
 // c: { gapEntry, shadowMode, cbMaxLosses, cbCooldown, bzRbRollover, hiloRollover, tc3Rollover, enabledGames, rollover, followBestLuck }
@@ -63,6 +65,7 @@ function conflict(c) {
  if (tipFollow.isOn(c.tipFollow) && gap) return 'Follow the auto tip and gap playing windows both decide when to bet. Turn gap windows off, or set Follow the auto tip to Off.';
  if (winFollow.both(c.winFollow, c.lossFollow)) return 'Follow wins and Follow losses cannot both be on for the same game. Untick one of them on that game.';
  if (c.tipPause === true && tipFollow.isOn(c.tipFollow) && winFollow.anyOn(c.lossFollow)) return 'Follow losses starts after losses in a row, and Pause at the usual losses stops there, so a game could never bet. Untick one of them.';
+ if (c.warningPause === true) { const stuck = warningPause.neverBets(c); if (stuck) return stuck; }
  if (winFollow.neverBets(c.winFollow, c.sniperSettings)) return 'Follow wins and Sniper cannot work together on the same game here: Follow wins stops before the losing step Sniper waits for, so the game would never bet. Untick one of them on that game.';
  if (c.shadowMode && !(Number(c.cbMaxLosses) > 0)) return 'Shadow mode needs Circuit-breaker losses above 0: it starts after that many losses in a row, so with 0 it never starts.';
  if (Number(c.cbMaxLosses) > 0 && !c.shadowMode && !(Number(c.cbCooldown) > 0)) return 'The circuit breaker needs Cooldown draws above 0 (or Shadow mode on): with 0 cooldown draws it never pauses anything.';
@@ -125,10 +128,17 @@ function command(s, cfg, busy, records = []) {
     bzRbRollover: pick('bzRbRollover'), hiloRollover: pick('hiloRollover'), tc3Rollover: pick('tc3Rollover'), followBestLuck: pick('followBestLuck'),
     enabledGames: { bet49: cfg.enabledGames?.bet49 !== undefined ? cfg.enabledGames.bet49 === true : !!s.config.enabledGames?.bet49 },
     rollover: cfg.rollover !== undefined ? rollover.normalize(cfg.rollover) : rollover.config(s),
-    tipFollow: pick('tipFollow'), tipPause: pick('tipPause'), winFollow: { ...(s.config.winFollow || {}), ...(cfg.winFollow || {}) }, lossFollow: { ...(s.config.lossFollow || {}), ...(cfg.lossFollow || {}) }, sniperSettings: { ...(s.config.sniperSettings || {}), ...(cfg.sniperSettings || {}) }, optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });
+    warningPause: s.config.warningPause, tipFollow: pick('tipFollow'), tipPause: pick('tipPause'), winFollow: { ...(s.config.winFollow || {}), ...(cfg.winFollow || {}) }, lossFollow: { ...(s.config.lossFollow || {}), ...(cfg.lossFollow || {}) }, sniperSettings: { ...(s.config.sniperSettings || {}), ...(cfg.sniperSettings || {}) }, optimizerGate: cfg.optimizerGate !== undefined ? { ...(s.config.optimizerGate || {}), ...cfg.optimizerGate } : s.config.optimizerGate });
    if (problem) throw fail(problem);
   }
   return null;
+ }
+ // A switch of its own: it takes effect at once, from either screen, also while running, and leaves a suggested plan in place.
+ if (action === 'warning-pause') {
+  const on = cfg.settings?.on === true, stuck = on && warningPause.neverBets(strategy.enabled(s) ? { plans: s.config.suggestionStrategy.plans } : s.config);
+  if (stuck) throw fail(stuck);
+  s.config.warningPause = on;
+  return { done: true, result: { warningPause: on } };
  }
  if (action === 'stop') { stop(s); c.revision++; return { done: true }; }
  if (action === 'extension') { stop(s); if (s.config.suggestionStrategy) s.config.suggestionStrategy.needsReview = true; c.controller = 'extension'; c.revision++; return { done: true }; }
@@ -143,6 +153,7 @@ function command(s, cfg, busy, records = []) {
   if (action === 'strategy-preview') return { done: true, result: { preview: plan } };
   if (!s.stats.isHalted || busy || strategy.recovery(s)) throw fail('Stop and finish recovery before applying a suggestion.');
   if (cfg.settings?.token !== plan.token) throw fail('History or settings changed. Preview the plan again.');
+  const stuck = s.config.warningPause === true && warningPause.neverBets({ plans: plan.plans }); if (stuck) throw fail(stuck);
   strategy.install(s, plan); c.revision++;
   return { done: true };
  }
@@ -150,7 +161,7 @@ function command(s, cfg, busy, records = []) {
  // Saving needs automation stopped and no placed bet still waiting to settle. A game partway
  // through a recovery (step 2 and up) does not block it: that can only finish by playing, so
  // blocking it meant settings could never be saved without resetting. Progression is kept.
- if (action === 'save') { if (!s.stats.isHalted || unsettled(s)) throw fail('Stop automation and let the last placed bet settle before changing settings. Progression is preserved.'); const config = normalize(cfg.settings || {}); if (strategy.recovery(s)) throw fail('Finish the suggested recovery before changing settings.'); gapEntry.configure(s, config.gapEntry, records); rollover.configure(s, config.rollover); delete config.rollover; delete s.config.suggestionStrategy; c.revision++; return { config: { ...config, running: false } }; }
+ if (action === 'save') { if (!s.stats.isHalted || unsettled(s)) throw fail('Stop automation and let the last placed bet settle before changing settings. Progression is preserved.'); const config = normalize(cfg.settings || {}); const stuck = s.config.warningPause === true && warningPause.neverBets(config); if (stuck) throw fail(stuck); if (strategy.recovery(s)) throw fail('Finish the suggested recovery before changing settings.'); gapEntry.configure(s, config.gapEntry, records); rollover.configure(s, config.rollover); delete config.rollover; delete s.config.suggestionStrategy; c.revision++; return { config: { ...config, running: false } }; }
  throw fail('Unknown dashboard action.');
 }
 function record(s, drawId, details, prediction) {

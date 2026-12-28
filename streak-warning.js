@@ -39,6 +39,15 @@ function planFor(q) {
 }
 const levelOf = (run, chance, plan) => run >= plan.long ? 'long' : chance >= WARN * plan.usual ? 'warning' : chance >= WATCH * plan.usual ? 'watch' : 'calm';
 
+// Chance that each game's pick loses on random draws. It is the same every draw, so the losses in a row at which
+// the warning starts are fixed too. Bet49 on four numbers wins and loses the other way round to BetZero.
+const LOSES = { betzero: 0.4175, betzeroSingle: 0.1224, bet49: 0.8776, rainbow: 0.3508, hilo: 0.5178, totalColor: 0.2532, totalColor1: 0.7468 };
+function warnFrom(market, rule = null) {
+    const plan = planFor(market === 'bet49' && rule === 'FAST_FOUR' ? 1 - LOSES.betzero : LOSES[market]);
+    const at = plan.table.findIndex((chance, run) => levelOf(run, chance, plan) === 'warning');
+    return at < 0 ? plan.long : at;
+}
+
 // rows: [drawId, drawDate, letters, chances], oldest first, as time-history.js gives them.
 // Returns one list per market; pass the lists and the last draw again to add newer rows to them.
 function seriesOf(rows, lists = MARKETS.map(() => []), before = null) {
@@ -189,4 +198,4 @@ function createStreakWarning(timeHistory, clock = () => Date.now()) {
     };
 }
 
-module.exports = { MARKETS, reachTable, planFor, levelOf, seriesOf, warnings, learn, createStreakWarning };
+module.exports = { MARKETS, reachTable, planFor, levelOf, warnFrom, seriesOf, warnings, learn, createStreakWarning };

@@ -65,7 +65,7 @@ test('worker: a game playing one chosen logic goes by that logic', () => {
     assert.equal(c.followWait(s('SLOW_STAY'), 'u4', { drawId: 4 }).won, 0);
 });
 test('worker: every bet passes the gate, and the settings are saved and sent back', () => {
-    assert.ok(source.includes('if (isActivePrediction && followWait(session, key)) {'));
+    assert.ok(source.includes('if (isActivePrediction && (followWait(session, key) || warningRest(session, key))) {'));
     assert.ok(source.includes('session.config.winFollow = winFollow.normalize({ ...session.config.winFollow, ...cfg.winFollow });'));
     assert.ok(source.includes('winFollow: winFollow.normalize(session.config.winFollow),'));
     assert.deepEqual(control.settings({ config: { initialStakes: {}, maxSteps: {}, enabledGames: {}, winFollow: { sum: { on: true, wins: 3 } } } }).winFollow.sum, { on: true, wins: 3, losses: 1 });

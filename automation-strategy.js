@@ -3,6 +3,7 @@
 const { historySuggestions } = require('./site-content');
 const crypto = require('crypto');
 const Bet49Staking = require('./balls49-extension/bet49-staking');
+const warningPause = require('./warning-pause');
 const games = { betzero: 'u4', bet49: 'bet49', rainbow: 'color', hilo: 'sum', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 const economics = { u4: [1.65, 1], bet49: [7.8, 1], color: [1.5, 1], sum: [2, 1], totalColor: [3.8, 3], totalColor2: [3.8, 2], totalColor1: [3.8, 1] };
 const unifiedGames = ['u4', 'color', 'sum', 'totalColor'];
@@ -208,6 +209,8 @@ function settle(s, record, details, records) {
             strategy.message = 'Settled win confirmed. Setup unchanged; continuing the current suggestion.';
             return;
         }
+        const stuck = s.config.warningPause === true && warningPause.neverBets({ plans: next.plans });
+        if (stuck) throw fail(stuck);
         install(s, next, strategy);
         for (const p of current(s).plans) if (record.result[p.key] === 'WIN') current(s).lanes[p.key].waiting = false;
         if (!strategy.request.autoUpdate) current(s).message = 'Settled recovery completed. Base stake resized; entry rules kept.';
