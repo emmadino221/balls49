@@ -8,8 +8,13 @@ const BANNERS = [
 // The Social Bar runs in the page itself, because it draws over it. No Popunder: Google allows no AdSense ads beside one.
 const PAGE_SCRIPTS = ['https://czernik.org/14/c86f02bbf96e9646afd668b208bf0714'];
 const SMARTLINK = 'https://budgetezy.org/4/a7042e1a69bbc62f33231cb9a458819c';
-// The pages that are free for everyone. Never add one where people sign in, pay, write to us or use their account.
-const AD_PAGES = new Set(['home', 'history', 'football', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record']);
+// Reading pages that are free for everyone. The Social Bar loads only here: never add a page where people sign in,
+// pay, or write something to us, because it could read or change what is on it.
+const READING_PAGES = ['home', 'history', 'football', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record',
+  'about', 'guide', 'calculator', 'suggestions', 'videos'];
+// The banner and the link are closed off from the site, so they are on the other free pages too.
+// Not on: the paid 49ja predictions, login, sign-up, account, automation and the owner's pages.
+const AD_PAGES = new Set([...READING_PAGES, 'pricing', 'contact', 'journal', 'analysis', 'free-trial', 'privacy', 'terms']);
 
 // Phones and tablets, either way up: ads over the page get in the way there.
 const onPhone = () => window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
@@ -25,7 +30,7 @@ export default function SiteAds({ page, session }) {
   // Members see the banner and the link on the free pages too. Not the owner, whose own clicks could close the ad account.
   const show = AD_PAGES.has(page) && !session.checking && !session.admin;
   // Only when the server itself said nobody is signed in: a script in the page can act as whoever is.
-  const pageScripts = show && session.signedOut === true;
+  const pageScripts = show && READING_PAGES.includes(page) && session.signedOut === true;
   useEffect(() => {
     if (!pageScripts || onPhone()) return;
     for (const src of PAGE_SCRIPTS) {
