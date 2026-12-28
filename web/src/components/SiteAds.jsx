@@ -13,8 +13,8 @@ const SMARTLINK = 'https://budgetezy.org/4/a7042e1a69bbc62f33231cb9a458819c';
 const READING_PAGES = ['home', 'history', 'football', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record',
   'about', 'guide', 'calculator', 'suggestions', 'videos'];
 // The banner and the link are closed off from the site, so they are on the other free pages too.
-// Not on: the paid 49ja predictions, login, sign-up, account, automation and the owner's pages.
-const AD_PAGES = new Set([...READING_PAGES, 'pricing', 'contact', 'journal', 'analysis', 'free-trial', 'privacy', 'terms']);
+// Not on: pricing (an ad there draws away people about to pay), the paid 49ja predictions, login, sign-up, account, automation and the owner's pages.
+const AD_PAGES = new Set([...READING_PAGES, 'contact', 'journal', 'analysis', 'free-trial', 'privacy', 'terms']);
 
 // Phones and tablets, either way up: ads over the page get in the way there.
 const onPhone = () => window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
