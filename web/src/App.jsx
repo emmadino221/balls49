@@ -34,9 +34,10 @@ export default function App() {
     } catch { /* Cookie-based sign-in does not depend on browser storage. */ }
     apiRequest('/admin/preview')
       .then(() => { if (active) setSession({ checking: false, user: null, admin: true }); })
-      .catch(() => apiRequest('/auth/me')
+      .catch(owner => apiRequest('/auth/me')
         .then(result => { if (active) setSession({ checking: false, user: result.account, admin: false }); })
-        .catch(() => { if (active) setSession({ checking: false, user: null, admin: false }); }));
+        // signedOut: the server said so, rather than a failed request. The ads that run in the page wait for it.
+        .catch(error => { if (active) setSession({ checking: false, user: null, admin: false, signedOut: [401, 403].includes(owner.status) && error.status === 401 }); }));
     return () => { active = false; };
   }, []);
 
