@@ -9,7 +9,7 @@ const BANNERS = [
 const PAGE_SCRIPTS = ['https://czernik.org/14/c86f02bbf96e9646afd668b208bf0714'];
 const SMARTLINK = 'https://budgetezy.org/4/a7042e1a69bbc62f33231cb9a458819c';
 // The pages that are free for everyone. Never add one where people sign in, pay, write to us or use their account.
-const AD_PAGES = new Set(['home', 'history', 'football', 'virtual-football', 'virtual-results']);
+const AD_PAGES = new Set(['home', 'history', 'football', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record']);
 
 // Phones and tablets, either way up: ads over the page get in the way there.
 const onPhone = () => window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;

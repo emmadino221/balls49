@@ -1,7 +1,7 @@
 # Adsterra ads
 
-Code: `web/src/components/SiteAds.jsx`. Shown on the free pages only: home, history, football, virtual football and
-virtual results.
+Code: `web/src/components/SiteAds.jsx`. Shown on the free pages only: home, history, football, virtual football,
+virtual results, time analysis, gap analysis and our record.
 
 - The banner and the Smartlink are for everyone on those pages, members included. The owner sees none.
 - The Social Bar runs in the page itself, so on a logged-in page it could act as that person, including
