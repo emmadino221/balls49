@@ -28,6 +28,7 @@ const stayStatistics = require('./stay-statistics');
 const logicTracker = require('./logic-tracker');
 const logicPlay = require('./logic-play');
 const winFollow = require('./win-follow');
+const liveLogic = require('./live-logic');
 const warningPause = require('./warning-pause');
 const { overlayPicks } = require('./overlay-picks');
 const { createTimeHistory } = require('./time-history');
@@ -343,7 +344,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -861,6 +862,7 @@ const PREDICTIONS_FILE = path.join(__dirname, 'predictions.json');
 const LAST_PRED_FILE = path.join(__dirname, 'last_prediction.json');
 // Each market's rule and its losing runs of the last 100 draws (adaptive-rules.js); survives restarts and midnight.
 const ADAPTIVE_RULES_FILE = path.join(__dirname, 'adaptive_rules.json');
+const LIVE_LOGIC_FILE = path.join(__dirname, 'live_logic.json');
 // The last 2,000 draws, kept through Nigeria midnight for BetZero's Fast and Slow rules (stay-statistics.js).
 const DRAW_ARCHIVE_FILE = path.join(__dirname, 'draw_archive.json');
 // Fast and Slow's picks for every draw and their results, for the owner page (stay-statistics.js track()).
@@ -2815,6 +2817,7 @@ function apiGet(path) {
 // the last 100 draws, then switched to the rule that lost least on the 100 draws before.
 // ADAPTIVE_RULES=off in the worker's environment keeps every market on its default rule (no switches).
 const ADAPTIVE_RULES_ON = process.env.ADAPTIVE_RULES !== 'off';
+let logicLocks = SITE_PUBLIC_MODE ? {} : liveLogic.clean(loadJSON(LIVE_LOGIC_FILE, {}));   // the owner's fixed logics
 let adaptiveState = SITE_PUBLIC_MODE ? null : adaptiveRules.clean(loadJSON(ADAPTIVE_RULES_FILE, null));
 // Filled at start from today's prediction history, then from the collector's draws before each prediction.
 let drawArchive = SITE_PUBLIC_MODE ? [] : stayStatistics.merge(loadJSON(DRAW_ARCHIVE_FILE, []),
@@ -2855,7 +2858,8 @@ function rememberDraws(draws) {
 }
 if (!SITE_PUBLIC_MODE && !ADAPTIVE_RULES_ON) console.log('[Rules] ADAPTIVE_RULES=off: every market uses its default rule.');
 function currentAdaptiveRules(draws, targetDrawId) {
-    if (!ADAPTIVE_RULES_ON) return { rules: adaptiveRules.DEFAULT, record: null };
+    const locks = liveLogic.rulesOf(logicLocks);
+    if (!ADAPTIVE_RULES_ON) return { rules: { ...adaptiveRules.DEFAULT, ...locks }, record: null };
     const seed = !adaptiveState;
     try {
         const results = predictionLog.map(p => ({ drawId: Number(p.drawId),
@@ -2864,15 +2868,15 @@ function currentAdaptiveRules(draws, targetDrawId) {
                 totalColor: p.result.totalColor, totalColor1: p.result.totalColor1,
                 betzeroSingle: betzeroSingle.outcome(betzeroSingle.recordPick(p), p.result) } : null }))
             .filter(r => Number.isSafeInteger(r.drawId) && r.drawId < Number(targetDrawId));
-        const { state, switched } = adaptiveRules.update(adaptiveState, results, draws, targetDrawId, { seed, history: drawArchive });
+        const { state, switched } = adaptiveRules.update(adaptiveState, results, draws, targetDrawId, { seed, history: drawArchive, locks });
         for (const x of switched) console.log(`[Rules] ${x.market}: ${x.from} -> ${x.to} for draw ${x.drawId} (lost ${x.run} in a row; longest in the last 100 draws was ${x.longest}).`);
         adaptiveState = state;
         saveJSON(ADAPTIVE_RULES_FILE, state);
-        return { rules: adaptiveRules.forRecord(state).rules, record: adaptiveRules.forRecord(state, switched) };
+        return { rules: adaptiveRules.forRecord(state).rules, record: adaptiveRules.forRecord(state, switched, locks) };
     } catch (error) {
         console.error('[Rules] Could not update the rules; keeping the current ones:', error.message);
-        const record = adaptiveRules.forRecord(adaptiveState);
-        return { rules: record?.rules || adaptiveRules.DEFAULT, record };
+        const record = adaptiveRules.forRecord(adaptiveState), rules = { ...(record?.rules || adaptiveRules.DEFAULT), ...locks };
+        return { rules, record: record && { ...record, rules, ...(Object.keys(locks).length ? { locked: Object.keys(locks) } : {}) } };
     }
 }
 
@@ -2888,7 +2892,7 @@ function currentRule(market, logged, drawId) {
     return { rule, label: adaptiveRules.LABELS[rule], startDraw, fromStart: !switched && !!open?.fromStart,
         startTime: switched ? null : open && open.rule === rule ? open.startTime : null,
         drawOfRule: Number.isSafeInteger(startDraw) && Number.isSafeInteger(target) ? target - startDraw + 1 : null,
-        run: Array.isArray(run) ? run[0] : null, switchAfter: Array.isArray(run) ? run[1] + 1 : null,
+        run: Array.isArray(run) ? run[0] : null, locked: !!adaptive.locked?.includes(market), switchAfter: Array.isArray(run) && !adaptive.locked?.includes(market) ? run[1] + 1 : null,
         replaced: switched ? { rule: switched.from, label: adaptiveRules.LABELS[switched.from], run: switched.run } : null };
 }
 
@@ -4251,6 +4255,15 @@ async function handleHttpRequest(req, res) {
                 persistSessions();
                 return sendJson(res, 200, { clientId, paused: ownerHold.isPaused(session), pausedAt: session.ownerHold?.at || null });
             }
+            // Owner: lock a market's live prediction to one logic, or put it back to automatic. From the next prediction on.
+            if (data.action === 'live-logic') {
+                if (data.market !== undefined) {
+                    logicLocks = liveLogic.set(logicLocks, data.market, data.rule);
+                    saveJSON(LIVE_LOGIC_FILE, logicLocks);
+                    console.log(`[Rules] ${data.market}: ${data.rule ? `locked to ${data.rule}` : 'automatic again'} by the owner.`);
+                }
+                return sendJson(res, 200, { drawId: lastPrediction?.drawId ?? null, ...liveLogic.view(logicLocks, lastPrediction?.pred?.adaptive?.rules) });
+            }
             if (data.action === 'automation-overview') {
                 return sendJson(res, 200, require('./automation-overview').buildOverview({
                     storeUsers: require('./extension-key-store').readStore().users,
@@ -5310,6 +5323,20 @@ async function handleHttpRequest(req, res) {
         keepOwnerBoards();
         const board = lastPrediction?.logicStats || (lastPrediction ? null : ownerBoards.logic) || (SITE_PUBLIC_MODE ? null : logicBoard(lastPrediction));
         return sendJson(res, 200, board || { drawId: lastPrediction?.drawId ?? null, ready: false, markets: null });
+    }
+
+    // Owner only: which logic each live prediction is locked to (live-logic.js). The worker keeps it.
+    if (parsedUrl.pathname === '/admin/live-logic' && ['GET', 'POST'].includes(req.method)) {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
+        const ask = { action: 'live-logic' };
+        if (req.method === 'POST') {
+            let data;
+            try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
+            ask.market = String(data?.market || ''); ask.rule = data?.rule === null ? null : String(data?.rule || '');
+            try { liveLogic.set({}, ask.market, ask.rule); } catch (error) { return sendJson(res, 400, { error: error.message }); }
+        }
+        try { return sendJson(res, 200, await require('./extension-subscriptions').request(ask, PREDICTION_INGEST_SECRET)); }
+        catch { return sendJson(res, 503, { error: ask.market ? 'The bot did not confirm the change. Refresh to see what is saved, then try again.' : 'The bot did not answer. Check that it is running and updated, then refresh.' }); }
     }
 
     // Owner only: every market's rule periods and their losing streaks (loss-review.js).

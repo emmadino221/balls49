@@ -1,0 +1,11 @@
+.ll ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px 24px; margin: 20px 0; padding: 0; list-style: none; }
+.ll li { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.ll label { font-weight: 700; }
+.ll select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d1); border-radius: 6px; color: inherit; background: var(--surface, transparent); font: inherit; font-size: 16px; }
+.ll option { color: #14211a; background: #fff; }
+.ll .is-locked select { border-color: #0b7a43; box-shadow: inset 0 0 0 1px #0b7a43; }
+.site.site.cinematic-site .app-main-content .ll button { min-height: 44px; margin: 4px 0 12px; padding: 10px 22px; border: 0; border-radius: 6px; font: inherit; font-weight: 700; }
+.ll button:disabled { opacity: .5; cursor: default; }
+.ll-bad { color: #b3261e; }
+.dark-theme .ll-bad { color: #ff9c94; }
+.ll-good { font-weight: 600; }

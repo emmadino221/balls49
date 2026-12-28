@@ -174,7 +174,9 @@ const record = (m, drawId) => Math.max(MIN_RECORD - 1, ...m.runs.filter(([end]) 
 // draws: the collector's draws, for replays; targetDrawId: the draw about to be predicted.
 // seed: true on the first run without a saved state: today's runs are counted, nothing switches.
 // history: the draw archive, so Fast and Slow can be replayed.
-function update(saved, results, draws, targetDrawId, { seed = false, history = null } = {}) {
+// locks: { market: rule } the owner chose (live-logic.js). Such a market takes that rule and never switches;
+// its losing run is still counted, so it carries on from there once it is automatic again.
+function update(saved, results, draws, targetDrawId, { seed = false, history = null, locks = {} } = {}) {
     const state = clean(saved) ? JSON.parse(JSON.stringify(clean(saved))) : freshState();
     const switched = [];
     const ordered = (Array.isArray(results) ? results : []).filter(r => Number(r?.drawId) > state.lastDrawId)
@@ -189,13 +191,19 @@ function update(saved, results, draws, targetDrawId, { seed = false, history = n
             if (outcome !== 'LOSS') continue;
             m.run++;
             const longest = record(m, id);
-            if (seed || m.run <= longest) continue;
+            if (seed || locks[market] || m.run <= longest) continue;
             const tally = replays[market] ||= replay(draws, targetDrawId, market, cache, history);
             const to = nextRule(market, m.rule, tally);
             switched.push({ market, drawId: Number(targetDrawId), afterDrawId: id, from: m.rule, to, run: m.run, longest, tally });
             m.runs.push([id, m.run]); m.run = 0; m.rule = to;
         }
         state.lastDrawId = id;
+    }
+    for (const market of MARKETS) {
+        const m = state.markets[market], rule = locks[market];
+        if (!RULES[market].includes(rule) || m.rule === rule) continue;
+        if (m.run) m.runs.push([state.lastDrawId, m.run]);
+        m.run = 0; m.rule = rule;
     }
     for (const market of MARKETS) state.markets[market].runs = state.markets[market].runs.filter(([end]) => end > state.lastDrawId - WINDOW).slice(-500);
     state.switches = [...state.switches, ...switched].slice(-50);
@@ -235,14 +243,17 @@ function clean(value) {
     return { lastDrawId, markets, switches: (Array.isArray(value.switches) ? value.switches : []).map(cleanSwitch).filter(Boolean).slice(-50) };
 }
 
+// Markets the owner keeps on one rule; left out of a record when there are none.
+function lockedOf(test) { const locked = MARKETS.filter(test); return locked.length ? { locked } : {}; }
+
 // What a prediction record keeps: each market's rule, its losing run and the run it must beat,
 // and the switches made just before this prediction. Safe to copy into public records.
-function forRecord(state, switched = []) {
+function forRecord(state, switched = [], locks = {}) {
     const s = clean(state);
     if (!s) return null;
     return { rules: Object.fromEntries(MARKETS.map(m => [m, s.markets[m].rule])),
         runs: Object.fromEntries(MARKETS.map(m => [m, [s.markets[m].run, record(s.markets[m], s.lastDrawId)]])),
-        switched: (switched || []).map(cleanSwitch).filter(Boolean) };
+        switched: (switched || []).map(cleanSwitch).filter(Boolean), ...lockedOf(m => locks[m] && locks[m] === s.markets[m].rule) };
 }
 function cleanRecord(value) {
     if (!value || typeof value !== 'object') return null;
@@ -252,7 +263,7 @@ function cleanRecord(value) {
         const r = value.runs?.[market];
         if (Array.isArray(r) && r.length === 2 && count(r[0]) !== null && count(r[1]) !== null) runs[market] = [r[0], r[1]];
     }
-    return { rules, runs, switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
+    return { rules, runs, ...lockedOf(m => Array.isArray(value.locked) && value.locked.includes(m)), switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
 }
 
 module.exports = { STAY_RULES, WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };

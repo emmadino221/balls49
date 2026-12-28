@@ -25,6 +25,7 @@ draws.json
 predictions.json
 last_prediction.json
 adaptive_rules.json
+live_logic.json
 draw_archive.json
 stay_tracker.json
 logic_tracker.json

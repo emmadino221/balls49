@@ -60,7 +60,7 @@ function RuleTag({ r }) {
   return <span className="ld-rule">
     <span><b>{r.label}</b> · {where}</span>
     {since && <span>{since}</span>}
-    {Number.isInteger(r.run) && <span>losing run {r.run} · switches after {r.switchAfter} losses in a row</span>}
+    {Number.isInteger(r.run) && <span>losing run {r.run} · {r.locked ? 'you locked it to this logic' : `switches after ${r.switchAfter} losses in a row`}</span>}
   </span>;
 }
 

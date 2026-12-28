@@ -3,6 +3,7 @@ import MarketDashboard from '../components/MarketDashboard.jsx';
 import LossReview from '../components/LossReview.jsx';
 import LiveDraws from '../components/LiveDraws.jsx';
 import FloatingTimer from '../components/FloatingTimer.jsx';
+import LiveLogicLock from '../components/LiveLogicLock.jsx';
 import LogicBoard from '../components/LogicBoard.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
 import StayBoard from '../components/StayBoard.jsx';
@@ -24,7 +25,7 @@ const RULES = [
   ['Rainbow, Winning Color', 'The colour with the fewest wins, the colour with the most wins, or the colour that won the last draw.'],
   ['Total Color 3-way', 'The two colours with the fewest wins or the two with the most, plus No Winning Color.'],
   ['High / Low', 'The side that came up more often, the side that came up less often, or the side of the last draw.'],
-  ['When the rule changes', 'When a market loses more times in a row than its longest losing run in the last 100 draws, the other rules are replayed on those 100 draws, and the one that lost least takes over.'],
+  ['When the rule changes', 'Never, while you keep it on one logic above. Otherwise, when a market loses more times in a row than its longest losing run in the last 100 draws, the other rules are replayed on those 100 draws, and the one that lost least takes over.'],
 ];
 
 export default function StatisticsAnalysisPage({ session }) {
@@ -46,6 +47,7 @@ export default function StatisticsAnalysisPage({ session }) {
           ? <>predictions made since rule switching started (from draw {rulesSince.drawId}, {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(rulesSince.time)} hour, Nigeria time)</>
           : <>predictions made with the new rules (from 15 December, 14:35 Nigeria time)</>}, so you can watch their results build up.</p>
     <LiveDraws onNewDraw={setLatestDraw} />
+    <LiveLogicLock refresh={latestDraw} />
     <LogicBoard refresh={latestDraw} />
     <RuleStreaks refresh={latestDraw} />
     <StayBoard refresh={latestDraw} />
