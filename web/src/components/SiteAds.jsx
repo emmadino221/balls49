@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './site-ads.css';
 
-// Adsterra banners, widest first. Add the 320x50 one here for phones once its code exists.
+// Adsterra banners, widest first: the first one that fits the screen is used, so phones get the 320x50 one.
 const BANNERS = [
   { minScreen: 560, width: 468, height: 60, key: '700c09849c0cab7da5e4c1382fe2cd55', src: 'https://czernik.org/22/700c09849c0cab7da5e4c1382fe2cd55' },
+  { minScreen: 320, width: 320, height: 50, key: 'c7fbd1532b7c73267f65361731007af6', src: 'https://czernik.org/22/c7fbd1532b7c73267f65361731007af6' },
 ];
 // The Social Bar runs in the page itself, because it draws over it. No Popunder: Google allows no AdSense ads beside one.
 const PAGE_SCRIPTS = ['https://czernik.org/14/c86f02bbf96e9646afd668b208bf0714'];
