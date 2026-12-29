@@ -73,6 +73,6 @@ export default function LogicBoard({ refresh = 0 }) {
       <div className="lb-title"><h3>{name}</h3><span>{GOAL[id]}</span></div>
       <ul>{data.markets[id].map(l => <Logic key={l.rule} market={id} l={l} draws={data.draws} ready={ready} />)}</ul>
     </div>)}
-    {shown.length > 0 && <p>"Luck" is how often that kind of pick wins by chance. Draws are random, so every logic drifts towards it, and a good run so far does not make the next pick more likely to win. BetZero Fast, Slow and Bet49 4 numbers were followed first, so they can show more draws than the rest, and Learning was added last. Learning is the practice prediction on the Analysis pages.</p>}
+    {shown.length > 0 && <p>"Luck" is how often that kind of pick wins by chance. Draws are random, so every logic drifts towards it, and a good run so far does not make the next pick more likely to win. BetZero Fast, Slow and Bet49 4 numbers were followed first, so they can show more draws than the rest, and Learning and Highest were added last. Learning is the practice prediction on the Analysis pages, and Highest is BetZero's second one, the four highest.</p>}
   </section>;
 }

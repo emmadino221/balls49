@@ -2,10 +2,10 @@
     'use strict';
     // The prediction logics each game can use, with the names on the overlay's rule tag.
     // Kept the same as adaptive-rules.js on the server (test_logic_filter.js checks it).
-    const LEARN = ['LEARNED', 'Learning', 'Learned from past draws', 'learn'];
+    const LEARN = ['LEARNED', 'Learning', 'Learned from past draws', 'learn'], HIGHEST = ['LEARNED_HIGHEST', 'Highest', "Last draw's four highest", 'learn'];
     const GAMES = [
         ['betzero', 'BetZero', [['COLDEST', 'Cold', 'Least drawn', 'least'], ['HOTTEST', 'Hot', 'Most drawn', 'most'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last'],
-            ['FAST_STAY', 'Fast', 'Shortest stay on 1', 'fast'], ['SLOW_STAY', 'Slow', 'Longest stay on 1', 'slow'], LEARN]],
+            ['FAST_STAY', 'Fast', 'Shortest stay on 1', 'fast'], ['SLOW_STAY', 'Slow', 'Longest stay on 1', 'slow'], LEARN, HIGHEST]],
         ['bet49', 'Bet49', [['HOTTEST', 'Hot', 'Most drawn', 'most'], ['COLDEST', 'Cold', 'Least drawn', 'least'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last']]],
         ['rainbow', 'Rainbow', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last'], LEARN]],
         ['hilo', 'High/Low', [['MAJORITY', 'Majority', 'More frequent side', 'most'], ['MINORITY', 'Minority', 'Less frequent side', 'least'], ['LAST_SIDE', 'Last side', "Last draw's side", 'last']]],
@@ -14,10 +14,12 @@
     ].map(([market, name, rules]) => ({ market, name, rules: rules.map(([rule, short, long, tone]) => ({ rule, short, long, tone })) }));
     // A game with nothing saved plays every logic.
     const ticked = (saved, market, rule) => !Array.isArray(saved?.[market]) || saved[market].includes(rule);
-    // Ticks saved before Learning was added (4.2): a game with all its logics ticked has Learning ticked too.
-    const upgrade = (saved, version) => Number(version) >= 2 || !saved ? saved : Object.fromEntries(Object.entries(saved).filter(([market, list]) => {
+    // Ticks saved before Learning (4.2, version 2) or Highest (4.3, version 3) was added: a game with all its
+    // logics ticked has the new ones ticked too.
+    const ADDED = { LEARNED: 2, LEARNED_HIGHEST: 3 };
+    const upgrade = (saved, version) => Number(version) >= 3 || !saved ? saved : Object.fromEntries(Object.entries(saved).filter(([market, list]) => {
         const game = GAMES.find(g => g.market === market);
-        return !game || !Array.isArray(list) || !game.rules.every(r => r.rule === 'LEARNED' || list.includes(r.rule));
+        return !game || !Array.isArray(list) || !game.rules.every(r => ADDED[r.rule] > (Number(version) || 1) || list.includes(r.rule));
     }));
     const limits = filter => GAMES.some(g => Array.isArray(filter?.[g.market]) && g.rules.some(r => !filter[g.market].includes(r.rule)));
     // Playing one chosen logic every draw instead of the live prediction. Bet49 can also play

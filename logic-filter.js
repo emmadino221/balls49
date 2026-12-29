@@ -6,7 +6,7 @@
 // older extensions send). An empty list plays none.
 // This chooses which picks to bet on. It does not make a pick more likely to win.
 const { RULES, DEFAULT, tag } = require('./adaptive-rules');
-const { LEARNED } = require('./learned-picks');
+const { LEARNED, HIGHEST } = require('./learned-picks');
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 const MARKETS = Object.values(KEY_MARKET);
 
@@ -22,10 +22,13 @@ function normalize(value) {
     return out;
 }
 
-// Extensions before 4.2 do not know Learning (they send no version): a game with all their logics ticked plays every logic.
+// An older extension does not know the logics added since: Learning came with version 2 (4.2; before it none was sent)
+// and Highest with version 3 (4.3). A game with all the logics it knows ticked plays every logic.
+const ADDED = { [LEARNED]: 2, [HIGHEST]: 3 };
 function fromExtension(value, version) {
-    if (Number(version) >= 2 || !value || typeof value !== 'object' || Array.isArray(value)) return normalize(value);
-    const full = market => Array.isArray(value[market]) && RULES[market].every(r => r === LEARNED || value[market].includes(r));
+    const known = Number(version) || 1;
+    if (known >= 3 || !value || typeof value !== 'object' || Array.isArray(value)) return normalize(value);
+    const full = market => Array.isArray(value[market]) && RULES[market].every(r => ADDED[r] > known || value[market].includes(r));
     return normalize(Object.fromEntries(Object.entries(value).filter(([market]) => !(MARKETS.includes(market) && full(market)))));
 }
 

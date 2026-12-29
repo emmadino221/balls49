@@ -23,7 +23,7 @@ export default function BetzeroLearning({ member = false }) {
       pick={pick && <><ul className="bz-four">{(pick.why || numbersOf(pick.color).map(number => ({ number }))).map(w => <li key={w.number}><Ball n={w.number} />{w.followed && <><strong>{pct(...w.followed)}</strong><small>{standing(w.out)}</small></>}</li>)}</ul>
         <div><h4>Practice pick for draw #{pick.drawId}</h4><p>Wins when none of the four come out.{pick.why && ` Under each number: how often it came out in the next draw after the numbers we just saw. Luck gives ${pct(luck, 1)}, and lower is better here.`}</p></div></>}
       describe={p => numbersOf(p.color).join(', ')} />
-    <ColorPractice practice={data.repeat} member={member} market="BetZero" id="pr2-title" title="Practice prediction: the four highest"
+    <ColorPractice practice={data.repeat} member={member} market="BetZero" id="pr2-title" title="Practice prediction: the four highest" live={data.repeatLive}
       intro="Of the six numbers in the last draw, it picks the four with the highest percentage under What happened next, and we note whether it won, for the last 30 days."
       pick={repeat && <><ul className="bz-four">{repeat.why.map(w => <li key={w.number}><Ball n={w.number} /><strong>{pct(...w.again)}</strong><small>{w.again[0].toLocaleString()} of {w.again[1].toLocaleString()}</small></li>)}</ul>
         <div><h4>Practice pick for draw #{repeat.drawId}</h4><p>Wins when none of the four come out. Under each number: how often it came out again in the very next draw. Luck gives {pct(luck, 1)}.</p></div></>}

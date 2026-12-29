@@ -25,7 +25,7 @@ On made-up draws with a hidden pattern: 91.0%.
 A second practice prediction, apart from the first: of the six numbers in the last draw, the four with the highest
 percentage under What happened next. The percentage is how often a number came out again in the very next draw. It wins by
 the same BetZero rule (none come out) and keeps its own wins, losses and highest losing streak
-(`betzero_repeat_practice`). It is not a logic: the live prediction and the extension cannot play it.
+(`betzero_repeat_practice`). It is also the logic "Highest" (docs/71).
 
 `/public-betzero-learning` has the record without the coming pick; that comes with `/account/analysis?market=betzero`,
 for members with the market in their plan.

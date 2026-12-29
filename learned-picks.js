@@ -2,7 +2,12 @@
 // The learning predictions (color-memory.js) as a logic: Rainbow, BetZero and Total Color 3-way can play what the
 // record of past draws picks. The bot makes the picks, so the live prediction, the extension, the owner page and the
 // practice record on the website all have the same ones. It is only ever chosen: automatic never switches to it.
-const LEARNED = 'LEARNED', MARKETS = ['betzero', 'rainbow', 'totalColor'];
+// Highest is BetZero's second practice prediction: the four highest percentages of the last draw's six numbers.
+const LEARNED = 'LEARNED', HIGHEST = 'LEARNED_HIGHEST', MARKETS = ['betzero', 'rainbow', 'totalColor'];
+// Each logic with its game in color-memory.js, where its picks are made and recorded.
+const LOGICS = [...MARKETS.map(market => ({ market, rule: LEARNED, game: market })), { market: 'betzero', rule: HIGHEST, game: 'betzeroRepeat' }];
+const isLearned = rule => rule === LEARNED || rule === HIGHEST;
+const gameOf = (market, rule) => LOGICS.find(l => l.market === market && l.rule === rule)?.game;
 const COLOURS = ['red', 'blue', 'green'];
 const nigeriaDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: '2-digit', month: 'short', year: 'numeric' });
 // '29-DEC-2026', as the game writes it.
@@ -32,17 +37,17 @@ function fromPick(market, pick) {
     return pick.length === 3 ? 'black' : pick.length === 2 ? COLOURS.find(c => !pick.includes(c)) : null;
 }
 
-// The bot's picks for a draw: { drawId, betzero, rainbow, totalColor }, null where there is none.
+// The bot's picks for a draw: { drawId, betzero, rainbow, totalColor, betzeroRepeat }, null where there is none.
 function picksFor(memory, drawId) {
     const out = { drawId: Number(drawId) };
-    for (const market of MARKETS) { const next = memory.practice(market).next; out[market] = next && Number(next.drawId) === out.drawId ? toPick(market, next.color) : null; }
+    for (const { market, game } of LOGICS) { const next = memory.practice(game).next; out[game] = next && Number(next.drawId) === out.drawId ? toPick(market, next.color) : null; }
     return out;
 }
 // The website takes over the bot's picks for the next draw from the logic board it is sent.
 function adopt(memory, board) {
-    for (const market of MARKETS) {
-        const logic = board?.markets?.[market]?.find?.(l => l?.rule === LEARNED), saved = logic && fromPick(market, logic.pick);
-        if (saved) memory.adopt(market, Number(board.drawId), saved);
+    for (const { market, rule, game } of LOGICS) {
+        const logic = board?.markets?.[market]?.find?.(l => l?.rule === rule), saved = logic && fromPick(market, logic.pick);
+        if (saved) memory.adopt(game, Number(board.drawId), saved);
     }
 }
-module.exports = { LEARNED, MARKETS, dayOf, newRecords, toPick, fromPick, picksFor, adopt };
+module.exports = { LEARNED, HIGHEST, MARKETS, LOGICS, isLearned, gameOf, dayOf, newRecords, toPick, fromPick, picksFor, adopt };

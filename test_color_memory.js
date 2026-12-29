@@ -84,7 +84,7 @@ test('bot: only the plan route gives the pick, and the live prediction never rea
     const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(source.split('colorMemory.practice(').length, 7, 'four public records and the two picks of the plan route');
     assert.match(source, /practice: colorMemory\.practice\('totalColor'\)\.record, live: learningIsLive\('totalColor'\) \}/);
-    assert.match(source, /practice: colorMemory\.practice\('betzero'\)\.record, live: learningIsLive\('betzero'\), repeat: colorMemory\.practice\('betzeroRepeat'\)\.record \}/);
+    assert.match(source, /practice: colorMemory\.practice\('betzero'\)\.record, live: learningIsLive\('betzero'\), repeat: colorMemory\.practice\('betzeroRepeat'\)\.record, repeatLive: learningIsLive\('betzero', learnedPicks\.HIGHEST\) \}/);
     assert.match(source, /'GET \/public-betzero-learning'/);
     assert.match(source, /'GET \/public-total-color'/);
     assert.match(source, /practice: colorMemory\.practice\(\)\.record, live: learningIsLive\('rainbow'\) \}/);

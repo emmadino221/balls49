@@ -76,7 +76,7 @@ const GAMES = {
     rainbow: { table: 'color_practice', create: createLearner, won: (row, color) => row[color] >= 2, luck: () => LUCK.one },
     totalColor: { table: 'total_color_practice', create: () => total.createTotalLearner(DAYS), won: (row, left) => total.outcomeOf(row) !== left, luck: total.luckOf },
     betzero: { table: 'betzero_practice', create: () => betzero.createBetzeroLearner(DAYS), won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN },
-    // BetZero again: the four highest percentages of the last draw's six numbers. Only a practice pick, never a logic.
+    // BetZero again: the four highest percentages of the last draw's six numbers. As a logic it is "Highest".
     betzeroRepeat: { table: 'betzero_repeat_practice', create: () => { const l = betzero.createBetzeroLearner(DAYS); return { ...l, pick: l.repeat, why: l.whyRepeat }; },
         won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN }
 };

@@ -1160,7 +1160,7 @@ function updateLiveOverlay(data) {
                 const worst = Number.isInteger(tag.worst) ? tag.worst : null;
                 ruleTag.dataset.tip = `${tag.long || ''}${worst !== null ? `\nWorst losing streak: ${worst}` : ''}`;
                 ruleTag.setAttribute('aria-label', `Prediction rule: ${tag.short}, ${tag.long}${worst !== null ? `, worst losing streak ${worst}` : ''}`);
-                ruleTag.className = `b49-rule-tag is-${['least', 'most', 'last', 'fast', 'slow'].includes(tag.tone) ? tag.tone : 'last'}`;
+                ruleTag.className = `b49-rule-tag is-${['least', 'most', 'last', 'fast', 'slow', 'learn'].includes(tag.tone) ? tag.tone : 'last'}`;
             }
         }
     }

@@ -4,7 +4,7 @@ import { verdict } from '../color-next.js';
 const pct = (n, of) => of ? `${(n / of * 100).toFixed(1).replace(/\.0$/, '')}%` : '--';
 const WORDS = { learning: 'Too few picks to compare with luck yet.', luck: 'So far it does as well as luck, not better.', above: 'So far it does better than luck. It has to stay that way over many more draws.', below: 'So far it does worse than luck.' };
 
-// A prediction made from the record, to see whether the record is worth anything. The live prediction uses it only when the owner chooses Learning.
+// A prediction made from the record, to see whether the record is worth anything. The live prediction uses it only when the owner chooses Learning (Highest for BetZero's second one).
 // pick: how the pick for the next draw is shown; describe: a finished pick in words.
 export default function ColorPractice({ practice, pick, member, market, live, intro, describe, title = 'Practice prediction', id = 'pr-title' }) {
   if (!practice) return null;

@@ -20,13 +20,13 @@ const REPLAY = WINDOW;
 const MIN_JUDGED = 30;      // replayed results a rule needs before it can be chosen
 const MIN_RECORD = 2;       // a switch needs a losing run of at least 2
 const STAY_RULES = ['FAST_STAY', 'SLOW_STAY'];
-const { LEARNED } = require('./learned-picks');
+const { LEARNED, HIGHEST, isLearned, gameOf } = require('./learned-picks');
 const COLOURS = ['red', 'blue', 'green'];
-// Learning (learned-picks.js) is only used when it is chosen: automatic never switches to it.
+// Learning and Highest (learned-picks.js) are only used when chosen: automatic never switches to them.
 // The first rule of each market is its default: the rule used before rules started changing.
 const RULES = {
     // Fast and Slow use the average stay on 1 over the last 2,000 draws (stay-statistics.js).
-    betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW', 'FAST_STAY', 'SLOW_STAY', LEARNED],
+    betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW', 'FAST_STAY', 'SLOW_STAY', LEARNED, HIGHEST],
     betzeroSingle: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
     bet49: ['HOTTEST', 'COLDEST', 'LAST_DRAW'],
     rainbow: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER', LEARNED],
@@ -42,7 +42,7 @@ const LABELS = {
     FEWEST_WINS: 'Colour with the fewest wins', MOST_WINS: 'Colour with the most wins', LAST_WINNER: 'Colour that won the last draw',
     FEWEST_PAIR: 'Two colours with the fewest wins', MOST_PAIR: 'Two colours with the most wins',
     MAJORITY: 'Side that came up more often', MINORITY: 'Side that came up less often', LAST_SIDE: 'Side of the last draw',
-    [LEARNED]: 'Learned from past draws',
+    [LEARNED]: 'Learned from past draws', [HIGHEST]: "The last draw's four highest percentages",
 };
 
 // Short public tags for each rule: [tag, longer name shown on hover or tap, tone]. Tone groups the
@@ -54,7 +54,7 @@ const TAGS = {
     FEWEST_WINS: ['Fewest', 'Fewest wins', 'least'], MOST_WINS: ['Most', 'Most wins', 'most'], LAST_WINNER: ['Last win', 'Last winning colour', 'last'],
     FEWEST_PAIR: ['Fewest 2', 'Fewest wins, 2 colours', 'least'], MOST_PAIR: ['Most 2', 'Most wins, 2 colours', 'most'],
     MAJORITY: ['Majority', 'More frequent side', 'most'], MINORITY: ['Minority', 'Less frequent side', 'least'], LAST_SIDE: ['Last side', "Last draw's side", 'last'],
-    [LEARNED]: ['Learning', 'Learned from past draws', 'learn'],
+    [LEARNED]: ['Learning', 'Learned from past draws', 'learn'], [HIGHEST]: ['Highest', "Last draw's four highest", 'learn'],
 };
 // A rule's tag, or null for an unknown rule.
 function tag(rule) {
@@ -82,7 +82,7 @@ function lastBalls(s) { return s.numberGaps.map((gap, i) => gap === 0 ? i + 1 : 
 // What a rule picks from our statistics, or null when it cannot pick (unusable statistics or a tie).
 // Numbers: an array (4 for BetZero, 1 otherwise). Colours: a colour, or two for 3-way (three when Learning leaves out a tie). Hi/Lo: 'HIGH' | 'LOW'.
 function pick(market, rule, s, targetDrawId) {
-    if (rule === LEARNED) return s?.learned?.drawId === Number(targetDrawId) ? s.learned[market] ?? null : null;
+    if (isLearned(rule)) return s?.learned?.drawId === Number(targetDrawId) ? s.learned[gameOf(market, rule)] ?? null : null;
     if (ownPicks.usable(s, targetDrawId)) return null;
     if (market === 'betzero' || market === 'betzeroSingle' || market === 'bet49') {
         const size = market === 'betzero' ? 4 : 1;
@@ -132,7 +132,7 @@ function ballsOf(draw) {
 // cache: a Map of drawId -> statistics, shared by the markets replayed for the same draw.
 // history: the draw archive (stay-statistics.js) for Fast and Slow; without it they pick nothing.
 function replay(draws, targetDrawId, market, cache = new Map(), history = null) {
-    const target = Number(targetDrawId), rules = RULES[market].filter(r => r !== LEARNED), tally = Object.fromEntries(rules.map(r => [r, [0, 0]]));
+    const target = Number(targetDrawId), rules = RULES[market].filter(r => !isLearned(r)), tally = Object.fromEntries(rules.map(r => [r, [0, 0]]));
     const byId = new Map((Array.isArray(draws) ? draws : []).map(d => [Number(d?.id), d]));
     for (let id = target - REPLAY; id < target; id++) {
         const balls = ballsOf(byId.get(id));
@@ -154,14 +154,14 @@ function replay(draws, targetDrawId, market, cache = new Map(), history = null) 
 // ties), else the next rule in the list that could pick in the replay (Fast and Slow cannot pick
 // until the archive has 500 draws), else the next of the first rules.
 function nextRule(market, current, tally) {
-    const others = RULES[market].filter(r => r !== current && r !== LEARNED);
+    const others = RULES[market].filter(r => r !== current && !isLearned(r));
     let best = null, bestRate = Infinity;
     for (const rule of others) {
         const [losses, judged] = tally?.[rule] || [0, 0];
         if (judged >= MIN_JUDGED && losses / judged < bestRate - 1e-12) { best = rule; bestRate = losses / judged; }
     }
     if (best) return best;
-    const list = RULES[market].filter(r => r !== LEARNED), i = list.indexOf(current);
+    const list = RULES[market].filter(r => !isLearned(r)), i = list.indexOf(current);
     const after = [...list.slice(i + 1), ...list.slice(0, Math.max(i, 0))].filter(r => r !== current);
     return after.find(r => (tally?.[r]?.[1] || 0) > 0) || after.find(r => !STAY_RULES.includes(r)) || after[0];
 }
@@ -181,7 +181,7 @@ const record = (m, drawId) => Math.max(MIN_RECORD - 1, ...m.runs.filter(([end]) 
 // history: the draw archive, so Fast and Slow can be replayed.
 // locks: { market: rule } the owner chose (live-logic.js). Such a market takes that rule and never switches;
 // its losing run is still counted, so it carries on from there once it is automatic again.
-// Only Learning goes back to the first rule then: automatic never plays it.
+// Only Learning and Highest go back to the first rule then: automatic never plays them.
 function update(saved, results, draws, targetDrawId, { seed = false, history = null, locks = {} } = {}) {
     const state = clean(saved) ? JSON.parse(JSON.stringify(clean(saved))) : freshState();
     const switched = [];
@@ -206,7 +206,7 @@ function update(saved, results, draws, targetDrawId, { seed = false, history = n
         state.lastDrawId = id;
     }
     for (const market of MARKETS) {
-        const m = state.markets[market], rule = locks[market] || (m.rule === LEARNED ? DEFAULT[market] : null);
+        const m = state.markets[market], rule = locks[market] || (isLearned(m.rule) ? DEFAULT[market] : null);
         if (!RULES[market].includes(rule) || m.rule === rule) continue;
         if (m.run) m.runs.push([state.lastDrawId, m.run]);
         m.run = 0; m.rule = rule;

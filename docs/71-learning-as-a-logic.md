@@ -9,6 +9,9 @@ The practice predictions of BetZero, Rainbow and Total Color 3-way (docs/68 to 7
 - **Extension 4.2, What it plays:** a member can play Learning on every draw instead of the live prediction. The tick
   "Learning" under Live prediction matters only while the owner has the live prediction on Learning.
 
+BetZero's second practice prediction, the four highest, is a logic too: "Highest" (rule `LEARNED_HIGHEST`, extension 4.3).
+Everything on this page holds for it as well. It keeps its own record, and only BetZero has it.
+
 Automatic never switches to Learning. When the owner goes from Learning back to Automatic, the game starts again at its
 first logic.
 
@@ -27,6 +30,7 @@ for those picks and 74.7% for the others; the owner page shows the average of th
 
 They do not know Learning. If all their logics are ticked they keep playing every logic, Learning included. If only some
 are ticked, they wait while the live prediction is on Learning. Choosing Learning needs 4.2 and the updated bot.
+4.2 treats Highest the same way; choosing it needs 4.3 and the updated bot.
 
 Draws are random: over 5,029 real draws the BetZero picks won 58.5%, and luck gives 58.2%.
 

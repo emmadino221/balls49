@@ -24,12 +24,19 @@ test('saving keeps known logics only and drops a fully ticked game', () => {
     assert.deepEqual(logic.normalize({ betzero: ['COLDEST', 'NOPE'], bet49: [...rules.RULES.bet49], hilo: [], other: ['X'] }), { betzero: ['COLDEST'], hilo: [] });
 });
 test('extensions before 4.2 do not know Learning: all their logics ticked still plays every logic', () => {
-    const old = { betzero: rules.RULES.betzero.filter(r => r !== 'LEARNED'), rainbow: ['MOST_WINS'] };
+    const old = { betzero: rules.RULES.betzero.filter(r => !r.startsWith('LEARNED')), rainbow: ['MOST_WINS'] };
     assert.deepEqual(logic.fromExtension(old), { rainbow: ['MOST_WINS'] });
     assert.deepEqual(logic.fromExtension(old, 2), old, '4.2 left Learning out on purpose');
     assert.deepEqual(extension.upgrade(old), { rainbow: ['MOST_WINS'] });
     assert.deepEqual(extension.upgrade(old, 2), old);
     assert.equal(extension.ticked(extension.upgrade(old), 'betzero', 'LEARNED'), true);
+});
+test('4.2 does not know Highest: all its logics ticked, Learning included, still plays every logic', () => {
+    const old = { betzero: rules.RULES.betzero.filter(r => r !== 'LEARNED_HIGHEST'), rainbow: ['MOST_WINS'] };
+    for (const read of [logic.fromExtension, extension.upgrade]) {
+        assert.deepEqual(read(old, 2), { rainbow: ['MOST_WINS'] });
+        assert.deepEqual(read(old, 3), old, '4.3 left Highest out on purpose');
+    }
 });
 test('the waiting message names the logics', () => assert.equal(logic.describe({ betzero: ['COLDEST', 'LAST_DRAW'] }, 'u4', pred('HOTTEST')), 'now Hot, you ticked Cold or Repeat'));
 test('the extension lists exactly the logics the bot uses', () => {

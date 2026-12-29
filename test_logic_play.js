@@ -22,8 +22,8 @@ function makeDraws(count, first = 1000) {
 const statsFor = (draws, archive, id) => ({ ...fromDraws(draws.filter(d => d.id < id), id), stays: stay.stays(archive, id) });
 const row = (state, id) => state.draws.find(r => r[0] === id);
 
-test('every logic of every market is followed: 25 rules and Bet49 4 numbers', () => {
-    assert.equal(tracker.KEYS.length, 26);
+test('every logic of every market is followed: 26 rules and Bet49 4 numbers', () => {
+    assert.equal(tracker.KEYS.length, 27);
     for (const market of rules.MARKETS) for (const rule of rules.RULES[market]) assert.ok(tracker.KEYS.includes(`${market}:${rule}`));
     assert.ok(tracker.KEYS.includes('bet49:FAST_FOUR'));
 });

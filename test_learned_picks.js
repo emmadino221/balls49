@@ -43,16 +43,18 @@ test('the bot learns only from draws before the one it picks for, and the tracke
         last = b.step(id);
         assert.equal(last.s.learned.drawId, id);
         assert.equal(b.memory.lastId(), id - 1);
-        for (const m of learned.MARKETS) assert.deepEqual(tracker.pickOf(last.state, id, m, 'LEARNED'), last.s.learned[m], `${m} #${id}`);
+        for (const { market, rule, game } of learned.LOGICS) assert.deepEqual(tracker.pickOf(last.state, id, market, rule), last.s.learned[game], `${game} #${id}`);
+        const before = ballsOf(all.find(d => d.id === id - 1));
+        assert.ok(last.s.learned.betzeroRepeat.length === 4 && last.s.learned.betzeroRepeat.every(n => before.includes(n)), 'Highest picks from the last draw');
     }
-    for (const m of learned.MARKETS) {
-        const l = last.board.markets[m].find(x => x.rule === 'LEARNED');
-        assert.equal(l.short, 'Learning'); assert.equal(l.bets, 40);
+    for (const { market: m, rule, game } of learned.LOGICS) {
+        const l = last.board.markets[m].find(x => x.rule === rule);
+        assert.equal(l.short, rule === 'LEARNED' ? 'Learning' : 'Highest'); assert.equal(l.bets, 40);
         let losses = 0;
-        for (let id = 1600; id < 1640; id++) if (rules.judge(m, tracker.pickOf(last.state, id, m, 'LEARNED'), ballsOf(all.find(d => d.id === id))) === 'L') losses++;
+        for (let id = 1600; id < 1640; id++) if (rules.judge(m, tracker.pickOf(last.state, id, m, rule), ballsOf(all.find(d => d.id === id))) === 'L') losses++;
         assert.equal(l.losses, losses, m);
         // The bot's memory judged the same picks the same way.
-        const real = b.memory.practice(m).record.real; assert.equal(real.played - real.won, losses, m);
+        const real = b.memory.practice(game).record.real; assert.equal(real.played - real.won, losses, m);
     }
     assert.equal(rules.pick('rainbow', 'LEARNED', last.s, 1641), null, 'never a pick meant for another draw');
     assert.equal(rules.pick('rainbow', 'LEARNED', {}, 1640), null);
@@ -68,13 +70,13 @@ test('the website shows and records the bot\'s picks, saved before the result', 
         const before = all.filter(d => d.id < id && d.id > site.lastId());
         site.remember(before.map(d => ({ drawId: d.id, result: { balls: ballsOf(d) } })));
         learned.adopt(site, board); learned.adopt(site, board);
-        for (const m of learned.MARKETS) {
-            const next = site.practice(m).next;
-            assert.equal(Number(next.drawId), id); assert.equal(next.color, learned.fromPick(m, s.learned[m]), `${m} #${id}`);
-            (picks[m] ||= []).push(next.color);
+        for (const { market, game } of learned.LOGICS) {
+            const next = site.practice(game).next;
+            assert.equal(Number(next.drawId), id); assert.equal(next.color, learned.fromPick(market, s.learned[game]), `${game} #${id}`);
+            (picks[game] ||= []).push(next.color);
         }
     }
-    for (const m of learned.MARKETS) {
+    for (const { game: m } of learned.LOGICS) {
         const mine = site.practice(m).record.real, bots = b.memory.practice(m).record.real;
         assert.equal(mine.played, 30); assert.deepEqual([mine.won, mine.longestLosing], [bots.won, bots.longestLosing], m);
     }

@@ -47,11 +47,11 @@ export function usePracticePicks(market, member, latest) {
     let active = true, timer;
     // The bot sends its pick a few seconds after the draw, so ask again until it is there.
     async function load() {
-      let found = [];
-      try { const body = document.hidden ? {} : await apiRequest(`/account/analysis?market=${market}`); found = [body.practicePick, body.repeatPick]; } catch { /* asked again below */ }
+      let found = [null];
+      try { const body = document.hidden ? {} : await apiRequest(`/account/analysis?market=${market}`); found = body.repeatPick === undefined ? [body.practicePick] : [body.practicePick, body.repeatPick]; } catch { /* asked again below */ }
       if (!active) return;
-      if (found[0] || found[1]) setPicks(found);
-      if (!(Number(found[0]?.drawId) > Number(latest))) timer = window.setTimeout(load, 3000);
+      if (found.some(Boolean)) setPicks(found);
+      if (!found.every(p => Number(p?.drawId) > Number(latest))) timer = window.setTimeout(load, 3000);
     }
     load();
     return () => { active = false; window.clearTimeout(timer); };

@@ -160,8 +160,8 @@ function publicOutcomes(p) {
         rainbow: p.result?.rainbow || 'SKIP', totalColor: p.result?.totalColor || 'SKIP',
         totalColor1: p.result?.totalColor1 || 'SKIP', hilo: p.result?.hilo || 'SKIP' };
 }
-// Whether the owner has the live prediction of this market on Learning now.
-const learningIsLive = market => !!(lastPrediction?.logicStats || ownerBoards.logic)?.markets?.[market]?.some(l => l.rule === learnedPicks.LEARNED && l.live);
+// Whether the owner has the live prediction of this market on Learning (or BetZero on Highest) now.
+const learningIsLive = (market, rule = learnedPicks.LEARNED) => !!(lastPrediction?.logicStats || ownerBoards.logic)?.markets?.[market]?.some(l => l.rule === rule && l.live);
 function rememberTimeHistory(records) {
     try {
         // The first save after a start also stores the history already loaded (today's draws).
@@ -5504,7 +5504,7 @@ async function handleHttpRequest(req, res) {
     // BetZero: what the numbers did in the next draw, and how the four practice numbers did. Never the pick for the next draw.
     if (parsedUrl.pathname === '/public-betzero-learning' && req.method === 'GET') {
         const next = colorMemory.read('betzero');
-        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record, live: learningIsLive('betzero'), repeat: colorMemory.practice('betzeroRepeat').record });
+        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record, live: learningIsLive('betzero'), repeat: colorMemory.practice('betzeroRepeat').record, repeatLive: learningIsLive('betzero', learnedPicks.HIGHEST) });
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
@@ -5602,7 +5602,7 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { tier: plan.tier, games: permitted, analysis,
             drawId: ready ? String(lastPrediction.drawId) : null,
             secondsRemaining: seconds, generatedAt: new Date().toISOString(),
-            // The practice pick from the colour record: shown with this market's plan, used by the live prediction only when the owner chooses Learning.
+            // The practice pick from the colour record: shown with this market's plan, used by the live prediction only when the owner chooses Learning (or Highest).
             ...(['rainbow', 'totalColor', 'betzero'].includes(requested) ? { practicePick: colorMemory.practice(requested).next } : {}),
             ...(requested === 'betzero' ? { repeatPick: colorMemory.practice('betzeroRepeat').next } : {}),
             status: ready ? 'LIVE' : 'WAITING' });

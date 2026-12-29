@@ -15,7 +15,7 @@ test('locks: only known markets and logics; automatic removes one; the start tim
     assert.deepEqual(live.clean({ betzero: { rule: 'BAD' }, hilo: { rule: 'MINORITY', at: 'x' }, junk: 1 }), { hilo: { rule: 'MINORITY', at: null } });
     assert.deepEqual(live.clean(null), {});
     const v = live.view(a, { betzero: 'COLDEST' }).markets;
-    assert.deepEqual([v.betzero.locked, v.betzero.using, v.betzero.logics.length, v.hilo.locked], ['HOTTEST', 'COLDEST', 6, null]);
+    assert.deepEqual([v.betzero.locked, v.betzero.using, v.betzero.logics.length, v.hilo.locked], ['HOTTEST', 'COLDEST', 7, null]);
 });
 test('a locked market takes its logic and keeps it through any losing run; the others switch as before', () => {
     const locks = { betzero: 'HOTTEST' };
@@ -34,15 +34,18 @@ test('a locked market takes its logic and keeps it through any losing run; the o
     ({ state, switched } = step(state, 'L', {}));
     assert.notEqual(state.markets.betzero.rule, 'HOTTEST');
 });
-test('Learning plays only while the owner keeps it: automatic starts again at the first logic and never switches to it', () => {
+test('Learning and Highest play only while the owner keeps them: automatic starts again at the first logic and never switches to them', () => {
+    let high = step(null, 'WLL', { betzero: 'LEARNED_HIGHEST' }).state;
+    assert.equal(high.markets.betzero.rule, 'LEARNED_HIGHEST');
+    assert.equal(step(high, '', {}).state.markets.betzero.rule, rules.DEFAULT.betzero);
     let { state } = step(null, 'WLL', { rainbow: 'LEARNED' });
     assert.equal(state.markets.rainbow.rule, 'LEARNED');
     ({ state } = step(state, '', {}));
     assert.equal(state.markets.rainbow.rule, rules.DEFAULT.rainbow);
     for (const m of ['betzero', 'rainbow', 'totalColor']) for (const from of rules.RULES[m]) {
-        const tally = Object.fromEntries(rules.RULES[m].map(r => [r, r === 'LEARNED' ? [0, 100] : [90, 100]]));
-        assert.notEqual(rules.nextRule(m, from, tally), 'LEARNED');
-        assert.notEqual(rules.nextRule(m, from, {}), 'LEARNED');
+        const tally = Object.fromEntries(rules.RULES[m].map(r => [r, r.startsWith('LEARNED') ? [0, 100] : [90, 100]]));
+        assert.doesNotMatch(rules.nextRule(m, from, tally), /^LEARNED/);
+        assert.doesNotMatch(rules.nextRule(m, from, {}), /^LEARNED/);
     }
 });
 test('without locks nothing changes, and old records read as not locked', () => {
