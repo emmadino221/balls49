@@ -1,7 +1,8 @@
 # Rainbow: how many times each color comes out
 
-49ja predictions > Rainbow > Analysis. For each color: in how many draws it had exactly 2, 3, 4 or 5 of the six balls
-(6 gets a row once it happens). Two views: the last 100 draws, and today.
+49ja predictions > Rainbow > Analysis. For each color: in how many draws it had 2+, 3+, 4+, 5+ or all 6 of the six
+balls. A draw counts at every level it reaches: 3 greens add 1 to green at 2+ and at 3+. Every color counts, not only the
+one with the most balls. Two views: the last 100 draws, and today.
 
 - Today starts over at Nigeria midnight with the public history. The last 100 draws carry on: the reset keeps the
   latest ones in the `color_draws_kept` site setting.

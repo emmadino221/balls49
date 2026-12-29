@@ -8,12 +8,15 @@ export function leaders(values) {
   return max > 0 ? COLORS.filter(c => values[c] === max) : [];
 }
 
-// One row per count, 2 to 5 balls in a draw, and 6 once it has happened.
+export const LEVELS = [2, 3, 4, 5, 6];
+// Draws where a colour had this many balls or more: 3 green balls count for green at 2+ and at 3+.
+const atLeast = (period, c, times) => period[c].slice(times).reduce((a, b) => a + b, 0);
+
 export function countRows(period) {
-  return [2, 3, 4, 5, 6].map(times => {
-    const values = Object.fromEntries(COLORS.map(c => [c, period[c][times]]));
+  return LEVELS.map(times => {
+    const values = Object.fromEntries(COLORS.map(c => [c, atLeast(period, c, times)]));
     return { times, values, lead: leaders(values) };
-  }).filter(row => row.times < 6 || row.lead.length);
+  });
 }
 
 // The counts that went up since the last answer: { 'red-2': 34 } holds the count before. Nothing on the first answer,
@@ -21,20 +24,17 @@ export function countRows(period) {
 export function risen(before, now) {
   const out = {};
   if (!before || now.draws < before.draws) return out;
-  for (const c of COLORS) for (let times = 2; times <= 6; times++) if (now[c][times] > before[c][times]) out[`${c}-${times}`] = before[c][times];
+  for (const c of COLORS) for (const times of LEVELS) {
+    const was = atLeast(before, c, times);
+    if (atLeast(now, c, times) > was) out[`${c}-${times}`] = was;
+  }
   return out;
-}
-
-// Draws where a colour came out 2 times or more, which is what wins Rainbow.
-export function twoOrMore(period) {
-  const values = Object.fromEntries(COLORS.map(c => [c, period[c].slice(2).reduce((a, b) => a + b, 0)]));
-  return { values, lead: leaders(values) };
 }
 
 export function leadText({ values, lead }, draws) {
   if (!lead.length) return 'No color is leading yet.';
   const names = lead.map(c => NAMES[c]);
   const score = `${values[lead[0]]} of ${draws} draws`;
-  if (lead.length === 1) return `${names[0]} is leading: 2 times or more in ${score}.`;
-  return lead.length === 3 ? `All three are level: 2 times or more in ${score}.` : `${names[0]} and ${names[1].toLowerCase()} are level: 2 times or more in ${score}.`;
+  if (lead.length === 1) return `${names[0]} is leading: 2 or more balls in ${score}.`;
+  return lead.length === 3 ? `All three are level: 2 or more balls in ${score}.` : `${names[0]} and ${names[1].toLowerCase()} are level: 2 or more balls in ${score}.`;
 }

@@ -37,17 +37,17 @@ test('bot: the reset keeps the draws before it clears them, and the page can ask
     assert.ok(reset.indexOf("'color_draws_kept'") > 0 && reset.indexOf("'color_draws_kept'") < reset.indexOf('predictionLog = [];'));
     assert.match(source, /'GET \/public-color-counts'/);
 });
-test('page: leaders, ties, and the row for 6 only once it happens', async () => {
-    const { countRows, twoOrMore, leadText } = await web();
-    const period = { draws: 10, red: [0, 3, 4, 2, 1, 0, 0], blue: [0, 4, 4, 1, 0, 1, 0], green: [1, 5, 4, 0, 0, 0, 0] };
-    assert.deepEqual(countRows(period).map(r => [r.times, r.lead]), [[2, ['red', 'blue', 'green']], [3, ['red']], [4, ['red']], [5, ['blue']]]);
-    const top = twoOrMore(period);
-    assert.deepEqual([top.values, top.lead], [{ red: 7, blue: 6, green: 4 }, ['red']]);
-    assert.equal(leadText(top, 10), 'Red is leading: 2 times or more in 7 of 10 draws.');
-    assert.equal(leadText({ values: { red: 5, blue: 5, green: 1 }, lead: ['red', 'blue'] }, 10), 'Red and blue are level: 2 times or more in 5 of 10 draws.');
+test('page: a draw adds to every level it reaches; leaders and ties', async () => {
+    const { countRows, leadText, risen } = await web();
+    const of = (...draws) => counts.tally(counts.finished(draws));
+    const green3 = [3, 6, 9, 1, 4, 2], before = of(draw(1, EVEN)), now = of(draw(1, EVEN), draw(2, green3));
+    const at = (p, c) => countRows(p).map(r => r.values[c]);
+    assert.deepEqual([at(before, 'green'), at(now, 'green')], [[1, 0, 0, 0, 0], [2, 1, 0, 0, 0]], '3 greens: 2+ and 3+ go up, 4+ does not');
+    assert.deepEqual(risen(before, now), { 'red-2': 1, 'green-2': 1, 'green-3': 0 });
+    assert.deepEqual(at(of(draw(1, RED6)), 'red'), [1, 1, 1, 1, 1]);
+    assert.deepEqual([risen(null, now), risen(now, before)], [{}, {}], 'nothing on the first answer, or when the day starts over');
+    assert.deepEqual(countRows(now).map(r => r.lead), [['red', 'green'], ['green'], [], [], []]);
+    assert.equal(leadText(countRows(now)[0], 2), 'Red and green are level: 2 or more balls in 2 of 2 draws.');
+    assert.equal(leadText(countRows(of(draw(1, RED5)))[0], 1), 'Red is leading: 2 or more balls in 1 of 1 draws.');
     assert.equal(leadText({ values: {}, lead: [] }, 1), 'No color is leading yet.');
-    const { risen } = await web(), next = { ...period, draws: 11, red: [0, 3, 4, 3, 1, 0, 0], blue: [0, 5, 4, 1, 0, 1, 0], green: [1, 5, 5, 0, 0, 0, 0] };
-    assert.deepEqual(risen(period, next), { 'red-3': 2, 'green-2': 4 });
-    assert.deepEqual([risen(null, next), risen(next, period)], [{}, {}], 'nothing on the first answer, or when the day starts over');
-    assert.equal(countRows({ ...period, red: [0, 3, 4, 2, 0, 0, 1] }).at(-1).times, 6);
 });
