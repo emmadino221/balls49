@@ -138,6 +138,8 @@ siteDb.exec(`
 const footballService = createFootballService(siteDb);
 // Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
 const timeHistory = createTimeHistory(siteDb);
+// What each colour did in the draw after, for the Rainbow pages.
+const colorMemory = require('./color-memory').createColorMemory(siteDb);
 // Losing streak warning for each 49ja prediction, from the last 30 days of results.
 const streakWarnings = require('./streak-warning').createStreakWarning(timeHistory);
 // Why each pick lost: the situation before the draw and what the draw did (loss-review.js).
@@ -163,6 +165,7 @@ function rememberTimeHistory(records) {
         if (!timeHistoryBackfilled) { timeHistoryBackfilled = true; records = [...predictionLog, ...records]; }
         for (const p of records) if (p?.result && typeof p.result === 'object') timeHistory.remember(p, publicOutcomes(p), luckChances(p));
     } catch (error) { console.error('[TimeHistory] Could not save draw outcomes:', error.message); }
+    try { colorMemory.remember(records); } catch (error) { console.error('[ColorMemory] Could not save draw colours:', error.message); }
     try {
         const ballsById = new Map(predictionLog.filter(p => Array.isArray(p?.result?.balls)).map(p => [Number(p.drawId), p.result.balls.map(Number)]));
         for (const p of records) if (p?.result && typeof p.result === 'object') lossReview.remember(p, publicOutcomes(p), ballsById);
@@ -5480,7 +5483,7 @@ async function handleHttpRequest(req, res) {
     // How many balls of each colour came out per draw: the last 100 draws, and today. Finished draws only.
     if (parsedUrl.pathname === '/public-color-counts' && req.method === 'GET') {
         // Open pages ask every few seconds, so one answer is used for two seconds.
-        if (Date.now() - colorCountsCache.at > 2000) colorCountsCache = { at: Date.now(), body: colorCounts.read(predictionLog, keptColorDraws()) };
+        if (Date.now() - colorCountsCache.at > 2000) colorCountsCache = { at: Date.now(), body: { ...colorCounts.read(predictionLog, keptColorDraws()), next: colorMemory.read(), practice: colorMemory.practice().record } };
         return sendJson(res, 200, colorCountsCache.body);
     }
 
@@ -5579,6 +5582,8 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { tier: plan.tier, games: permitted, analysis,
             drawId: ready ? String(lastPrediction.drawId) : null,
             secondsRemaining: seconds, generatedAt: new Date().toISOString(),
+            // The practice pick from the colour record: shown with this market's plan, never used by the live prediction.
+            ...(requested === 'rainbow' ? { practicePick: colorMemory.practice().next } : {}),
             status: ready ? 'LIVE' : 'WAITING' });
     }
 

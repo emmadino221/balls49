@@ -12,7 +12,7 @@ const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(val
 
 export default function PredictionAnalysisPanel({ market, name, luck, drawId, hasAccess, signedIn }) {
   // Results of finished draws are public, so everyone sees that part.
-  const form = <>{market === 'rainbow' && <ColorTimes />}<MarketForm market={market} name={name} luck={luck} drawId={drawId} /></>;
+  const form = <>{market === 'rainbow' && <ColorTimes member={Boolean(signedIn && hasAccess)} />}<MarketForm market={market} name={name} luck={luck} drawId={drawId} /></>;
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(Date.now());

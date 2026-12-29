@@ -3,6 +3,7 @@ import { apiRequest } from '../auth.js';
 import { MARKETS, marketSummary, parseTimeHistory } from '../market-dashboard.js';
 import { settledDraws } from '../prediction-graphs.js';
 import PredictionGraphs from '../components/PredictionGraphs.jsx';
+import ColorTimes from '../components/ColorTimes.jsx';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
 import FloatingTimer from '../components/FloatingTimer.jsx';
 import { useOpenDraw } from '../draw-clock.js';
@@ -93,6 +94,7 @@ export default function AnalysisPage() {
           <div className="pg-range"><GameTabs items={open} value={market} onChange={setMarket} />
             <div className="cp-switch" role="group" aria-label="How many draws">{RANGES.map(([n, label]) => <button type="button" key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{label}</button>)}</div></div>
           {error && <p className="cp-message" role="alert">{error}</p>}
+          {market === 'rainbow' && <section className="cp-panel"><ColorTimes member /></section>}
           {!draws ? !error && <p className="cp-message" role="status">Loading finished draws…</p>
             : <PredictionGraphs rows={rows} market={market} name={name} luck={luck} daily={summary.daily} />}
           <p className="cp-note">Draws are random. A number that came out often, or stayed away, is not more or less likely in the next draw.</p>

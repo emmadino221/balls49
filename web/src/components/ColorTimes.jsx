@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ballColor } from '../prediction-graphs.js';
 import { COLORS, NAMES, countRows, hitsOf, leadText, popText } from '../color-lead.js';
+import { apiRequest } from '../auth.js';
+import ColorNext from './ColorNext.jsx';
+import ColorPractice from './ColorPractice.jsx';
 import './color-times.css';
 
 const PERIODS = [['today', 'Today'], ['last100', 'Last 100 draws']];
 const pct = (n, of) => `${Math.round(n / of * 100)}%`;
 
 // Rainbow: how many times each colour comes out in one draw, for the last 100 draws and for today.
-export default function ColorTimes() {
+// member: signed in with Rainbow in the plan, so the practice pick for the next draw is shown.
+export default function ColorTimes({ member = false }) {
   const [data, setData] = useState(null), [failed, setFailed] = useState(false), [period, setPeriod] = useState('today');
   const [before, setBefore] = useState(null), last = useRef(null);   // the counts before a new draw, while its pop-ups show
   useEffect(() => {
@@ -40,6 +44,14 @@ export default function ColorTimes() {
     return () => { stopped = true; request?.abort(); window.clearTimeout(timer); window.clearTimeout(calm); document.removeEventListener('visibilitychange', load); };
   }, []);
 
+  const latest = data?.latest?.drawId, [pick, setPick] = useState(null);
+  useEffect(() => {
+    if (!member || !latest) return undefined;
+    let active = true;
+    apiRequest('/account/analysis?market=rainbow').then(body => { if (active) setPick(body.practicePick || null); }).catch(() => { if (active) setPick(null); });
+    return () => { active = false; };
+  }, [member, latest]);
+
   const now = data?.[period], draws = now?.draws || 0, rows = draws ? countRows(now) : [], hits = data?.latest ? hitsOf(data.latest.balls) : null, top = rows[0];   // 2+ is what wins Rainbow, so it names the leader
   return <section className="ct pg" aria-labelledby="ct-title">
     <div className="ct-head"><div className="pi-title"><h3 id="ct-title">How many times each color comes out</h3>
@@ -59,5 +71,7 @@ export default function ColorTimes() {
                 <small>{pct(row.values[c], draws)}{hit && <b>+1</b>}{lead && <span className="sr-only">, the most</span>}</small></td>; })}</tr>)}</tbody></table>
           <p className="ct-foot"><span className="ct-ring" aria-hidden="true" />The gold ring marks the color with the most in that row, and +1 marks what the last draw added. {period === 'today' ? `Today has ${draws} finished ${draws === 1 ? 'draw' : 'draws'} so far and starts again at midnight.` : draws < 100 ? `${draws} draws counted so far.` : 'Each new draw goes in and the oldest one goes out.'} Leading now does not make a color more likely in the next draw.</p>
         </>}
+    <ColorNext next={data?.next} />
+    <ColorPractice practice={data?.practice} member={member} pick={pick && Number(pick.drawId) > Number(latest) ? pick : null} />
   </section>;
 }
