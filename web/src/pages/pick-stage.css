@@ -49,7 +49,8 @@
   .pick-hero-head { align-items: center; gap: 14px; margin-bottom: 18px; }
   .pick-hero-head p { font-size: 15px; }
   .pick-clock span { font-size: 13px; }
-  .pick-tabs { display: flex; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+  /* relative: the hidden warning words of a tab further along must scroll with the row, not widen the page. */
+  .pick-tabs { position: relative; display: flex; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   .site .pick-tabs button { flex: 0 0 auto; min-height: 46px; padding-inline: 14px; }
   .pick-stage { padding: 24px 14px 0; border-radius: 0 0 6px 6px; }
   .site.site.site.cinematic-site .pick-stage .live-prediction-value { min-height: 150px; padding-block: 22px; }

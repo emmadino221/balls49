@@ -44,9 +44,17 @@ export function usePracticePicks(market, member, latest) {
   const [picks, setPicks] = useState([]);
   useEffect(() => {
     if (!member || !latest) return undefined;
-    let active = true;
-    apiRequest(`/account/analysis?market=${market}`).then(body => { if (active) setPicks([body.practicePick, body.repeatPick]); }).catch(() => { if (active) setPicks([]); });
-    return () => { active = false; };
+    let active = true, timer;
+    // The bot sends its pick a few seconds after the draw, so ask again until it is there.
+    async function load() {
+      let found = [];
+      try { const body = document.hidden ? {} : await apiRequest(`/account/analysis?market=${market}`); found = [body.practicePick, body.repeatPick]; } catch { /* asked again below */ }
+      if (!active) return;
+      if (found[0] || found[1]) setPicks(found);
+      if (!(Number(found[0]?.drawId) > Number(latest))) timer = window.setTimeout(load, 3000);
+    }
+    load();
+    return () => { active = false; window.clearTimeout(timer); };
   }, [market, member, latest]);
   return [0, 1].map(i => picks[i] && Number(picks[i].drawId) > Number(latest) ? picks[i] : null);
 }
