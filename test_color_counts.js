@@ -38,14 +38,16 @@ test('bot: the reset keeps the draws before it clears them, and the page can ask
     assert.match(source, /'GET \/public-color-counts'/);
 });
 test('page: a draw adds to every level it reaches; leaders and ties', async () => {
-    const { countRows, leadText, risen } = await web();
+    const { countRows, hitsOf, leadText, popText } = await web();
     const of = (...draws) => counts.tally(counts.finished(draws));
     const green3 = [3, 6, 9, 1, 4, 2], before = of(draw(1, EVEN)), now = of(draw(1, EVEN), draw(2, green3));
     const at = (p, c) => countRows(p).map(r => r.values[c]);
     assert.deepEqual([at(before, 'green'), at(now, 'green')], [[1, 0, 0, 0, 0], [2, 1, 0, 0, 0]], '3 greens: 2+ and 3+ go up, 4+ does not');
-    assert.deepEqual(risen(before, now), { 'red-2': 1, 'green-2': 1, 'green-3': 0 });
+    assert.deepEqual([...hitsOf(green3)], ['red-2', 'green-2', 'green-3']);
+    assert.equal(hitsOf([49, 1, 2, 3, 4, 5]).size, 2, 'the yellow 49 is not counted');
+    assert.equal(popText(before, now, 'green', 3), '0 → 1');
+    assert.equal(popText(now, now, 'green', 3), '+1', 'an old draw left the last 100, or the day started over');
     assert.deepEqual(at(of(draw(1, RED6)), 'red'), [1, 1, 1, 1, 1]);
-    assert.deepEqual([risen(null, now), risen(now, before)], [{}, {}], 'nothing on the first answer, or when the day starts over');
     assert.deepEqual(countRows(now).map(r => r.lead), [['red', 'green'], ['green'], [], [], []]);
     assert.equal(leadText(countRows(now)[0], 2), 'Red and green are level: 2 or more balls in 2 of 2 draws.');
     assert.equal(leadText(countRows(of(draw(1, RED5)))[0], 1), 'Red is leading: 2 or more balls in 1 of 1 draws.');

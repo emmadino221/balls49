@@ -6,6 +6,8 @@ import ColorTimes from './ColorTimes.jsx';
 
 // How often luck alone supports one picked number: 6 of 49 come out in a draw.
 const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
+// No percentage of the current pick: BetZero Single has none, and Rainbow shows its color counts instead.
+const FORM_ONLY = ['betzeroSingle', 'rainbow'];
 const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(value) ? value[0].toUpperCase() + value.slice(1) : String(value);
 
 export default function PredictionAnalysisPanel({ market, name, luck, drawId, hasAccess, signedIn }) {
@@ -16,7 +18,7 @@ export default function PredictionAnalysisPanel({ market, name, luck, drawId, ha
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (!hasAccess || !signedIn || market === 'betzeroSingle') return undefined;
+    if (!hasAccess || !signedIn || FORM_ONLY.includes(market)) return undefined;
     let active = true;
     let timeout;
     let controller;
@@ -69,7 +71,7 @@ export default function PredictionAnalysisPanel({ market, name, luck, drawId, ha
   }, []);
 
   const message = (title, text, action) => <div className="pi-analysis"><section><div className="pi-title"><h3>{title}</h3><p>{text}</p></div>{action && <div className="pi-actions">{action}</div>}</section>{form}</div>;
-  if (market === 'betzeroSingle') return <div className="pi-analysis">{form}</div>;
+  if (FORM_ONLY.includes(market)) return <div className="pi-analysis">{form}</div>;
   if (!signedIn) return message('Sign in to see the current pick', 'Members see how each number or color of the current pick has done.', <a className="btn btn-primary" href="login.html">Log in</a>);
   if (!hasAccess || error?.status === 403) return message('Unlock the current pick', 'The current pick is included with Premium and Elite plans for this market.', <a className="btn btn-primary" href="pricing.html">View plans</a>);
   if (error) return message('The current pick is unavailable right now', `${error.message} It will try again by itself.`);
@@ -93,7 +95,6 @@ export default function PredictionAnalysisPanel({ market, name, luck, drawId, ha
         <strong>{item.support === null ? '--' : `${item.support}%`}</strong>
         <small>{item.type === 'color' && <b>{word(item.value)}. </b>}{item.description}, {item.count} of {item.sampleSize}{item.sampleSize < 20 ? '. Few draws so far' : ''}</small>
         {item.selected && selected.items.some(other => !other.selected) && <span className="pi-chosen">Our pick</span>}</li>)}</ul>}
-      {live && market === 'rainbow' && <p className="pi-note">A color counts when at least two of the six balls have it.</p>}
     </section>
     {form}
   </div>;

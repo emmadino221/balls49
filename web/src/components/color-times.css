@@ -19,6 +19,7 @@
 .ct-ball.is-zero { opacity: .45; }
 .ct-ball.is-lead { box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px #ffd23f; }
 .ct td small { display: block; margin-top: 10px; color: var(--text-secondary); font-size: 14px; }
+.ct td small b { margin-left: 6px; padding: 1px 6px; border-radius: 4px; color: #1d1a05; background: #ffd23f; font-size: 13px; }
 .site .ct-foot { max-width: 75ch; margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.55; }
 .ct-ring { display: inline-block; width: 15px; height: 15px; margin-right: 8px; border: 4px solid #ffd23f; border-radius: 50%; vertical-align: -2px; }
 @media (max-width: 600px) {
@@ -40,8 +41,8 @@
 .ct-pop::after { content: ''; position: absolute; top: 100%; left: 50%; border: 5px solid transparent; border-top-color: #ffd23f; border-bottom: 0; transform: translateX(-50%); }
 @media (prefers-reduced-motion: no-preference) {
   .ct-ball.is-up { animation: ct-jump .6s cubic-bezier(.3, 1.6, .5, 1); }
-  .ct-ball.is-up::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffd23f; border-radius: 50%; opacity: 0; pointer-events: none; animation: ct-line 1.1s ease-out 2; }
-  .ct-pop { animation: ct-pop 5s ease both; }
+  .ct-ball.is-up::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffd23f; border-radius: 50%; opacity: 0; pointer-events: none; animation: ct-line 1.1s ease-out 3; }
+  .ct-pop { animation: ct-pop 7s ease both; }
 }
 @keyframes ct-jump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
 @keyframes ct-line { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.8); } }

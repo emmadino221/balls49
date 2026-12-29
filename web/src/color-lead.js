@@ -1,4 +1,6 @@
 // Reads the colour counts of the Rainbow analysis tab (color-counts.js on the server).
+import { ballColor } from './prediction-graphs.js';
+
 export const COLORS = ['red', 'blue', 'green'];
 export const NAMES = { red: 'Red', blue: 'Blue', green: 'Green' };
 
@@ -19,16 +21,21 @@ export function countRows(period) {
   });
 }
 
-// The counts that went up since the last answer: { 'red-2': 34 } holds the count before. Nothing on the first answer,
-// or when today has started over.
-export function risen(before, now) {
-  const out = {};
-  if (!before || now.draws < before.draws) return out;
-  for (const c of COLORS) for (const times of LEVELS) {
-    const was = atLeast(before, c, times);
-    if (atLeast(now, c, times) > was) out[`${c}-${times}`] = was;
+// What one draw adds: 'green-2' and 'green-3' for 3 green balls.
+export function hitsOf(balls) {
+  const out = new Set();
+  for (const c of COLORS) {
+    const n = balls.filter(ball => ballColor(ball) === c).length;
+    for (const times of LEVELS) if (n >= times) out.add(`${c}-${times}`);
   }
   return out;
+}
+
+// The pop-up of a count the new draw added to. In the last 100 draws an old draw leaves as a new one
+// comes in, so the count itself may not be higher.
+export function popText(before, now, c, times) {
+  const was = atLeast(before, c, times), is = atLeast(now, c, times);
+  return is > was ? `${was} → ${is}` : '+1';
 }
 
 export function leadText({ values, lead }, draws) {

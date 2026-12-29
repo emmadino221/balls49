@@ -7,8 +7,10 @@ one with the most balls. Two views: the last 100 draws, and today.
 - Today starts over at Nigeria midnight with the public history. The last 100 draws carry on: the reset keeps the
   latest ones in the `color_draws_kept` site setting.
 - The leading color is the one with 2 or more balls in the most draws, which is what wins Rainbow.
-- The page asks every 5 seconds while it is open, and counts a draw once it has finished. A count that goes up jumps
-  and shows the change ("2 → 3"). In the last 100 draws a count can also stay or go down, as the oldest draw leaves.
+- The page asks every 4 seconds while it is open, gives up on a request that hangs, and counts a draw once it has
+  finished. Every count the draw adds to jumps and shows the change ("2 → 3"), and keeps a +1 until the next draw. In
+  the last 100 draws a count can also stay or go down, as the oldest draw leaves; the pop-up then says "+1".
+- The Rainbow tab no longer shows the current pick's percentage ring.
 - Finished draws only, so visitors see it too. Red, blue and green have 16 balls each and equal chances; 49 is yellow.
 
 Code: `color-counts.js`, `/public-color-counts`, `web/src/color-lead.js`, `ColorTimes.jsx`. Tests: `test_color_counts.js`.
