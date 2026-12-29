@@ -90,3 +90,24 @@
 .site .pr-three + div h4 { font-size: 21px; }
 .cn-after { max-width: 480px; }
 .cn details .cn-pairs + table { margin-top: 28px; }
+
+/* BetZero: four numbers, what each number did next, and today's counts. */
+.site .bz .ball-number { display: grid; place-items: center; flex: 0 0 auto; width: 46px; height: 46px; margin: 0; border-radius: 50%; font-size: 18px; font-weight: 800; }
+.pr-pick:has(.bz-four) { flex-direction: column; align-items: flex-start; gap: 14px; }
+.bz-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 340px; }
+.bz-four li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; }
+.site .bz-four .ball-number { width: 56px; height: 56px; font-size: 22px; }
+.bz :is(.bz-four, .bz-all, .bz-board) strong { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.site .bz-four + div h4 { font-size: 18px; }
+.bz-last strong { margin-top: 0; font-size: 28px; }
+.bz .cn-now .pg-track i { background: var(--pg-green); }
+.bz-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 8px; padding-top: 16px; }
+.bz-all li { display: grid; justify-items: center; gap: 4px; }
+.bz-board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px 6px; max-width: 640px; }
+.bz-board li { position: relative; display: grid; justify-items: center; gap: 5px; }
+.bz-board b { position: absolute; top: -9px; left: calc(50% + 2px); padding: 1px 4px; border-radius: 4px; color: #1d1a05; background: #ffd23f; font-size: 13px; line-height: 1.3; }
+.bz-board .is-lead .ball-number { outline: 3px solid #ffd23f; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bz-board .is-up .ball-number { animation: ct-jump .6s cubic-bezier(.3, 1.6, .5, 1) 2; }
+}
+@media (max-width: 600px) { .site .bz-board .ball-number { width: 38px; height: 38px; font-size: 16px; } }

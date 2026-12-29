@@ -17,10 +17,10 @@ export default function ColorPractice({ practice, pick, member, market, intro, d
         : practice.learned < practice.ready ? <p>It makes its first pick after {practice.ready} draws. It has learned from {practice.learned} so far.</p>
           : pick || <p>Waiting for the next practice pick.</p>}</div>
       <dl className="pi-facts"><div><dt>Won</dt><dd className="cp-win">{real.won.toLocaleString()}</dd></div><div><dt>Lost</dt><dd className="cp-loss">{(real.played - real.won).toLocaleString()}</dd></div>
-        <div><dt>Win rate</dt><dd>{pct(real.won, real.played)}</dd></div><div><dt>Luck gives</dt><dd>{pct(luck, 1)}</dd></div><div><dt>Longest losing run</dt><dd>{real.longestLosing}</dd></div></dl>
+        <div><dt>Win rate</dt><dd>{pct(real.won, real.played)}</dd></div><div><dt>Luck gives</dt><dd>{pct(luck, 1)}</dd></div><div><dt>Highest losing streak</dt><dd>{real.longestLosing}</dd></div></dl>
     </div>
     {recent.length > 0 && <div><ol className="pi-strip" aria-label="Last practice results, oldest first">{recent.map(p => <li key={p.drawId} className={p.outcome === 'W' ? 'is-win' : 'is-loss'} title={`Draw #${p.drawId}: ${describe(p)}, ${p.outcome === 'W' ? 'won' : 'lost'}`}><span className="sr-only">{p.outcome === 'W' ? 'Won' : 'Lost'}</span></li>)}</ol>
       <p className="pg-key"><span><i className="pi-won" />Won</span><span><i className="pi-lost" />Lost</span><span>Newest last</span></p></div>}
-    <p className="cn-sum">{real.played ? WORDS[verdict([real.won, real.played], luck)] : 'Counting starts with the next draw.'}{back.played > 0 && ` Tried on ${back.played.toLocaleString()} earlier draws, it won ${pct(back.won, back.played)}.`}</p>
+    <p className="cn-sum">{real.played ? WORDS[verdict([real.won, real.played], luck)] : 'Counting starts with the next draw.'}{back.played > 0 && ` Tried on ${back.played.toLocaleString()} earlier draws, it won ${pct(back.won, back.played)}, and its highest losing streak was ${back.longestLosing}.`}</p>
   </section>;
 }

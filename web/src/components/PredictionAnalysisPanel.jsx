@@ -4,6 +4,7 @@ import { Ring } from './Ring.jsx';
 import MarketForm from './MarketForm.jsx';
 import ColorTimes from './ColorTimes.jsx';
 import TotalColorLearning from './TotalColorLearning.jsx';
+import BetzeroLearning from './BetzeroLearning.jsx';
 
 // How often luck alone supports one picked number: 6 of 49 come out in a draw.
 const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
@@ -11,10 +12,12 @@ const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
 const FORM_ONLY = ['betzeroSingle', 'rainbow'];
 const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(value) ? value[0].toUpperCase() + value.slice(1) : String(value);
 
-// Total Color 3-way starts with the practice prediction, above everything else.
+// BetZero and Total Color 3-way start with the practice prediction, above everything else.
+const LEARNING = { betzero: BetzeroLearning, totalColor: TotalColorLearning };
 export default function PredictionAnalysisPanel(props) {
-  return props.market !== 'totalColor' ? <MarketAnalysis {...props} />
-    : <div className="pi-analysis"><TotalColorLearning member={Boolean(props.signedIn && props.hasAccess)} /><div className="pi-form"><MarketAnalysis {...props} /></div></div>;
+  const Learning = LEARNING[props.market];
+  return !Learning ? <MarketAnalysis {...props} />
+    : <div className="pi-analysis"><Learning member={Boolean(props.signedIn && props.hasAccess)} /><div className="pi-form"><MarketAnalysis {...props} /></div></div>;
 }
 
 function MarketAnalysis({ market, name, luck, drawId, hasAccess, signedIn }) {

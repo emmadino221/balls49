@@ -348,7 +348,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -5493,6 +5493,12 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('totalColor').record });
     }
 
+    // BetZero: what the numbers did in the next draw, and how the four practice numbers did. Never the pick for the next draw.
+    if (parsedUrl.pathname === '/public-betzero-learning' && req.method === 'GET') {
+        const next = colorMemory.read('betzero');
+        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record });
+    }
+
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
         const limit = Math.min(1000, Math.max(1, parseInt(parsedUrl.searchParams.get('limit'), 10) || 100));
         const offset = Math.max(0, parseInt(parsedUrl.searchParams.get('offset'), 10) || 0);
@@ -5589,7 +5595,7 @@ async function handleHttpRequest(req, res) {
             drawId: ready ? String(lastPrediction.drawId) : null,
             secondsRemaining: seconds, generatedAt: new Date().toISOString(),
             // The practice pick from the colour record: shown with this market's plan, never used by the live prediction.
-            ...(['rainbow', 'totalColor'].includes(requested) ? { practicePick: colorMemory.practice(requested).next } : {}),
+            ...(['rainbow', 'totalColor', 'betzero'].includes(requested) ? { practicePick: colorMemory.practice(requested).next } : {}),
             status: ready ? 'LIVE' : 'WAITING' });
     }
 

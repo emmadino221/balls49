@@ -5,6 +5,7 @@ import { settledDraws } from '../prediction-graphs.js';
 import PredictionGraphs from '../components/PredictionGraphs.jsx';
 import ColorTimes from '../components/ColorTimes.jsx';
 import TotalColorLearning from '../components/TotalColorLearning.jsx';
+import BetzeroLearning from '../components/BetzeroLearning.jsx';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
 import FloatingTimer from '../components/FloatingTimer.jsx';
 import { useOpenDraw } from '../draw-clock.js';
@@ -96,6 +97,7 @@ export default function AnalysisPage() {
             <div className="cp-switch" role="group" aria-label="How many draws">{RANGES.map(([n, label]) => <button type="button" key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{label}</button>)}</div></div>
           {error && <p className="cp-message" role="alert">{error}</p>}
           {market === 'rainbow' && <section className="cp-panel"><ColorTimes member /></section>}
+          {market === 'betzero' && <section className="cp-panel"><BetzeroLearning member /></section>}
           {market === 'totalColor' && <section className="cp-panel"><TotalColorLearning member /></section>}
           {!draws ? !error && <p className="cp-message" role="status">Loading finished draws…</p>
             : <PredictionGraphs rows={rows} market={market} name={name} luck={luck} daily={summary.daily} />}
