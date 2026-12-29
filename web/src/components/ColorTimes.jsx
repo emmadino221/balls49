@@ -53,7 +53,10 @@ export default function ColorTimes({ member = false }) {
   }, [member, latest]);
 
   const now = data?.[period], draws = now?.draws || 0, rows = draws ? countRows(now) : [], hits = data?.latest ? hitsOf(data.latest.balls) : null, top = rows[0];   // 2+ is what wins Rainbow, so it names the leader
-  return <section className="ct pg" aria-labelledby="ct-title">
+  return <div className="ct pg">
+    <ColorPractice practice={data?.practice} member={member} pick={pick && Number(pick.drawId) > Number(latest) ? pick : null} />
+    <ColorNext next={data?.next} />
+    <section className="ct-counts" aria-labelledby="ct-title">
     <div className="ct-head"><div className="pi-title"><h3 id="ct-title">How many times each color comes out</h3>
       <p>Six balls come out in every draw. Each ball shows how many draws had that many of the color. A draw with 3 greens adds 1 to green at 2+ and at 3+.</p></div>
       <div className="cp-switch" role="group" aria-label="Which draws to count">{PERIODS.map(([id, name]) => <button type="button" key={id} aria-pressed={period === id} onClick={() => setPeriod(id)}>{name}</button>)}</div></div>
@@ -71,7 +74,6 @@ export default function ColorTimes({ member = false }) {
                 <small>{pct(row.values[c], draws)}{hit && <b>+1</b>}{lead && <span className="sr-only">, the most</span>}</small></td>; })}</tr>)}</tbody></table>
           <p className="ct-foot"><span className="ct-ring" aria-hidden="true" />The gold ring marks the color with the most in that row, and +1 marks what the last draw added. {period === 'today' ? `Today has ${draws} finished ${draws === 1 ? 'draw' : 'draws'} so far and starts again at midnight.` : draws < 100 ? `${draws} draws counted so far.` : 'Each new draw goes in and the oldest one goes out.'} Leading now does not make a color more likely in the next draw.</p>
         </>}
-    <ColorNext next={data?.next} />
-    <ColorPractice practice={data?.practice} member={member} pick={pick && Number(pick.drawId) > Number(latest) ? pick : null} />
-  </section>;
+    </section>
+  </div>;
 }

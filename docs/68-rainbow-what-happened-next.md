@@ -1,7 +1,7 @@
 # Rainbow: what happened next
 
-Under the color counts (docs/67), on 49ja > Rainbow > Analysis and on the Prediction analysis page for Rainbow. After
-every finished draw the website records what each color did in the draw after:
+On 49ja > Rainbow > Analysis and on the Prediction analysis page for Rainbow, in this order: practice prediction, what
+happened next, color counts (docs/67). After every finished draw the website records what each color did in the draw after:
 
 - how often a color came out 2+ after it had 0 or 1, 2, 3, or 4 or more balls;
 - what two colors did after both got +1 in the same draw, and after they were level on today's 2+ count.
