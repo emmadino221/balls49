@@ -18,7 +18,7 @@ function pickText(market, predicted) {
   if (Array.isArray(p)) return p.length ? p.join(', ') : 'no pick';
   if (typeof p === 'string' || typeof p === 'number') return String(p);
   if (p.status && p.status !== 'ACTIVE') return 'no pick';
-  if (Array.isArray(p.topColors)) return [...p.topColors, p.noWinColor ? 'no winning colour' : null].filter(Boolean).join(', ');
+  if (Array.isArray(p.topColors)) return p.topColors.map(c => c === 'black' ? 'no winning colour' : c).join(', ');
   if (Array.isArray(p.top1)) return p.top1.join(', ');
   if (Array.isArray(p.numbers)) return p.numbers.join(', ');
   return 'pick saved';

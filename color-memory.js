@@ -75,7 +75,10 @@ function score(picks) {
 const GAMES = {
     rainbow: { table: 'color_practice', create: createLearner, won: (row, color) => row[color] >= 2, luck: () => LUCK.one },
     totalColor: { table: 'total_color_practice', create: () => total.createTotalLearner(DAYS), won: (row, left) => total.outcomeOf(row) !== left, luck: total.luckOf },
-    betzero: { table: 'betzero_practice', create: () => betzero.createBetzeroLearner(DAYS), won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN }
+    betzero: { table: 'betzero_practice', create: () => betzero.createBetzeroLearner(DAYS), won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN },
+    // BetZero again: the four highest percentages of the last draw's six numbers. Only a practice pick, never a logic.
+    betzeroRepeat: { table: 'betzero_repeat_practice', create: () => { const l = betzero.createBetzeroLearner(DAYS); return { ...l, pick: l.repeat, why: l.whyRepeat }; },
+        won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN }
 };
 
 function createColorMemory(db) {
@@ -91,6 +94,7 @@ function createColorMemory(db) {
         return { id, ...game,
             open: db.prepare(`SELECT color FROM ${game.table} WHERE draw_id = ? AND outcome IS NULL`),
             settle: db.prepare(`UPDATE ${game.table} SET outcome = ? WHERE draw_id = ?`),
+            take: db.prepare(`INSERT INTO ${game.table}(draw_id, color, chance, looked_back, made_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(draw_id) DO UPDATE SET color = excluded.color, chance = excluded.chance, looked_back = 0 WHERE outcome IS NULL`),
             makePick: db.prepare(`INSERT OR IGNORE INTO ${game.table}(draw_id, color, chance, looked_back, made_at) VALUES (?, ?, ?, ?, ?)`),
             picks: db.prepare(`SELECT draw_id AS drawId, color, outcome FROM ${game.table} WHERE looked_back = ? AND outcome IS NOT NULL ORDER BY draw_id`),
             waiting: db.prepare(`SELECT draw_id AS drawId, color, chance FROM ${game.table} WHERE draw_id = ? AND outcome IS NULL`),
@@ -106,6 +110,8 @@ function createColorMemory(db) {
         const pick = game.open.get(row.id);
         if (pick) game.settle.run(game.won(row, pick.color) ? 'W' : 'L', row.id);
         game.learner.add(row);
+        // While the bot sends its own picks (adopt), the website makes none for the next draw.
+        if (newest && row.id - (game.adopted ?? -Infinity) <= 5) return;
         const next = game.learner.pick();
         if (next) game.makePick.run(next.drawId, next.color, next.chance, newest ? 0 : 1, Date.now());
     }
@@ -159,7 +165,14 @@ function createColorMemory(db) {
         return game.shown = { next: next && game.learner.why ? { ...next, why: game.learner.why(next.color) } : next,
             record: { luck, learned, ready: READY, real: score(real), back: score(back), recent: real.slice(-40) } };
     }
-    return { remember, read: (id = 'rainbow') => byId(id).learner.read(), practice };
+    // The bot's pick for a draw that is not finished yet: it replaces the website's own.
+    function adopt(id, drawId, color) {
+        const game = byId(id);
+        if (!Number.isSafeInteger(drawId) || drawId <= game.learner.lastId() || game.adoptedPick === `${drawId}:${color}`) return;
+        game.take.run(drawId, color, game.luck(color), Date.now());
+        game.adopted = drawId; game.adoptedPick = `${drawId}:${color}`; game.shown = null;
+    }
+    return { remember, adopt, lastId: () => games[0].learner.lastId(), read: (id = 'rainbow') => byId(id).learner.read(), practice };
 }
 
 module.exports = { createColorMemory, createLearner, learn, score, LUCK, PAIRS };

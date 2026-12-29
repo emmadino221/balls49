@@ -162,7 +162,7 @@ function explain(record, outcomes, ballsById) {
         return { h, t: `We picked ${one} (${countOf(balls, one)} balls); ${leaderText(balls)}.` };
     });
     const leftOut = String(p.totalColor?.noWinColor || '').toLowerCase();
-    if (COLORS.includes(leftOut)) {
+    if (COLORS.includes(leftOut) || leftOut === 'black') {
         const winners = earlier.slice(0, 3).map(getTotalColorOutcome), s = {};
         if (earlier.length >= 1) s.leftOutWonLastDraw = winners[0] === leftOut;
         if (earlier.length >= 3) {
@@ -170,8 +170,9 @@ function explain(record, outcomes, ballsById) {
             s.sameWinnerLast3 = winners[0] !== 'black' && winners.every(w => w === winners[0]);
         }
         add('totalColor', s, () => {
-            const h = ['leftOutWon'];
+            const h = [leftOut === 'black' ? 'tie' : 'leftOutWon'];
             if (winnerRepeated(balls, earlier)) h.push('winnerRepeated');
+            if (leftOut === 'black') return { h, t: `No colour won, which we left out; ${leaderText(balls)}.` };
             return { h, t: `${cap(leftOut)}, the colour we left out, won with ${countOf(balls, leftOut)} balls.` };
         });
     }

@@ -114,6 +114,7 @@ input:disabled, select:disabled { background: var(--soft); color: var(--muted); 
 .logic-options .is-last { --tone: #8996a3; }
 .logic-options .is-fast { --tone: #e0499b; }
 .logic-options .is-slow { --tone: #a9794a; }
+.logic-options .is-learn { --tone: #14a394; }
 
 /* Save bar, always in view */
 #save-bar { flex: none; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--surface); }

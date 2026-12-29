@@ -21,14 +21,16 @@ function totalColor3WayPrediction(twoWayPrediction) {
     const skipped = { status: 'SKIP', topColors: [], noWinColor: null, confidence: 0, gap: 0,
         selectionRule: 'TOTAL_COLOR_2_WAY_PLUS_NO_WIN', skipReason: 'Shared color ranking is not active' };
     const top2 = twoWayPrediction?.top2;
-    if (twoWayPrediction?.status !== 'ACTIVE' || !Array.isArray(top2) || top2.length !== 2
-        || new Set(top2).size !== 2 || top2.some(color => !COLORS.includes(color))) return skipped;
-    const noWinColor = COLORS.find(color => !top2.includes(color));
+    // Learning can play all three colours, which leaves out no winning colour.
+    const all = top2?.length === 3;
+    if (twoWayPrediction?.status !== 'ACTIVE' || !Array.isArray(top2) || (top2.length !== 2 && !all)
+        || new Set(top2).size !== top2.length || top2.some(color => !COLORS.includes(color))) return skipped;
+    const noWinColor = all ? 'black' : COLORS.find(color => !top2.includes(color));
     return {
-        status: 'ACTIVE', topColors: [...top2, 'black'], noWinColor,
+        status: 'ACTIVE', topColors: all ? [...top2] : [...top2, 'black'], noWinColor,
         confidence: Number.isFinite(twoWayPrediction.confidence) ? twoWayPrediction.confidence : 0,
         gap: Number.isFinite(twoWayPrediction.gap) ? twoWayPrediction.gap : 0,
-        selectionRule: 'TOTAL_COLOR_2_WAY_PLUS_NO_WIN'
+        selectionRule: all ? 'TOTAL_COLOR_THREE_COLORS' : 'TOTAL_COLOR_2_WAY_PLUS_NO_WIN'
     };
 }
 

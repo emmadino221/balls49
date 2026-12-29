@@ -47,11 +47,18 @@ test('three-way skips when the source two-way pick is inactive or invalid', () =
         { ...twoWay, status: 'SKIP' },
         { ...twoWay, top2: ['red', 'red'] },
         { ...twoWay, top2: ['red', 'black'] },
-        { ...twoWay, top2: ['red', 'blue', 'green'] }
+        { ...twoWay, top2: ['red', 'blue', 'blue'] }
     ]) {
         assert.equal(totalColor3WayPrediction(prediction).status, 'SKIP');
         assert.deepEqual(getTotalColorTargets(totalColor3WayPrediction(prediction)), []);
     }
+});
+
+test('all three colours (Learning) leave out no winning colour, and lose only on it', () => {
+    const pick = totalColor3WayPrediction({ ...twoWay, top2: ['red', 'blue', 'green'] });
+    assert.deepEqual([pick.status, pick.noWinColor, getTotalColorTargets(pick)], ['ACTIVE', 'black', ['red', 'blue', 'green']]);
+    assert.equal(totalColorWins(pick, red), true);
+    assert.equal(totalColorWins(pick, [1, 4, 2, 5, 3, 6]), false);
 });
 
 // Since ac1f22c Winning Color plays the top-ranked of the two ranked colours.
@@ -137,6 +144,10 @@ test('the generator builds every colour pick from our own colour totals', () => 
     assert.equal(missing.bet49Pick.length, 0);
     assert.match(missing.rbSkipReason, /MISSING_DRAWS/);
     // The block's chosen rules change the picks: most wins for Rainbow, both most-won colours for 3-way, minority side.
+    // Learning needs only its own record, so it also picks while today's statistics are not ready (after midnight).
+    const early = context.computePredictions({ data: { draws: [] } }, { available: false, reason: 'MISSING_DRAWS', learned: { drawId: 101, betzero: [1, 2, 3, 4], rainbow: 'red', totalColor: ['red', 'blue', 'green'] } }, 101,
+        { betzero: 'LEARNED', rainbow: 'LEARNED', totalColor: 'LEARNED' });
+    assert.deepEqual([early.betzeroStatus, early.rainbowStatus, early.totalColorPred.status, early.totalColorPred.noWinColor, early.hiloStatus], ['ACTIVE', 'ACTIVE', 'ACTIVE', 'black', 'SKIP']);
     const switched = context.computePredictions({ data: { draws: [] } }, stats({ red: 30, blue: 25, green: 20 }), 101,
         { rainbow: 'MOST_WINS', totalColor: 'MOST_PAIR', hilo: 'MINORITY' });
     assert.equal(switched.topColor.name, 'red');

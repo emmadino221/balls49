@@ -19,7 +19,7 @@ Tested first on 5,329 pairs of real draws: 63.6% to 66.9% in every group, all wi
 From 300 draws on, the record picks one color for the next draw: the one with the highest chance of 2+ after what just
 happened, with every result starting from 500 draws of plain luck. The pick is saved before the draw (`color_practice`)
 and gets a win or a loss when it finishes. Picks for draws that were already finished are counted apart ("earlier
-draws"). The live prediction, Telegram and automation never use it. The record is public; the pick for the next draw
+draws"). The live prediction uses it only when the owner chooses it (docs/71). The record is public; the pick for the next draw
 comes with `/account/analysis?market=rainbow`, so only members with Rainbow see it.
 
 Tested on 5,029 real draws: 64.9% won, the same as luck. On made-up draws with a hidden pattern: 69.7%.

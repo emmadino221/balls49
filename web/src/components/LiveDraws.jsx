@@ -45,7 +45,7 @@ function Pick({ market, p }) {
   }
   if (market === 'totalColor') {
     const list = p?.status === 'ACTIVE' ? (p.topColors || []).map(c => String(c).toLowerCase()) : [];
-    return list.length ? <><span className="ld-colours">{list.map(c => <Colour key={c} c={c} />)}</span>{p.noWinColor && <small>{String(p.noWinColor).toLowerCase()} left out</small>}</> : skipped;
+    return list.length ? <><span className="ld-colours">{list.map(c => <Colour key={c} c={c} />)}</span>{p.noWinColor && <small>{p.noWinColor === 'black' ? 'no winning color' : String(p.noWinColor).toLowerCase()} left out</small>}</> : skipped;
   }
   if (market === 'hilo') return p && p !== 'SKIP' ? <><strong>{String(p)[0] + String(p).slice(1).toLowerCase()}</strong><small>{p === 'HIGH' ? 'total above 151' : 'total 148 or less'}</small></> : skipped;
   return null;

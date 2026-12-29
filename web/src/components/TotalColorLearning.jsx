@@ -21,7 +21,7 @@ export default function TotalColorLearning({ member = false }) {
   if (!data) return <div className="ct pg"><p role="status">{failed ? 'The practice prediction is not available right now.' : 'Loading the practice prediction…'}</p></div>;
   return <div className="ct pg">
     <ColorPractice practice={data.practice} member={member} market="Total Color 3-way"
-      intro="The record picks three of the four results for the next draw, and we note whether it won, for the last 30 days. It is a test: our live Total Color prediction does not use it."
+      intro="The record picks three of the four results for the next draw, and we note whether it won, for the last 30 days." live={data?.live}
       pick={pick && <><div className="pr-three" aria-hidden="true">{played(pick.color).map(o => <span key={o} className={`ct-ball is-${o}`} />)}</div>
         <div><h4>{playedText(pick.color)}</h4><p>Practice pick for draw #{pick.drawId}. Loses only if {pick.color === 'black' ? 'no color wins, which means a tie' : `${lower(pick.color)} wins the draw`}.</p></div></>}
       describe={p => playedText(p.color)} />

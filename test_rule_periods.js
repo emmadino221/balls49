@@ -41,7 +41,7 @@ test('splits periods at switches and lists every losing streak, skips not breaki
     assert.deepEqual(second.worst, { length: 2, from: 20, to: 21, fromTime: 20000, toTime: 21000, running: true });
 
     // Worst first: FEWEST_WINS (3) before MOST_WINS (2); the unused rule last.
-    assert.deepEqual(markets.rainbow.rules.map(r => r.rule), ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER']);
+    assert.deepEqual(markets.rainbow.rules.map(r => r.rule), ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER', 'LEARNED']);
     const fewest = markets.rainbow.rules[0];
     assert.equal(fewest.periods, 1);
     assert.equal(fewest.longest, 3);

@@ -29,6 +29,7 @@ const logicTracker = require('./logic-tracker');
 const logicPlay = require('./logic-play');
 const winFollow = require('./win-follow');
 const liveLogic = require('./live-logic');
+const learnedPicks = require('./learned-picks');
 const warningPause = require('./warning-pause');
 const { overlayPicks } = require('./overlay-picks');
 const { createTimeHistory } = require('./time-history');
@@ -159,6 +160,8 @@ function publicOutcomes(p) {
         rainbow: p.result?.rainbow || 'SKIP', totalColor: p.result?.totalColor || 'SKIP',
         totalColor1: p.result?.totalColor1 || 'SKIP', hilo: p.result?.hilo || 'SKIP' };
 }
+// Whether the owner has the live prediction of this market on Learning now.
+const learningIsLive = market => !!(lastPrediction?.logicStats || ownerBoards.logic)?.markets?.[market]?.some(l => l.rule === learnedPicks.LEARNED && l.live);
 function rememberTimeHistory(records) {
     try {
         // The first save after a start also stores the history already loaded (today's draws).
@@ -2923,7 +2926,7 @@ function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRul
     const bzSkipReason = live.betzero ? '' : noPick('betzero');
     const mainBetZero = { status: betzeroStatus, numbers: live.betzero || [], strategy: ownPicks.BETZERO_STRATEGY, rule: rule('betzero'),
         reason: bzSkipReason, sourceDrawId: Number(targetDrawId) - 1,
-        conditions: live.betzero ? { rule: rule('betzero'), appearances: live.betzero.map(n => ownStats.numberCounts[n - 1]) } : null };
+        conditions: live.betzero ? { rule: rule('betzero'), appearances: live.betzero.map(n => ownStats.numberCounts?.[n - 1] ?? null) } : null };
     const betzeroSinglePick = live.betzeroSingle ?? 'SKIP';
 
     // Bet49: one number expected to come out.
@@ -2940,9 +2943,9 @@ function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRul
     const topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100, weighted: rawColorFreq };
     const pair = live.totalColor;
     // How far the pair sits from the colour left out (in wins), shown as the pick's confidence.
-    const gap = totals && pair ? Math.min(...pair.map(c => Math.abs(totals[c] - totals[['red', 'blue', 'green'].find(x => !pair.includes(x))]))) : 0;
-    const colorRanking = pair ? { status: 'ACTIVE', top2: pair, confidence: gap, gap } : { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
-    const totalColorPred = pair ? { ...totalColor3WayPrediction(colorRanking), rule: rule('totalColor') }
+    const gap = totals && pair?.length === 2 ? Math.min(...pair.map(c => Math.abs(totals[c] - totals[['red', 'blue', 'green'].find(x => !pair.includes(x))]))) : 0;
+    const colorRanking = pair?.length === 2 ? { status: 'ACTIVE', top2: pair, confidence: gap, gap } : { status: 'SKIP', top2: [], confidence: 0, gap: 0 };
+    const totalColorPred = pair ? { ...totalColor3WayPrediction({ status: 'ACTIVE', top2: pair, confidence: gap, gap }), rule: rule('totalColor') }
         : { ...totalColor3WayPrediction(null), skipReason: noPick('totalColor') };
     const totalColor1Pred = live.totalColor1 ? { status: 'ACTIVE', top1: [live.totalColor1], rule: rule('totalColor1') } : { status: 'SKIP', top1: [] };
 
@@ -3898,6 +3901,9 @@ async function tick() {
             try { rememberDraws(drawsForPred.draws || []); ownStats.stays = stayStatistics.stays(drawArchive, nextId); latestStays = { drawId: nextId, stays: ownStats.stays };
                 stayTracker = stayStatistics.track(stayTracker, nextId, ownStats.stays, drawArchive); saveJSON(STAY_TRACKER_FILE, stayTracker); }
             catch (error) { console.error('[Statistics] Could not update the draw archive:', error.message); }
+            // Learning's picks: what the record of past draws gives for this draw (learned-picks.js).
+            try { colorMemory.remember(learnedPicks.newRecords(drawArchive, drawsForPred.draws, colorMemory.lastId())); ownStats.learned = learnedPicks.picksFor(colorMemory, nextId); }
+            catch (error) { console.error('[Learning] Could not work out the picks:', error.message); }
             try { logicState = logicTracker.track(logicState, nextId, ownStats, drawArchive, drawsForPred.draws || [], stayTracker); saveJSON(LOGIC_TRACKER_FILE, logicState); }
             catch (error) { console.error('[Statistics] Could not update the logic records:', error.message); }
             if (!ownStats.available) console.log(`[Statistics] Own statistics unavailable for draw ${nextId}: ${ownStats.reason}.`);
@@ -4514,6 +4520,8 @@ async function handleHttpRequest(req, res) {
                 predictionLog = [...historyByDrawId.values()].sort((left, right) => Number(right.drawId) - Number(left.drawId));
                 rememberTimeHistory(normalizedHistoryUpdates.map(item => historyByDrawId.get(item.drawId)));
             }
+            // The practice predictions show and record the bot's own Learning picks.
+            try { learnedPicks.adopt(colorMemory, lastPrediction?.logicStats); } catch (error) { console.error('[Learning] Could not take over the picks:', error.message); }
             return sendJson(res, 200, { ok: true, updatedAt: snapshotAt, marketStatsResetAt: getMarketStatsResetAt() });
         } catch (error) {
             console.error('[PredictionFeed] Could not store an incoming snapshot.');
@@ -5483,20 +5491,20 @@ async function handleHttpRequest(req, res) {
     // How many balls of each colour came out per draw: the last 100 draws, and today. Finished draws only.
     if (parsedUrl.pathname === '/public-color-counts' && req.method === 'GET') {
         // Open pages ask every few seconds, so one answer is used for two seconds.
-        if (Date.now() - colorCountsCache.at > 2000) colorCountsCache = { at: Date.now(), body: { ...colorCounts.read(predictionLog, keptColorDraws()), next: colorMemory.read(), practice: colorMemory.practice().record } };
+        if (Date.now() - colorCountsCache.at > 2000) colorCountsCache = { at: Date.now(), body: { ...colorCounts.read(predictionLog, keptColorDraws()), next: colorMemory.read(), practice: colorMemory.practice().record, live: learningIsLive('rainbow') } };
         return sendJson(res, 200, colorCountsCache.body);
     }
 
     // Total Color 3-way: what came after every result, and how the practice picks did. Never the pick for the next draw.
     if (parsedUrl.pathname === '/public-total-color' && req.method === 'GET') {
         const next = colorMemory.read('totalColor');
-        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('totalColor').record });
+        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('totalColor').record, live: learningIsLive('totalColor') });
     }
 
     // BetZero: what the numbers did in the next draw, and how the four practice numbers did. Never the pick for the next draw.
     if (parsedUrl.pathname === '/public-betzero-learning' && req.method === 'GET') {
         const next = colorMemory.read('betzero');
-        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record });
+        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record, live: learningIsLive('betzero'), repeat: colorMemory.practice('betzeroRepeat').record });
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
@@ -5594,8 +5602,9 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { tier: plan.tier, games: permitted, analysis,
             drawId: ready ? String(lastPrediction.drawId) : null,
             secondsRemaining: seconds, generatedAt: new Date().toISOString(),
-            // The practice pick from the colour record: shown with this market's plan, never used by the live prediction.
+            // The practice pick from the colour record: shown with this market's plan, used by the live prediction only when the owner chooses Learning.
             ...(['rainbow', 'totalColor', 'betzero'].includes(requested) ? { practicePick: colorMemory.practice(requested).next } : {}),
+            ...(requested === 'betzero' ? { repeatPick: colorMemory.practice('betzeroRepeat').next } : {}),
             status: ready ? 'LIVE' : 'WAITING' });
     }
 
@@ -6513,7 +6522,7 @@ async function handleHttpRequest(req, res) {
                 if (cfg.lossFollow && typeof cfg.lossFollow === 'object' && !Array.isArray(cfg.lossFollow)) {
                     session.config.lossFollow = winFollow.normalizeLosses({ ...session.config.lossFollow, ...cfg.lossFollow });
                 }
-                if (cfg.logicFilter !== undefined) session.config.logicFilter = logicFilter.normalize(cfg.logicFilter);
+                if (cfg.logicFilter !== undefined) session.config.logicFilter = controlResult ? logicFilter.normalize(cfg.logicFilter) : logicFilter.fromExtension(cfg.logicFilter, cfg.logicFilterV);
                 if (cfg.logicPlay !== undefined || cfg.logicTest !== undefined || cfg.bet49Test !== undefined) {
                     session.config.logicPlay = logicPlay.saved(session.config, cfg);
                     delete session.config.logicTest; delete session.config.bet49Test;

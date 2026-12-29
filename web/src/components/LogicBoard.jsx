@@ -11,14 +11,14 @@ const NUMBERS = ['betzero', 'betzeroSingle', 'bet49'];
 const GOAL = {
   betzero: 'Wins when none of its 4 numbers come out', betzeroSingle: 'Wins when its number does not come out',
   bet49: 'Wins when its number comes out (4 numbers: when at least one does)', rainbow: 'Wins when 2 or more balls have its colour',
-  totalColor1: 'Wins when its colour wins the draw', totalColor: 'Wins unless the colour it leaves out wins the draw', hilo: 'Wins when the total lands on its side',
+  totalColor1: 'Wins when its colour wins the draw', totalColor: 'Wins unless the result it leaves out comes', hilo: 'Wins when the total lands on its side',
 };
 const MARK = { W: ['win', 'won'], L: ['loss', 'lost'], '-': ['skip', 'no pick'] };
 
 function LogicPick({ market, pick }) {
   if (!pick) return <span className="md-muted">No pick this draw</span>;
   if (NUMBERS.includes(market)) return <span className="ld-balls">{pick.map(n => <span key={n} className={`ball-number ball-${ballColour(n)}`}>{n}</span>)}</span>;
-  if (market === 'totalColor') return <span className="ld-colours">{[...pick, 'black'].map(c => <Colour key={c} c={c} />)}</span>;
+  if (market === 'totalColor') return <span className="ld-colours">{(pick.length === 3 ? pick : [...pick, 'black']).map(c => <Colour key={c} c={c} />)}</span>;
   if (market === 'hilo') return <strong>{pick === 'HIGH' ? 'High' : 'Low'}</strong>;
   return <Colour c={pick} />;
 }
@@ -73,6 +73,6 @@ export default function LogicBoard({ refresh = 0 }) {
       <div className="lb-title"><h3>{name}</h3><span>{GOAL[id]}</span></div>
       <ul>{data.markets[id].map(l => <Logic key={l.rule} market={id} l={l} draws={data.draws} ready={ready} />)}</ul>
     </div>)}
-    {shown.length > 0 && <p>"Luck" is how often that kind of pick wins by chance. Draws are random, so every logic drifts towards it, and a good run so far does not make the next pick more likely to win. BetZero Fast, Slow and Bet49 4 numbers were followed first, so they can show more draws than the rest.</p>}
+    {shown.length > 0 && <p>"Luck" is how often that kind of pick wins by chance. Draws are random, so every logic drifts towards it, and a good run so far does not make the next pick more likely to win. BetZero Fast, Slow and Bet49 4 numbers were followed first, so they can show more draws than the rest, and Learning was added last. Learning is the practice prediction on the Analysis pages.</p>}
   </section>;
 }

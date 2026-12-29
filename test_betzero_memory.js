@@ -54,6 +54,33 @@ test('practice picks are saved before the draw, settled once, with the highest l
     assert.equal(p.record.luck, WIN);
     assert.equal(memory.practice().record.real.played, 3, 'Rainbow keeps its own');
 });
+test('the second pick: the four of the last six that came out again most often, with its own record', () => {
+    const l = createBetzeroLearner(30);
+    for (let i = 1; i <= 400; i++) l.add({ id: i, day: 'a', balls: draw() });
+    const { again, now } = l.read(), share = n => again[n - 1][0] / again[n - 1][1], p = l.repeat(), four = p.color.split(',').map(Number);
+    assert.equal(p.drawId, 401);
+    assert.ok(four.length === 4 && four.every(n => now.balls.includes(n)));
+    for (const out of now.balls.filter(n => !four.includes(n))) assert.ok(four.every(n => share(n) >= share(out)));
+    const why = l.whyRepeat(p.color);
+    assert.deepEqual(why.map(w => share(w.number)), why.map(w => share(w.number)).sort((a, b) => b - a), 'highest first');
+    const db = new DatabaseSync(':memory:'), rows = Array.from({ length: 330 }, (_, i) => record(i + 1, draw()));
+    let memory = createColorMemory(db), run = 0, longest = 0, won4 = 0;
+    memory.remember(rows);
+    const first = JSON.stringify(memory.practice('betzero').record.real);
+    for (let id = 331; id <= 360; id++) {
+        const next = memory.practice('betzeroRepeat').next, balls = draw();
+        assert.equal(next.drawId, id);
+        if (won(balls, next.color)) { won4++; run = 0; } else longest = Math.max(longest, ++run);
+        memory.remember([record(id, balls)]);
+        if (id === 345) memory = createColorMemory(db);   // a restart
+    }
+    assert.deepEqual(memory.practice('betzeroRepeat').record.real, { played: 30, won: won4, losingNow: run, longestLosing: longest });
+    assert.equal(first, JSON.stringify({ played: 0, won: 0, losingNow: 0, longestLosing: 0 }));
+    db.exec('DELETE FROM betzero_repeat_practice');   // as on the website the day this is added
+    memory = createColorMemory(db);
+    assert.ok(memory.practice('betzeroRepeat').record.back.played > 50 && memory.practice('betzeroRepeat').next.drawId === 361, 'looks back over the saved draws');
+    assert.equal(memory.practice('betzero').record.real.played, 30, 'the first prediction keeps its record');
+});
 test('a website that saved draws without their numbers keeps its records and learns again from today', () => {
     const db = new DatabaseSync(':memory:'), rows = Array.from({ length: 900 }, (_, i) => record(i + 1, draw()));
     db.exec('CREATE TABLE color_draws (draw_id INTEGER PRIMARY KEY, day TEXT, red INTEGER NOT NULL, blue INTEGER NOT NULL, green INTEGER NOT NULL)');

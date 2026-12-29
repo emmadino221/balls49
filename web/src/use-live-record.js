@@ -39,14 +39,15 @@ export function useLiveRecord(url) {
   return { data, failed, before };
 }
 
-// The practice pick for the draw after `latest`, for members with this market in their plan.
-export function usePracticePick(market, member, latest) {
-  const [pick, setPick] = useState(null);
+// The practice picks for the draw after `latest`, for members with this market in their plan: [the pick, BetZero's second one].
+export function usePracticePicks(market, member, latest) {
+  const [picks, setPicks] = useState([]);
   useEffect(() => {
     if (!member || !latest) return undefined;
     let active = true;
-    apiRequest(`/account/analysis?market=${market}`).then(body => { if (active) setPick(body.practicePick || null); }).catch(() => { if (active) setPick(null); });
+    apiRequest(`/account/analysis?market=${market}`).then(body => { if (active) setPicks([body.practicePick, body.repeatPick]); }).catch(() => { if (active) setPicks([]); });
     return () => { active = false; };
   }, [market, member, latest]);
-  return pick && Number(pick.drawId) > Number(latest) ? pick : null;
+  return [0, 1].map(i => picks[i] && Number(picks[i].drawId) > Number(latest) ? picks[i] : null);
 }
+export const usePracticePick = (market, member, latest) => usePracticePicks(market, member, latest)[0];

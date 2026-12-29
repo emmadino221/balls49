@@ -241,7 +241,7 @@ function playText(market, pick) {
         case 'bet49': return Array.isArray(pick) && pick.length ? `Bet49 numbers: ${pick.join(', ')}` : null;
         case 'betzeroSingle': return Number.isInteger(pick) ? `BetZero Single number: ${pick}` : null;
         case 'rainbow': return pick && pick !== 'SKIP' ? `Rainbow colour: ${cap(pick)}` : null;
-        case 'totalColor': return pick?.status === 'ACTIVE' && pick.topColors?.length ? `Total Color 3-way colours: ${list(pick.topColors)}${pick.noWinColor ? ` (not ${cap(pick.noWinColor)})` : ''}` : null;
+        case 'totalColor': return pick?.status === 'ACTIVE' && pick.topColors?.length ? `Total Color 3-way colours: ${list(pick.topColors)}${pick.noWinColor ? ` (not ${pick.noWinColor === 'black' ? 'no winning color' : cap(pick.noWinColor)})` : ''}` : null;
         case 'totalColor1': return pick?.status === 'ACTIVE' && pick.top1?.length ? `Winning Color: ${list(pick.top1)}` : null;
         case 'hilo': return pick && pick !== 'SKIP' ? `High / Low: ${String(pick).toUpperCase()}` : null;
         default: return null;

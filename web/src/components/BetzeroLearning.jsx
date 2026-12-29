@@ -1,7 +1,7 @@
 import React from 'react';
 import { NUMBERS, awayRows, betzeroSummary, lastCards, leaders, numbersOf, standing } from '../betzero-next.js';
 import { ballColor } from '../prediction-graphs.js';
-import { useLiveRecord, usePracticePick } from '../use-live-record.js';
+import { useLiveRecord, usePracticePicks } from '../use-live-record.js';
 import ColorPractice from './ColorPractice.jsx';
 import './color-times.css';
 
@@ -14,14 +14,19 @@ const Bar = ({ cell, luck }) => <span className="pg-track" aria-hidden="true"><i
 // BetZero: the practice pick of four numbers, what every number did after it came out, and today's counts.
 export default function BetzeroLearning({ member = false }) {
   const { data, failed, before } = useLiveRecord('/api/public-betzero-learning'), next = data?.next;
-  const pick = usePracticePick('betzero', member, data?.latest?.drawId);
+  const [pick, repeat] = usePracticePicks('betzero', member, data?.latest?.drawId);
   if (!data) return <div className="ct bz pg"><p role="status">{failed ? 'The practice prediction is not available right now.' : 'Loading the practice prediction…'}</p></div>;
   const luck = next.luck.one, lead = next.today ? leaders(next.today.counts) : [];
   return <div className="ct bz pg">
     <ColorPractice practice={data.practice} member={member} market="BetZero"
-      intro="The record picks four numbers it expects to stay away in the next draw, and we note whether it won, for the last 30 days. It is a test: our live BetZero prediction does not use it."
+      intro="The record picks four numbers it expects to stay away in the next draw, and we note whether it won, for the last 30 days." live={data?.live}
       pick={pick && <><ul className="bz-four">{(pick.why || numbersOf(pick.color).map(number => ({ number }))).map(w => <li key={w.number}><Ball n={w.number} />{w.followed && <><strong>{pct(...w.followed)}</strong><small>{standing(w.out)}</small></>}</li>)}</ul>
         <div><h4>Practice pick for draw #{pick.drawId}</h4><p>Wins when none of the four come out.{pick.why && ` Under each number: how often it came out in the next draw after the numbers we just saw. Luck gives ${pct(luck, 1)}, and lower is better here.`}</p></div></>}
+      describe={p => numbersOf(p.color).join(', ')} />
+    <ColorPractice practice={data.repeat} member={member} market="BetZero" id="pr2-title" title="Practice prediction: the four highest"
+      intro="Of the six numbers in the last draw, it picks the four with the highest percentage under What happened next, and we note whether it won, for the last 30 days."
+      pick={repeat && <><ul className="bz-four">{repeat.why.map(w => <li key={w.number}><Ball n={w.number} /><strong>{pct(...w.again)}</strong><small>{w.again[0].toLocaleString()} of {w.again[1].toLocaleString()}</small></li>)}</ul>
+        <div><h4>Practice pick for draw #{repeat.drawId}</h4><p>Wins when none of the four come out. Under each number: how often it came out again in the very next draw. Luck gives {pct(luck, 1)}.</p></div></>}
       describe={p => numbersOf(p.color).join(', ')} />
     {next.now && <section className="cn" aria-labelledby="bn-title">
       <div className="pi-title"><h3 id="bn-title">What happened next</h3>

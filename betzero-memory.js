@@ -46,11 +46,22 @@ function createBetzeroLearner(days) {
         return { drawId: last.id + 1, color: chance.map(x => x.n).sort((a, b) => a - b).join(','),
             chance: chance.reduce((all, x) => all * (1 - x.c) / (1 - LUCK), WIN) };
     }
+    // The second practice pick: of the six numbers that just came out, the four that came out again most often, as the
+    // page shows them. Level ones: the one seen more often, then the lower number.
+    const share = n => again[n - 1][1] ? again[n - 1][0] / again[n - 1][1] : 0;
+    const highest = numbers => [...numbers].sort((a, b) => share(b) - share(a) || again[b - 1][1] - again[a - 1][1] || a - b);
+    function repeat() {
+        if (!last || learned < READY) return null;
+        const four = highest(last.balls).slice(0, PICKS);
+        const chance = four.reduce((all, n) => all * (1 - (again[n - 1][0] + STEADY * LUCK) / (again[n - 1][1] + STEADY)) / (1 - LUCK), WIN);
+        return { drawId: last.id + 1, color: four.sort((a, b) => a - b).join(','), chance };
+    }
+    const whyRepeat = picked => highest(numbersOf(picked)).map(n => ({ number: n, again: [...again[n - 1]] }));
     // Why the numbers of a pick for the next draw were chosen. Shown with the pick, never in the public record.
     const why = picked => numbersOf(picked).map(n => ({ number: n, out: out[n], followed: followed(n) }));
     const read = () => ({ learned, days, luck: { one: LUCK, win: WIN }, away, again, today: today && { draws: today.draws, counts: [...today.counts] },
         now: last && { drawId: String(last.id), balls: [...last.balls], out: out.slice(1) } });
-    return { add, pick, why, read, lastId: () => last?.id ?? 0 };
+    return { add, pick, why, repeat, whyRepeat, read, lastId: () => last?.id ?? 0 };
 }
 
 module.exports = { createBetzeroLearner, awayGroup, won, AWAY, LUCK, WIN, READY };

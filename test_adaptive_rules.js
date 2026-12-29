@@ -135,7 +135,7 @@ test('every rule has a short public tag in one of the tones', () => {
     for (const market of adaptiveRules.MARKETS) for (const rule of adaptiveRules.RULES[market]) {
         const t = adaptiveRules.tag(rule);
         assert.ok(t && t.short.length <= 9 && t.long, rule);
-        assert.ok(['least', 'most', 'last', 'fast', 'slow'].includes(t.tone), rule);
+        assert.ok(['least', 'most', 'last', 'fast', 'slow', 'learn'].includes(t.tone), rule);
     }
     assert.deepEqual(adaptiveRules.tag('HOTTEST'), { rule: 'HOTTEST', short: 'Hot', long: 'Most drawn', tone: 'most' });
     const tags = adaptiveRules.tags({ rainbow: 'LAST_WINNER', hilo: 'NOT_A_RULE' });

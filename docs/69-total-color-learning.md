@@ -11,7 +11,7 @@ After every draw the website records:
 
 From 300 draws on, the practice pick leaves out the result with the lowest chance after what just happened, with every
 record starting from 500 draws of plain luck. It is saved before the draw (`total_color_practice`) and gets a win or a
-loss when the draw finishes. The live prediction, Telegram and automation never use it.
+loss when the draw finishes. The live prediction uses it only when the owner chooses it (docs/71).
 
 It learns from the draws Rainbow already saves (`color_draws`, 30 days). The first start goes over those once; these are
 counted apart as "earlier draws". "Luck gives" is the average chance of the picks really made: 76.0% when "no winning

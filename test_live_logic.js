@@ -15,7 +15,7 @@ test('locks: only known markets and logics; automatic removes one; the start tim
     assert.deepEqual(live.clean({ betzero: { rule: 'BAD' }, hilo: { rule: 'MINORITY', at: 'x' }, junk: 1 }), { hilo: { rule: 'MINORITY', at: null } });
     assert.deepEqual(live.clean(null), {});
     const v = live.view(a, { betzero: 'COLDEST' }).markets;
-    assert.deepEqual([v.betzero.locked, v.betzero.using, v.betzero.logics.length, v.hilo.locked], ['HOTTEST', 'COLDEST', 5, null]);
+    assert.deepEqual([v.betzero.locked, v.betzero.using, v.betzero.logics.length, v.hilo.locked], ['HOTTEST', 'COLDEST', 6, null]);
 });
 test('a locked market takes its logic and keeps it through any losing run; the others switch as before', () => {
     const locks = { betzero: 'HOTTEST' };
@@ -33,6 +33,17 @@ test('a locked market takes its logic and keeps it through any losing run; the o
     assert.equal(state.markets.betzero.rule, 'HOTTEST');
     ({ state, switched } = step(state, 'L', {}));
     assert.notEqual(state.markets.betzero.rule, 'HOTTEST');
+});
+test('Learning plays only while the owner keeps it: automatic starts again at the first logic and never switches to it', () => {
+    let { state } = step(null, 'WLL', { rainbow: 'LEARNED' });
+    assert.equal(state.markets.rainbow.rule, 'LEARNED');
+    ({ state } = step(state, '', {}));
+    assert.equal(state.markets.rainbow.rule, rules.DEFAULT.rainbow);
+    for (const m of ['betzero', 'rainbow', 'totalColor']) for (const from of rules.RULES[m]) {
+        const tally = Object.fromEntries(rules.RULES[m].map(r => [r, r === 'LEARNED' ? [0, 100] : [90, 100]]));
+        assert.notEqual(rules.nextRule(m, from, tally), 'LEARNED');
+        assert.notEqual(rules.nextRule(m, from, {}), 'LEARNED');
+    }
 });
 test('without locks nothing changes, and old records read as not locked', () => {
     id = 5000; const a = step(null, 'WLLWLLLLWLLLLLLW', undefined); id = 5000; const b = step(null, 'WLLWLLLLWLLLLLLW', {});

@@ -9,6 +9,7 @@
 // are added into `past`, { since, settled, totals: { key: [bets, losses, run, longest, winRun, longestWin] } }. '' and '-' mean the logic had no pick, which
 // neither counts nor ends a run. Balls49 draws are random: a record is past results, not an edge.
 const { RULES, MARKETS, STAY_RULES, tag, pick: rulePick, judge } = require('./adaptive-rules');
+const { LEARNED } = require('./learned-picks');
 const stay = require('./stay-statistics');
 const { fromDraws } = require('./own-draw-statistics');
 const { noneDrawn, rainbowChance, OUTCOME_CHANCE, RANGE_CHANCE } = require('./luck-baseline');
@@ -47,6 +48,12 @@ function luck(market, rule) {
     if (rule === FOUR) return 1 - noneDrawn(4);
     return { betzero: noneDrawn(4), betzeroSingle: noneDrawn(1), bet49: 1 - noneDrawn(1), rainbow: rainbowChance('red'),
         totalColor1: OUTCOME_CHANCE.red, totalColor: 2 * OUTCOME_CHANCE.red + OUTCOME_CHANCE.black, hilo: RANGE_CHANCE.HIGH }[market];
+}
+
+// Total Color's Learning leaves out a colour or no winning colour, so its luck is that of the picks it really made.
+function learnedLuck(rows, i) {
+    const made = rows.map(r => r[1].split('|')[i]).filter(Boolean);
+    return made.length ? made.reduce((sum, p) => sum + (p.split(',').length === 3 ? 1 - OUTCOME_CHANCE.black : luck('totalColor')), 0) / made.length : luck('totalColor');
 }
 
 // What a logic picks for a draw, from our statistics (s.stays holds the stay statistics), or null.
@@ -135,7 +142,7 @@ function summary(state, drawId, live = null, latest = 20) {
     LOGICS.forEach(({ market, rule, key }, i) => {
         const t = tagOf(rule);
         markets[market].push({ rule, short: t.short, long: t.long, tone: t.tone, live: live?.[market] === rule,
-            luck: Math.round(luck(market, rule) * 1000) / 1000, pick: pickOf(state, drawId, market, rule), ...all[key], recent: recent.map(row => row[2][i]).join('') });
+            luck: Math.round((market === 'totalColor' && rule === LEARNED ? learnedLuck(rows, i) : luck(market, rule)) * 1000) / 1000, pick: pickOf(state, drawId, market, rule), ...all[key], recent: recent.map(row => row[2][i]).join('') });
     });
     return { drawId: Number(drawId) || null, ready: rows.some(r => r[0] === Number(drawId)), since: state?.past?.since ?? settled[0]?.[0] ?? null,
         settled: (state?.past?.settled || 0) + settled.length, draws: recent.map(r => r[0]), markets };

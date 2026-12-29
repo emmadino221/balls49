@@ -772,6 +772,7 @@ function injectLiveOverlay() {
         .b49-rule-tag.is-last { --tag: #cbd5e1; }
         .b49-rule-tag.is-fast { --tag: #f472b6; }
         .b49-rule-tag.is-slow { --tag: #d6a77a; }
+        .b49-rule-tag.is-learn { --tag: #2dd4bf; }
         .b49-rule-tag::after {
             content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 5;
             width: max-content; max-width: 180px; padding: 5px 8px; border-radius: 6px;
@@ -1662,7 +1663,7 @@ async function startApp() {
             'enabledGames', 'schedule', 'telegramChatId', 'step1Only', 
             'hiloStrategy', 'flatBetting', 'sniperSettings', 'sniperMode', 'sniperStep', 'sniperResetLosses',
             'dynamicStakePercent', 'cbMaxLosses', 'cbCooldown',
-            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'winFollow', 'lossFollow', 'logicFilter', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters'
+            'unifiedMode', 'hiloMultiplier', 'tc1ProfitMode', 'bet49ProfitMode', 'accumulatingProfit', 'summaryModelMarkets', 'summaryModelTargets', 'optimizerGate', 'optimizerLossPlay', 'tipFollow', 'tipPause', 'winFollow', 'lossFollow', 'logicFilter', 'logicFilterV', 'logicPlay', 'logicTest', 'bet49Test', 'strategyFilters'
         ], (data) => {
             if (data) {
                 data.unifiedMode = false;

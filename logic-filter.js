@@ -6,6 +6,7 @@
 // older extensions send). An empty list plays none.
 // This chooses which picks to bet on. It does not make a pick more likely to win.
 const { RULES, DEFAULT, tag } = require('./adaptive-rules');
+const { LEARNED } = require('./learned-picks');
 const KEY_MARKET = { u4: 'betzero', bet49: 'bet49', color: 'rainbow', sum: 'hilo', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 const MARKETS = Object.values(KEY_MARKET);
 
@@ -19,6 +20,13 @@ function normalize(value) {
         if (ticked.length < RULES[market].length) out[market] = ticked;
     }
     return out;
+}
+
+// Extensions before 4.2 do not know Learning (they send no version): a game with all their logics ticked plays every logic.
+function fromExtension(value, version) {
+    if (Number(version) >= 2 || !value || typeof value !== 'object' || Array.isArray(value)) return normalize(value);
+    const full = market => Array.isArray(value[market]) && RULES[market].every(r => r === LEARNED || value[market].includes(r));
+    return normalize(Object.fromEntries(Object.entries(value).filter(([market]) => !(MARKETS.includes(market) && full(market)))));
 }
 
 // The logic behind a market's pick. With no rules saved on the prediction the picks used the defaults.
@@ -36,4 +44,4 @@ function describe(filter, key, pred) {
     return `now ${name(ruleOf(pred, key))}, ${ticked.length ? `you ticked ${ticked.map(name).join(' or ')}` : 'you ticked none'}`;
 }
 
-module.exports = { KEY_MARKET, MARKETS, normalize, allows, describe };
+module.exports = { KEY_MARKET, MARKETS, normalize, fromExtension, allows, describe };

@@ -17,7 +17,7 @@ export default function ColorTimes({ member = false }) {
   const now = data?.[period], draws = now?.draws || 0, rows = draws ? countRows(now) : [], hits = data?.latest ? hitsOf(data.latest.balls) : null, top = rows[0];   // 2+ is what wins Rainbow, so it names the leader
   return <div className="ct pg">
     <ColorPractice practice={data?.practice} member={member} market="Rainbow"
-      intro="The record picks one color for the next draw, and we note whether it won, for the last 30 days. It is a test: our live Rainbow prediction does not use it."
+      intro="The record picks one color for the next draw, and we note whether it won, for the last 30 days." live={data?.live}
       pick={pick && <><span className={`ct-ball is-${pick.color}`} aria-hidden="true" /><div><h4>{NAMES[pick.color]}</h4><p>Practice pick for draw #{pick.drawId}. Wins when 2 or more balls are {NAMES[pick.color].toLowerCase()}.</p></div></>}
       describe={p => NAMES[p.color]} />
     <ColorNext next={data?.next} />

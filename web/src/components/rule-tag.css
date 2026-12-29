@@ -6,6 +6,7 @@
 .rule-tag.is-last { --tag: #64748b; }
 .rule-tag.is-fast { --tag: #be185d; }
 .rule-tag.is-slow { --tag: #8a5a2b; }
+.rule-tag.is-learn { --tag: #0f766e; }
 .rule-tag > button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px;
   border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent); border-radius: 4px;

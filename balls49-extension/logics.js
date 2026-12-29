@@ -2,17 +2,23 @@
     'use strict';
     // The prediction logics each game can use, with the names on the overlay's rule tag.
     // Kept the same as adaptive-rules.js on the server (test_logic_filter.js checks it).
+    const LEARN = ['LEARNED', 'Learning', 'Learned from past draws', 'learn'];
     const GAMES = [
         ['betzero', 'BetZero', [['COLDEST', 'Cold', 'Least drawn', 'least'], ['HOTTEST', 'Hot', 'Most drawn', 'most'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last'],
-            ['FAST_STAY', 'Fast', 'Shortest stay on 1', 'fast'], ['SLOW_STAY', 'Slow', 'Longest stay on 1', 'slow']]],
+            ['FAST_STAY', 'Fast', 'Shortest stay on 1', 'fast'], ['SLOW_STAY', 'Slow', 'Longest stay on 1', 'slow'], LEARN]],
         ['bet49', 'Bet49', [['HOTTEST', 'Hot', 'Most drawn', 'most'], ['COLDEST', 'Cold', 'Least drawn', 'least'], ['LAST_DRAW', 'Repeat', "Last draw's numbers", 'last']]],
-        ['rainbow', 'Rainbow', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last']]],
+        ['rainbow', 'Rainbow', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last'], LEARN]],
         ['hilo', 'High/Low', [['MAJORITY', 'Majority', 'More frequent side', 'most'], ['MINORITY', 'Minority', 'Less frequent side', 'least'], ['LAST_SIDE', 'Last side', "Last draw's side", 'last']]],
-        ['totalColor', 'TC (3-Way)', [['FEWEST_PAIR', 'Fewest 2', 'Fewest wins, 2 colours', 'least'], ['MOST_PAIR', 'Most 2', 'Most wins, 2 colours', 'most']]],
+        ['totalColor', 'TC (3-Way)', [['FEWEST_PAIR', 'Fewest 2', 'Fewest wins, 2 colours', 'least'], ['MOST_PAIR', 'Most 2', 'Most wins, 2 colours', 'most'], LEARN]],
         ['totalColor1', 'Winning Color', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last']]],
     ].map(([market, name, rules]) => ({ market, name, rules: rules.map(([rule, short, long, tone]) => ({ rule, short, long, tone })) }));
     // A game with nothing saved plays every logic.
     const ticked = (saved, market, rule) => !Array.isArray(saved?.[market]) || saved[market].includes(rule);
+    // Ticks saved before Learning was added (4.2): a game with all its logics ticked has Learning ticked too.
+    const upgrade = (saved, version) => Number(version) >= 2 || !saved ? saved : Object.fromEntries(Object.entries(saved).filter(([market, list]) => {
+        const game = GAMES.find(g => g.market === market);
+        return !game || !Array.isArray(list) || !game.rules.every(r => r.rule === 'LEARNED' || list.includes(r.rule));
+    }));
     const limits = filter => GAMES.some(g => Array.isArray(filter?.[g.market]) && g.rules.some(r => !filter[g.market].includes(r.rule)));
     // Playing one chosen logic every draw instead of the live prediction. Bet49 can also play
     // Fast's 4 numbers as 4 single bets. Kept the same as logic-tracker.js on the server.
@@ -25,7 +31,7 @@
         return Object.fromEntries(GAMES.map(g => [g.market, saved[g.market]]).filter(([market, rule]) => playable(market).some(r => r.rule === rule)));
     }
     const samePlays = (a, b) => GAMES.every(g => (a?.[g.market] || '') === (b?.[g.market] || ''));
-    const api = { GAMES, ticked, limits, playable, plays, samePlays };
+    const api = { GAMES, ticked, upgrade, limits, playable, plays, samePlays };
     root.Balls49Logics = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
