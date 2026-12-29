@@ -2,14 +2,14 @@ import React from 'react';
 import { COLORS, NAMES } from '../color-lead.js';
 import { GROUPS, nowCards, pairCards, summary } from '../color-next.js';
 
-const pct = (n, of) => of ? `${Math.round(n / of * 100)}%` : '--';
+const pct = (n, of) => of ? `${(n / of * 100).toFixed(1)}%` : '--';
 const VERDICT = { luck: 'Same as luck', above: 'Above luck', below: 'Below luck', learning: 'Still learning' };
 
 function Pair({ pair }) {
   return <li className="cn-pair"><h4><i className={`is-${pair.a}`} /><i className={`is-${pair.b}`} />{pair.title}</h4>
     {pair.times ? <><p>This happened {pair.times.toLocaleString()} {pair.times === 1 ? 'time' : 'times'}{pair.parts[0].verdict === 'learning' && <b>, too few to trust yet</b>}. In the draw after, 2+ came out for:</p>
       <dl>{pair.parts.map(p => <div key={p.id}><dt>{p.id === 'both' ? <><i className={`is-${pair.a}`} /><i className={`is-${pair.b}`} /></> : p.id === 'none' ? <i className="is-none" /> : <i className={`is-${pair[p.id]}`} />}{p.label}</dt>
-        <dd>{pct(p.count, pair.times)}<small>luck {Math.round(p.luck * 100)}%</small></dd></div>)}</dl></> : <p>Not seen before. It will be recorded after the next draw.</p>}</li>;
+        <dd>{pct(p.count, pair.times)}<small>luck {pct(p.luck, 1)}</small></dd></div>)}</dl></> : <p>Not seen before. It will be recorded after the next draw.</p>}</li>;
 }
 
 // What each colour did in the draw after, learned from every finished draw.
@@ -25,7 +25,7 @@ export default function ColorNext({ next }) {
         <strong>{pct(c.came, c.times)}</strong>
         <p>{c.times ? <>After that, 2+ {NAMES[c.color].toLowerCase()} came out in the next draw {c.came.toLocaleString()} of {c.times.toLocaleString()} times.</> : 'Not seen before. It will be recorded after the next draw.'}</p>
         <span className="pg-track" aria-hidden="true"><i className={`is-${c.color}`} style={{ width: pct(c.came, c.times || 1) }} /><b style={{ left: pct(luck, 1) }} /></span>
-        <small>{VERDICT[c.verdict]} ({Math.round(luck * 100)}%)</small></div></li>)}</ul>
+        <small>{VERDICT[c.verdict]} ({pct(luck, 1)})</small></div></li>)}</ul>
     {pairs.length > 0 && <ul className="cn-pairs">{pairs.map(p => <Pair key={p.kind + p.a + p.b} pair={p} />)}</ul>}
     <p className="cn-sum">{summary(next)}</p>
     <details><summary>See the full record</summary>

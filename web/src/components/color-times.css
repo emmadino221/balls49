@@ -26,6 +26,9 @@
   .ct-head .cp-switch { display: flex; width: 100%; } .ct-head .cp-switch button { flex: 1; padding: 0 8px; }
   .site .ct-lead { font-size: 18px; }
   .ct-ball { width: 52px; height: 52px; font-size: 20px; }
+  /* +1 goes under the percentage; its room is always kept, so the rows do not jump. */
+  .ct-counts td small { min-height: 46px; }
+  .ct-counts td small b { display: block; width: max-content; margin: 3px auto 0; }
   .ct-dots i { width: 7px; height: 7px; } .ct-dots { gap: 3px; }
 }
 .site .ct-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: none; margin: 0; color: var(--text-secondary); font-size: 15px; }

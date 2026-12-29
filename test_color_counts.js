@@ -53,3 +53,13 @@ test('page: a draw adds to every level it reaches; leaders and ties', async () =
     assert.equal(leadText(countRows(of(draw(1, RED5)))[0], 1), 'Red is leading: 2 or more balls in 1 of 1 draws.');
     assert.equal(leadText({ values: {}, lead: [] }, 1), 'No color is leading yet.');
 });
+
+test('two red, two blue and two green add 1 to all three at 2+, and every share moves with the draw', async () => {
+    const { countRows, hitsOf, share } = await web();
+    const balls = [1, 4, 2, 5, 3, 6], day = Array.from({ length: 1579 }, (_, i) => [i + 1, i % 3 ? balls : [1, 4, 7, 10, 13, 16]]);
+    const before = counts.tally(day), now = counts.tally([[9999, balls], ...day]);
+    assert.deepEqual([...hitsOf(balls)], ['red-2', 'blue-2', 'green-2']);
+    for (const c of ['red', 'blue', 'green']) assert.equal(countRows(now)[0].values[c], countRows(before)[0].values[c] + 1);
+    assert.notEqual(share(countRows(now)[0].values.blue, now.draws), share(countRows(before)[0].values.blue, before.draws));
+    assert.deepEqual([share(1026, 1579), share(64, 100), share(0, 0)], ['64.98%', '64%', '--']);
+});
