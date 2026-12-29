@@ -32,6 +32,7 @@ const liveLogic = require('./live-logic');
 const warningPause = require('./warning-pause');
 const { overlayPicks } = require('./overlay-picks');
 const { createTimeHistory } = require('./time-history');
+const colorCounts = require('./color-counts');
 const { createLossReview, worstByRule } = require('./loss-review');
 const { createTradeJournal } = require('./trade-journal');
 const { luckChances } = require('./luck-baseline');
@@ -344,7 +345,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -1241,6 +1242,12 @@ function getDailyHistoryResetAt() {
     return Number(getSiteSettingStatement.get('daily_history_reset_at')?.setting_value) || 0;
 }
 
+let colorCountsCache = { at: 0, body: null };
+// The draws from before midnight that the "last 100 draws" colour counts still need.
+function keptColorDraws() {
+    try { return JSON.parse(getSiteSettingStatement.get('color_draws_kept')?.setting_value || '[]'); } catch { return []; }
+}
+
 function applyDailyHistoryReset(resetAt) {
     if (!SITE_PUBLIC_MODE) {
         dailyStreakArchive.recordMany(predictionLog);
@@ -1277,6 +1284,7 @@ function applyDailyHistoryReset(resetAt) {
     siteDb.exec('BEGIN IMMEDIATE');
     try {
         siteDb.exec('DELETE FROM public_prediction_history; DELETE FROM public_prediction_feed;');
+        setSiteSettingStatement.run('color_draws_kept', JSON.stringify(colorCounts.keep(predictionLog, keptColorDraws())));
         setSiteSettingStatement.run('daily_history_reset_at', String(resetAt));
         setSiteSettingStatement.run('daily_reset_checked_boundary', String(resetAt));
         setSiteSettingStatement.run('daily_reset_pending', '0');
@@ -5467,6 +5475,13 @@ async function handleHttpRequest(req, res) {
 
     if (parsedUrl.pathname === '/public-loss-review' && req.method === 'GET') {
         return sendJson(res, 200, lossReview.read({ days: parsedUrl.searchParams.get('days'), since: parsedUrl.searchParams.get('since'), fromDraw: parsedUrl.searchParams.get('fromDraw') }));
+    }
+
+    // How many balls of each colour came out per draw: the last 100 draws, and today. Finished draws only.
+    if (parsedUrl.pathname === '/public-color-counts' && req.method === 'GET') {
+        // Open pages ask every few seconds, so one answer is used for two seconds.
+        if (Date.now() - colorCountsCache.at > 2000) colorCountsCache = { at: Date.now(), body: colorCounts.read(predictionLog, keptColorDraws()) };
+        return sendJson(res, 200, colorCountsCache.body);
     }
 
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {

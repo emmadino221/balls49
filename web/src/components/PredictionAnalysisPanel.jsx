@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth.js';
 import { Ring } from './Ring.jsx';
 import MarketForm from './MarketForm.jsx';
+import ColorTimes from './ColorTimes.jsx';
 
 // How often luck alone supports one picked number: 6 of 49 come out in a draw.
 const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
@@ -9,7 +10,7 @@ const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(val
 
 export default function PredictionAnalysisPanel({ market, name, luck, drawId, hasAccess, signedIn }) {
   // Results of finished draws are public, so everyone sees that part.
-  const form = <MarketForm market={market} name={name} luck={luck} drawId={drawId} />;
+  const form = <>{market === 'rainbow' && <ColorTimes />}<MarketForm market={market} name={name} luck={luck} drawId={drawId} /></>;
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(Date.now());

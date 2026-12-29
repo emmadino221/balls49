@@ -1,0 +1,48 @@
+/* Rainbow analysis tab: colour counts. Ball colours come from .pg. */
+.ct { display: grid; gap: 20px; min-width: 0; }
+.ct-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; }
+.ct-head .pi-title { flex: 1 1 320px; }
+.site .ct-lead { display: flex; align-items: center; gap: 10px; max-width: none; margin: 0; color: var(--ink); font-size: 20px; font-weight: 700; line-height: 1.35; }
+.ct-lead i { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; }
+.ct-lead i + i { margin-left: -14px; box-shadow: 0 0 0 2px var(--surface); }
+.ct table { width: 100%; max-width: 760px; border-collapse: collapse; table-layout: fixed; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ct thead th { padding: 0 4px 10px; color: var(--text-secondary); font-size: 15px; font-weight: 600; text-align: center; }
+.ct thead th:first-child, .ct tbody th { text-align: left; }
+.ct tbody :is(th, td) { padding: 14px 4px; border-top: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.ct :is(thead th:first-child, tbody th) { padding-left: 0; text-align: left; }
+.ct tbody th strong { display: block; font-size: 18px; }
+.ct-dots { display: flex; gap: 4px; margin-top: 7px; }
+.ct-dots i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.ct-dots i.is-on { background: var(--ink); box-shadow: none; }
+.ct-ball { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; color: #fff; font-size: 23px; font-weight: 800; }
+.ct-ball.is-red { background: var(--pg-red); } .ct-ball.is-blue { background: var(--pg-blue); } .ct-ball.is-green { background: var(--pg-green); }
+.ct-ball.is-zero { opacity: .45; }
+.ct-ball.is-lead { box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px #ffd23f; }
+.ct td small { display: block; margin-top: 10px; color: var(--text-secondary); font-size: 14px; }
+.site .ct-foot { max-width: 75ch; margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.55; }
+.ct-ring { display: inline-block; width: 15px; height: 15px; margin-right: 8px; border: 4px solid #ffd23f; border-radius: 50%; vertical-align: -2px; }
+@media (max-width: 600px) {
+  .ct-head .cp-switch { display: flex; width: 100%; } .ct-head .cp-switch button { flex: 1; padding: 0 8px; }
+  .site .ct-lead { font-size: 18px; }
+  .ct-ball { width: 52px; height: 52px; font-size: 20px; }
+  .ct-dots i { width: 7px; height: 7px; } .ct-dots { gap: 3px; }
+}
+.site .ct-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: none; margin: 0; color: var(--text-secondary); font-size: 15px; }
+.ct-last strong { color: var(--ink); }
+.ct-last > span { display: inline-flex; gap: 5px; }
+.ct-last b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: 14px; }
+.ct-last .is-red { background: var(--pg-red); } .ct-last .is-blue { background: var(--pg-blue); } .ct-last .is-green { background: var(--pg-green); }
+.ct-last .is-yellow { color: #1d1a05; background: var(--pg-yellow); }
+
+/* A count that just went up: the ball jumps, a gold line spreads from it, and a label shows the change. */
+.ct-ball { position: relative; }
+.ct-pop { position: absolute; z-index: 2; bottom: calc(100% - 1px); left: 50%; padding: 4px 9px; border-radius: 6px; color: #1d1a05; background: #ffd23f; box-shadow: 0 3px 10px rgba(0, 0, 0, .28); font-size: 13px; font-weight: 800; line-height: 1.3; white-space: nowrap; transform: translateX(-50%); }
+.ct-pop::after { content: ''; position: absolute; top: 100%; left: 50%; border: 5px solid transparent; border-top-color: #ffd23f; border-bottom: 0; transform: translateX(-50%); }
+@media (prefers-reduced-motion: no-preference) {
+  .ct-ball.is-up { animation: ct-jump .6s cubic-bezier(.3, 1.6, .5, 1); }
+  .ct-ball.is-up::after { content: ''; position: absolute; inset: 0; border: 3px solid #ffd23f; border-radius: 50%; opacity: 0; pointer-events: none; animation: ct-line 1.1s ease-out 2; }
+  .ct-pop { animation: ct-pop 5s ease both; }
+}
+@keyframes ct-jump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes ct-line { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes ct-pop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.6); } 8% { opacity: 1; transform: translate(-50%, -4px) scale(1.08); } 14%, 88% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
