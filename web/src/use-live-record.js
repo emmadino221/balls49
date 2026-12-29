@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
+import { apiRequest } from './auth.js';
+
+const drawOf = body => body?.latest?.drawId;
+
+// Asks a public record every few seconds while the page is open, so each draw shows soon after it finishes.
+// before: the record as it was before a new draw, for a few seconds after it changes.
+export function useLiveRecord(url) {
+  const [data, setData] = useState(null), [failed, setFailed] = useState(false);
+  const [before, setBefore] = useState(null), last = useRef(null);
+  useEffect(() => {
+    let stopped = false, request, timer, calm;
+    async function load() {
+      window.clearTimeout(timer);
+      request?.abort();
+      if (document.hidden || stopped) return;
+      const mine = request = new AbortController();
+      // A request that hangs is given up, so it can never stop the counting.
+      const late = window.setTimeout(() => mine.abort(), 8000);
+      try {
+        const response = await fetch(url, { cache: 'no-store', signal: mine.signal });
+        if (!response.ok) throw new Error('unavailable');
+        const body = await response.json();
+        if (stopped || mine !== request) return;
+        if (last.current && drawOf(body) !== drawOf(last.current)) {
+          setBefore(last.current);
+          window.clearTimeout(calm);
+          calm = window.setTimeout(() => setBefore(null), 7000);
+        }
+        last.current = body;
+        setData(body); setFailed(false);
+      } catch { if (stopped || mine !== request) return; setFailed(true); } finally { window.clearTimeout(late); }
+      timer = window.setTimeout(load, 4000);
+    }
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => { stopped = true; request?.abort(); window.clearTimeout(timer); window.clearTimeout(calm); document.removeEventListener('visibilitychange', load); };
+  }, [url]);
+  return { data, failed, before };
+}
+
+// The practice pick for the draw after `latest`, for members with this market in their plan.
+export function usePracticePick(market, member, latest) {
+  const [pick, setPick] = useState(null);
+  useEffect(() => {
+    if (!member || !latest) return undefined;
+    let active = true;
+    apiRequest(`/account/analysis?market=${market}`).then(body => { if (active) setPick(body.practicePick || null); }).catch(() => { if (active) setPick(null); });
+    return () => { active = false; };
+  }, [market, member, latest]);
+  return pick && Number(pick.drawId) > Number(latest) ? pick : null;
+}

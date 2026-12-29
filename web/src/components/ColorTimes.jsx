@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ballColor } from '../prediction-graphs.js';
 import { COLORS, NAMES, countRows, hitsOf, leadText, popText } from '../color-lead.js';
-import { apiRequest } from '../auth.js';
+import { useLiveRecord, usePracticePick } from '../use-live-record.js';
 import ColorNext from './ColorNext.jsx';
 import ColorPractice from './ColorPractice.jsx';
 import './color-times.css';
@@ -12,49 +12,14 @@ const pct = (n, of) => `${Math.round(n / of * 100)}%`;
 // Rainbow: how many times each colour comes out in one draw, for the last 100 draws and for today.
 // member: signed in with Rainbow in the plan, so the practice pick for the next draw is shown.
 export default function ColorTimes({ member = false }) {
-  const [data, setData] = useState(null), [failed, setFailed] = useState(false), [period, setPeriod] = useState('today');
-  const [before, setBefore] = useState(null), last = useRef(null);   // the counts before a new draw, while its pop-ups show
-  useEffect(() => {
-    // Asks every few seconds while the page is open, so each draw is counted soon after it finishes.
-    let stopped = false, request, timer, calm;
-    async function load() {
-      window.clearTimeout(timer);
-      request?.abort();
-      if (document.hidden || stopped) return;
-      const mine = request = new AbortController();
-      // A request that hangs is given up, so it can never stop the counting.
-      const late = window.setTimeout(() => mine.abort(), 8000);
-      try {
-        const response = await fetch('/api/public-color-counts', { cache: 'no-store', signal: mine.signal });
-        if (!response.ok) throw new Error('unavailable');
-        const body = await response.json();
-        if (stopped || mine !== request) return;
-        if (last.current && body.latest?.drawId !== last.current.latest?.drawId) {
-          setBefore(last.current);
-          window.clearTimeout(calm);
-          calm = window.setTimeout(() => setBefore(null), 7000);
-        }
-        last.current = body;
-        setData(body); setFailed(false);
-      } catch { if (stopped || mine !== request) return; setFailed(true); } finally { window.clearTimeout(late); }
-      timer = window.setTimeout(load, 4000);
-    }
-    load();
-    document.addEventListener('visibilitychange', load);
-    return () => { stopped = true; request?.abort(); window.clearTimeout(timer); window.clearTimeout(calm); document.removeEventListener('visibilitychange', load); };
-  }, []);
-
-  const latest = data?.latest?.drawId, [pick, setPick] = useState(null);
-  useEffect(() => {
-    if (!member || !latest) return undefined;
-    let active = true;
-    apiRequest('/account/analysis?market=rainbow').then(body => { if (active) setPick(body.practicePick || null); }).catch(() => { if (active) setPick(null); });
-    return () => { active = false; };
-  }, [member, latest]);
-
+  const { data, failed, before } = useLiveRecord('/api/public-color-counts'), [period, setPeriod] = useState('today');   // before: the counts before a new draw, while its pop-ups show
+  const pick = usePracticePick('rainbow', member, data?.latest?.drawId);
   const now = data?.[period], draws = now?.draws || 0, rows = draws ? countRows(now) : [], hits = data?.latest ? hitsOf(data.latest.balls) : null, top = rows[0];   // 2+ is what wins Rainbow, so it names the leader
   return <div className="ct pg">
-    <ColorPractice practice={data?.practice} member={member} pick={pick && Number(pick.drawId) > Number(latest) ? pick : null} />
+    <ColorPractice practice={data?.practice} member={member} market="Rainbow"
+      intro="The record picks one color for the next draw, and we note whether it won, for the last 30 days. It is a test: our live Rainbow prediction does not use it."
+      pick={pick && <><span className={`ct-ball is-${pick.color}`} aria-hidden="true" /><div><h4>{NAMES[pick.color]}</h4><p>Practice pick for draw #{pick.drawId}. Wins when 2 or more balls are {NAMES[pick.color].toLowerCase()}.</p></div></>}
+      describe={p => NAMES[p.color]} />
     <ColorNext next={data?.next} />
     <section className="ct-counts" aria-labelledby="ct-title">
     <div className="ct-head"><div className="pi-title"><h3 id="ct-title">How many times each color comes out</h3>

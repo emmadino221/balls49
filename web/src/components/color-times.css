@@ -82,3 +82,11 @@
 .pr-top .pi-facts { padding-top: 0; border-top: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 @media (max-width: 800px) { .pr-top { grid-template-columns: minmax(0, 1fr); } }
 .cp-practice .pg-key { margin-top: 10px; }
+
+/* Total Color 3-way: a draw no color wins is black, with an outline so it shows on a dark page too. */
+.pg .is-black:is(.ct-ball, i) { background: #23272b; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.pr-pick:has(.pr-three) { flex-direction: column; align-items: flex-start; gap: 12px; }
+.pr-three { display: flex; gap: 10px; }
+.site .pr-three + div h4 { font-size: 21px; }
+.cn-after { max-width: 480px; }
+.cn details .cn-pairs + table { margin-top: 28px; }

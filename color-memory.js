@@ -2,6 +2,7 @@
 // What each colour did in the draw after: the record behind "What happened next" on the Rainbow pages. It keeps
 // how many red, blue and green balls every draw had, through midnight and restarts, and counts again after each draw.
 const { COLORS, finished } = require('./color-counts');
+const total = require('./total-color-memory');
 const PAIRS = [['red', 'blue'], ['red', 'green'], ['blue', 'green']];
 const DAYS = 30, MOST = 53000;   // about 30 days of draws
 const READY = 300;     // draws to learn from before the first practice pick
@@ -68,24 +69,58 @@ function score(picks) {
     return { played: picks.length, won, losingNow: run, longestLosing: longest };
 }
 
+// What learns from the saved draws, each with its own practice picks: Rainbow picks one colour, Total Color 3-way
+// leaves out one of the four results. won: did the pick win this draw; luck: the chance a random pick like it has.
+const GAMES = {
+    rainbow: { table: 'color_practice', create: createLearner, won: (row, color) => row[color] >= 2, luck: () => LUCK.one },
+    totalColor: { table: 'total_color_practice', create: () => total.createTotalLearner(DAYS), won: (row, left) => total.outcomeOf(row) !== left, luck: total.luckOf }
+};
+
 function createColorMemory(db) {
-    db.exec(`CREATE TABLE IF NOT EXISTS color_draws (draw_id INTEGER PRIMARY KEY, day TEXT, red INTEGER NOT NULL, blue INTEGER NOT NULL, green INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS color_practice (draw_id INTEGER PRIMARY KEY, color TEXT NOT NULL, chance REAL NOT NULL, looked_back INTEGER NOT NULL, made_at INTEGER NOT NULL, outcome TEXT)`);
+    db.exec('CREATE TABLE IF NOT EXISTS color_draws (draw_id INTEGER PRIMARY KEY, day TEXT, red INTEGER NOT NULL, blue INTEGER NOT NULL, green INTEGER NOT NULL)');
     const find = db.prepare('SELECT day, red, blue, green FROM color_draws WHERE draw_id = ?');
     const save = db.prepare('INSERT INTO color_draws(draw_id, day, red, blue, green) VALUES (?, ?, ?, ?, ?) ON CONFLICT(draw_id) DO UPDATE SET day = excluded.day, red = excluded.red, blue = excluded.blue, green = excluded.green');
     const list = db.prepare('SELECT draw_id AS id, day, red, blue, green FROM color_draws ORDER BY draw_id DESC LIMIT ?');
     const prune = db.prepare('DELETE FROM color_draws WHERE draw_id <= (SELECT MAX(draw_id) FROM color_draws) - ?');
-    const open = db.prepare('SELECT color FROM color_practice WHERE draw_id = ? AND outcome IS NULL');
-    const settle = db.prepare('UPDATE color_practice SET outcome = ? WHERE draw_id = ?');
-    const makePick = db.prepare('INSERT OR IGNORE INTO color_practice(draw_id, color, chance, looked_back, made_at) VALUES (?, ?, ?, ?, ?)');
-    const picks = db.prepare('SELECT draw_id AS drawId, color, outcome FROM color_practice WHERE looked_back = ? AND outcome IS NOT NULL ORDER BY draw_id');
-    const waiting = db.prepare('SELECT draw_id AS drawId, color, chance FROM color_practice WHERE draw_id = ? AND outcome IS NULL');
+    const games = Object.entries(GAMES).map(([id, game]) => {
+        db.exec(`CREATE TABLE IF NOT EXISTS ${game.table} (draw_id INTEGER PRIMARY KEY, color TEXT NOT NULL, chance REAL NOT NULL, looked_back INTEGER NOT NULL, made_at INTEGER NOT NULL, outcome TEXT)`);
+        return { id, ...game,
+            open: db.prepare(`SELECT color FROM ${game.table} WHERE draw_id = ? AND outcome IS NULL`),
+            settle: db.prepare(`UPDATE ${game.table} SET outcome = ? WHERE draw_id = ?`),
+            makePick: db.prepare(`INSERT OR IGNORE INTO ${game.table}(draw_id, color, chance, looked_back, made_at) VALUES (?, ?, ?, ?, ?)`),
+            picks: db.prepare(`SELECT draw_id AS drawId, color, outcome FROM ${game.table} WHERE looked_back = ? AND outcome IS NOT NULL ORDER BY draw_id`),
+            waiting: db.prepare(`SELECT draw_id AS drawId, color, chance FROM ${game.table} WHERE draw_id = ? AND outcome IS NULL`),
+            any: db.prepare(`SELECT 1 FROM ${game.table} LIMIT 1`),
+            prunePicks: db.prepare(`DELETE FROM ${game.table} WHERE draw_id <= (SELECT MAX(draw_id) FROM ${game.table}) - ?`) };
+    });
+    const byId = id => games.find(g => g.id === id);
 
-    const prunePicks = db.prepare('DELETE FROM color_practice WHERE draw_id <= (SELECT MAX(draw_id) FROM color_practice) - ?');
-
-    let learner, added, shown = null;   // shown: the practice record, worked out once per draw
-    function start() { learner = createLearner(); added = 0; for (const row of list.all(MOST).reverse()) learner.add(row); }
-    start();
+    let added;
+    // Settles the pick made for this draw, learns the draw, and picks for the next one. Only the pick after the newest
+    // draw is made before its result is known; the others look back.
+    function step(game, row, newest) {
+        const pick = game.open.get(row.id);
+        if (pick) game.settle.run(game.won(row, pick.color) ? 'W' : 'L', row.id);
+        game.learner.add(row);
+        const next = game.learner.pick();
+        if (next) game.makePick.run(next.drawId, next.color, next.chance, newest ? 0 : 1, Date.now());
+    }
+    function transaction(work) {
+        db.exec('BEGIN IMMEDIATE');
+        try { work(); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+    function start() {
+        added = 0;
+        const rows = list.all(MOST).reverse();
+        for (const game of games) { game.learner = game.create(); game.shown = null; for (const row of rows) game.learner.add(row); }
+        return rows;
+    }
+    // A game added later goes over the draws already saved once, as looking back.
+    const kept = start();
+    for (const game of games) if (kept.length && !game.any.get()) {
+        game.learner = game.create();
+        transaction(() => kept.forEach((row, i) => step(game, row, i === kept.length - 1)));
+    }
 
     function remember(records) {
         const days = new Map(records.map(p => [Number(p?.drawId), /^\d{1,2}-[A-Z]{3}-\d{4}/i.exec(p?.drawDate || '')?.[0].toUpperCase() || null]));
@@ -94,35 +129,30 @@ function createColorMemory(db) {
             return { id, day: days.get(id), red: count(0), blue: count(1), green: count(2) };
         }).filter(row => { const old = find.get(row.id); return !old || ['day', 'red', 'blue', 'green'].some(k => old[k] !== row[k]); });
         if (!rows.length) return;
-        db.exec('BEGIN IMMEDIATE');
         try {
-            const late = rows.some(row => row.id <= learner.lastId());
-            for (const row of rows) save.run(row.id, row.day, row.red, row.blue, row.green);
-            // A draw that arrives out of order changes what came before: learn again from the start. No pick is made late.
-            if (late) start();
-            else rows.forEach((row, i) => {
-                const pick = open.get(row.id);
-                if (pick) settle.run(row[pick.color] >= 2 ? 'W' : 'L', row.id);
-                learner.add(row); added++;
-                const next = learner.pick();
-                // Only the pick after the newest draw is made before its result is known; the others look back.
-                if (next) makePick.run(next.drawId, next.color, next.chance, i < rows.length - 1 ? 1 : 0, Date.now());
+            transaction(() => {
+                const late = rows.some(row => row.id <= games[0].learner.lastId());
+                for (const row of rows) save.run(row.id, row.day, row.red, row.blue, row.green);
+                // A draw that arrives out of order changes what came before: learn again from the start. No pick is made late.
+                if (late) start();
+                else for (const game of games) rows.forEach((row, i) => step(game, row, i === rows.length - 1));
+                prune.run(MOST);
+                for (const game of games) { game.prunePicks.run(MOST); game.shown = null; }
             });
-            prune.run(MOST);
-            prunePicks.run(MOST);
-            shown = null;
-            db.exec('COMMIT');
-        } catch (error) { db.exec('ROLLBACK'); start(); throw error; }
+        } catch (error) { start(); throw error; }
+        added += rows.length;
         if (added > 1800) start();   // about once a day, so draws older than the kept days are forgotten
     }
     // The practice record, and apart from it the pick for the next draw. Never part of the live prediction.
-    function practice() {
-        if (shown) return shown;
-        const real = picks.all(0), back = picks.all(1), { learned } = learner.read();
-        return shown = { next: waiting.get(learner.lastId() + 1) || null,
-            record: { luck: LUCK.one, learned, ready: READY, real: score(real), back: score(back), recent: real.slice(-40) } };
+    function practice(id = 'rainbow') {
+        const game = byId(id);
+        if (game.shown) return game.shown;   // worked out once per draw
+        const real = game.picks.all(0), back = game.picks.all(1), { learned } = game.learner.read();
+        const luck = real.length ? real.reduce((sum, p) => sum + game.luck(p.color), 0) / real.length : game.luck(game.learner.pick()?.color || 'black');   // of the picks really made
+        return game.shown = { next: game.waiting.get(game.learner.lastId() + 1) || null,
+            record: { luck, learned, ready: READY, real: score(real), back: score(back), recent: real.slice(-40) } };
     }
-    return { remember, read: () => learner.read(), practice };
+    return { remember, read: (id = 'rainbow') => byId(id).learner.read(), practice };
 }
 
 module.exports = { createColorMemory, createLearner, learn, score, LUCK, PAIRS };

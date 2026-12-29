@@ -3,6 +3,7 @@ import { apiRequest } from '../auth.js';
 import { Ring } from './Ring.jsx';
 import MarketForm from './MarketForm.jsx';
 import ColorTimes from './ColorTimes.jsx';
+import TotalColorLearning from './TotalColorLearning.jsx';
 
 // How often luck alone supports one picked number: 6 of 49 come out in a draw.
 const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
@@ -10,7 +11,13 @@ const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
 const FORM_ONLY = ['betzeroSingle', 'rainbow'];
 const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(value) ? value[0].toUpperCase() + value.slice(1) : String(value);
 
-export default function PredictionAnalysisPanel({ market, name, luck, drawId, hasAccess, signedIn }) {
+// Total Color 3-way starts with the practice prediction, above everything else.
+export default function PredictionAnalysisPanel(props) {
+  return props.market !== 'totalColor' ? <MarketAnalysis {...props} />
+    : <div className="pi-analysis"><TotalColorLearning member={Boolean(props.signedIn && props.hasAccess)} /><div className="pi-form"><MarketAnalysis {...props} /></div></div>;
+}
+
+function MarketAnalysis({ market, name, luck, drawId, hasAccess, signedIn }) {
   // Results of finished draws are public, so everyone sees that part.
   const form = <>{market === 'rainbow' && <ColorTimes member={Boolean(signedIn && hasAccess)} />}<MarketForm market={market} name={name} luck={luck} drawId={drawId} /></>;
   const [payload, setPayload] = useState(null);

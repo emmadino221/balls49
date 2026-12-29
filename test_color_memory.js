@@ -82,7 +82,9 @@ test('the practice pick follows what it learned, and never looks at the draw it 
 });
 test('bot: only the plan route gives the pick, and the live prediction never reads it', () => {
     const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8').replace(/\r\n/g, '\n');
-    assert.equal(source.split('colorMemory.practice()').length, 3);
+    assert.equal(source.split('colorMemory.practice(').length, 4, 'two public records and the plan route');
+    assert.match(source, /practice: colorMemory\.practice\('totalColor'\)\.record \}/);
+    assert.match(source, /'GET \/public-total-color'/);
     assert.match(source, /practice: colorMemory\.practice\(\)\.record \}/);
     const route = source.slice(source.indexOf("parsedUrl.pathname === '/account/analysis'"), source.indexOf("parsedUrl.pathname === '/public-optimizer'"));
     assert.ok(route.indexOf('status: 403') < 0 && route.indexOf('sendJson(res, 403, { error: \'This market') < route.indexOf('practicePick'));
