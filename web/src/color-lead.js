@@ -21,10 +21,6 @@ export function countRows(period) {
   });
 }
 
-// A share of the draws. Late in the day one draw moves it by a few hundredths, so it has two decimals; of exactly
-// 100 draws it is always a whole number.
-export const share = (n, of) => !of ? '--' : of === 100 ? `${n}%` : `${(n / of * 100).toFixed(2)}%`;
-
 // What one draw adds: 'green-2' and 'green-3' for 3 green balls.
 export function hitsOf(balls) {
   const out = new Set();

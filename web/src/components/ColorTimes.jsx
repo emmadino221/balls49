@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ballColor } from '../prediction-graphs.js';
-import { COLORS, NAMES, countRows, hitsOf, leadText, popText, share } from '../color-lead.js';
+import { COLORS, NAMES, countRows, hitsOf, leadText, popText } from '../color-lead.js';
 import { useLiveRecord, usePracticePick } from '../use-live-record.js';
 import ColorNext from './ColorNext.jsx';
 import ColorPractice from './ColorPractice.jsx';
@@ -22,7 +22,7 @@ export default function ColorTimes({ member = false }) {
     <ColorNext next={data?.next} />
     <section className="ct-counts" aria-labelledby="ct-title">
     <div className="ct-head"><div className="pi-title"><h3 id="ct-title">How many times each color comes out</h3>
-      <p>Six balls come out in every draw. Each ball shows how many draws had that many of the color. A draw with 3 greens adds 1 to green at 2+ and at 3+.</p></div>
+      <p>Six balls come out in every draw. The number in each ball is how many draws had that many of the color, and under it is how many draws there were. A draw with 3 greens adds 1 to green at 2+ and at 3+.</p></div>
       <div className="cp-switch" role="group" aria-label="Which draws to count">{PERIODS.map(([id, name]) => <button type="button" key={id} aria-pressed={period === id} onClick={() => setPeriod(id)}>{name}</button>)}</div></div>
     {!data ? <p role="status">{failed ? 'The color counts are not available right now.' : 'Counting the colors…'}</p>
       : !draws ? <p>No finished draws yet today. The count starts after the first one.</p>
@@ -34,8 +34,8 @@ export default function ColorTimes({ member = false }) {
             <tbody>{rows.map(row => <tr key={row.times}>
               <th scope="row"><strong>{row.times === 6 ? 'All 6' : `${row.times}+`}{row.times < 6 && <span className="sr-only"> balls or more</span>}</strong><span className="ct-dots" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < row.times ? 'is-on' : ''} />)}</span></th>
               {COLORS.map(c => { const lead = row.lead.includes(c) && row.lead.length < 3, hit = hits.has(`${c}-${row.times}`), up = hit && before; return <td key={up ? `${c}-${data.latest.drawId}` : c}>
-                <span className={`ct-ball is-${c}${lead ? ' is-lead' : ''}${row.values[c] ? '' : ' is-zero'}${up ? ' is-up' : ''}`}>{row.values[c]}{up && <span className="ct-pop" aria-hidden="true">{popText(before[period], now, c, row.times)}</span>}</span>
-                <small>{share(row.values[c], draws)}{hit && <b>+1</b>}{lead && <span className="sr-only">, the most</span>}</small></td>; })}</tr>)}</tbody></table>
+                <span className={`ct-ball is-${c}${lead ? ' is-lead' : ''}${row.values[c] ? '' : ' is-zero'}${up ? ' is-up' : ''}`}>{row.values[c].toLocaleString()}{up && <span className="ct-pop" aria-hidden="true">{popText(before[period], now, c, row.times)}</span>}</span>
+                <small>of {draws.toLocaleString()}{hit && <b>+1</b>}{lead && <span className="sr-only">, the most</span>}</small></td>; })}</tr>)}</tbody></table>
           <p className="ct-foot"><span className="ct-ring" aria-hidden="true" />The gold ring marks the color with the most in that row, and +1 marks what the last draw added. {period === 'today' ? `Today has ${draws} finished ${draws === 1 ? 'draw' : 'draws'} so far and starts again at midnight.` : draws < 100 ? `${draws} draws counted so far.` : 'Each new draw goes in and the oldest one goes out.'} Leading now does not make a color more likely in the next draw.</p>
         </>}
     </section>
