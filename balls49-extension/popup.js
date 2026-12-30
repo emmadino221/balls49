@@ -375,7 +375,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     const payload = { 
         stakes, gameSteps, takeProfit, stopLoss, dailyLossLimit, enabledGames: currentGames,
         telegramChatId, flatBetting, sniperSettings, cbMaxLosses,
-        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, tipPause, winFollow, lossFollow, logicFilter, logicFilterV: 3, logicPlay, logicTest, bet49Test, strategyFilters,
+        unifiedMode, bzRbRollover, hiloRollover, cbCooldown, hiloMultiplier, tc1ProfitMode, bet49ProfitMode, accumulatingProfit, tc3Rollover, tc3RolloverTarget, summaryModelMarkets, summaryModelTargets, optimizerGate, optimizerLossPlay, tipFollow, tipPause, winFollow, lossFollow, logicFilter, logicFilterV: 4, logicPlay, logicTest, bet49Test, strategyFilters,
         shadowMode, weightedStaking, followBestLuck, rollover, gapEntry, manualSave: true
     };
 

@@ -6,6 +6,7 @@ import PredictionGraphs from '../components/PredictionGraphs.jsx';
 import ColorTimes from '../components/ColorTimes.jsx';
 import TotalColorLearning from '../components/TotalColorLearning.jsx';
 import BetzeroLearning from '../components/BetzeroLearning.jsx';
+import GameLearning, { LEARNS } from '../components/GameLearning.jsx';
 import PageBand, { GameTabs } from '../components/PageBand.jsx';
 import FloatingTimer from '../components/FloatingTimer.jsx';
 import { useOpenDraw } from '../draw-clock.js';
@@ -99,6 +100,7 @@ export default function AnalysisPage() {
           {market === 'rainbow' && <section className="cp-panel"><ColorTimes member /></section>}
           {market === 'betzero' && <section className="cp-panel"><BetzeroLearning member /></section>}
           {market === 'totalColor' && <section className="cp-panel"><TotalColorLearning member /></section>}
+          {LEARNS.includes(market) && <section className="cp-panel"><GameLearning key={market} market={market} member /></section>}
           {!draws ? !error && <p className="cp-message" role="status">Loading finished draws…</p>
             : <PredictionGraphs rows={rows} market={market} name={name} luck={luck} daily={summary.daily} />}
           <p className="cp-note">Draws are random. A number that came out often, or stayed away, is not more or less likely in the next draw.</p>

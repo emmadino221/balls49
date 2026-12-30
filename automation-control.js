@@ -35,7 +35,7 @@ function settings(s) {
  out.winFollow = winFollow.normalize(s.config.winFollow);
  out.lossFollow = winFollow.normalizeLosses(s.config.lossFollow);
  out.logicPlay = logicPlay.of(s.config);
- out.logicFilter = logicFilter.normalize(s.config.logicFilter); out.logicFilterV = 3;
+ out.logicFilter = logicFilter.normalize(s.config.logicFilter); out.logicFilterV = 4;
  out.accumulatingProfit = accumulatingProfit.normalize(s.config.accumulatingProfit);
  out.rollover = { ...rollover.config(s) };
  return out;

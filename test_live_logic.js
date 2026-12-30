@@ -42,7 +42,7 @@ test('Learning and Highest play only while the owner keeps them: automatic start
     assert.equal(state.markets.rainbow.rule, 'LEARNED');
     ({ state } = step(state, '', {}));
     assert.equal(state.markets.rainbow.rule, rules.DEFAULT.rainbow);
-    for (const m of ['betzero', 'rainbow', 'totalColor']) for (const from of rules.RULES[m]) {
+    for (const m of rules.MARKETS) for (const from of rules.RULES[m]) {
         const tally = Object.fromEntries(rules.RULES[m].map(r => [r, r.startsWith('LEARNED') ? [0, 100] : [90, 100]]));
         assert.doesNotMatch(rules.nextRule(m, from, tally), /^LEARNED/);
         assert.doesNotMatch(rules.nextRule(m, from, {}), /^LEARNED/);

@@ -27,12 +27,12 @@ const COLOURS = ['red', 'blue', 'green'];
 const RULES = {
     // Fast and Slow use the average stay on 1 over the last 2,000 draws (stay-statistics.js).
     betzero: ['COLDEST', 'HOTTEST', 'LAST_DRAW', 'FAST_STAY', 'SLOW_STAY', LEARNED, HIGHEST],
-    betzeroSingle: ['COLDEST', 'HOTTEST', 'LAST_DRAW'],
-    bet49: ['HOTTEST', 'COLDEST', 'LAST_DRAW'],
+    betzeroSingle: ['COLDEST', 'HOTTEST', 'LAST_DRAW', LEARNED],
+    bet49: ['HOTTEST', 'COLDEST', 'LAST_DRAW', LEARNED],
     rainbow: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER', LEARNED],
-    totalColor1: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER'],
+    totalColor1: ['FEWEST_WINS', 'MOST_WINS', 'LAST_WINNER', LEARNED],
     totalColor: ['FEWEST_PAIR', 'MOST_PAIR', LEARNED],
-    hilo: ['MAJORITY', 'MINORITY', 'LAST_SIDE'],
+    hilo: ['MAJORITY', 'MINORITY', 'LAST_SIDE', LEARNED],
 };
 const MARKETS = Object.keys(RULES);
 const DEFAULT = Object.fromEntries(MARKETS.map(m => [m, RULES[m][0]]));

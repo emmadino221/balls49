@@ -351,7 +351,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -5507,6 +5507,14 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice('betzero').record, live: learningIsLive('betzero'), repeat: colorMemory.practice('betzeroRepeat').record, repeatLive: learningIsLive('betzero', learnedPicks.HIGHEST) });
     }
 
+    // The same for BetZero Single, Bet49, Winning Color and High / Low.
+    if (parsedUrl.pathname === '/public-learning' && req.method === 'GET') {
+        const market = parsedUrl.searchParams.get('market');
+        if (!['betzeroSingle', 'bet49', 'totalColor1', 'hilo'].includes(market)) return sendJson(res, 400, { error: 'Unknown market.' });
+        const next = colorMemory.read(market);
+        return sendJson(res, 200, { latest: next.now && { drawId: next.now.drawId }, next, practice: colorMemory.practice(market).record, live: learningIsLive(market) });
+    }
+
     if (parsedUrl.pathname === '/public-history' && req.method === 'GET') {
         const limit = Math.min(1000, Math.max(1, parseInt(parsedUrl.searchParams.get('limit'), 10) || 100));
         const offset = Math.max(0, parseInt(parsedUrl.searchParams.get('offset'), 10) || 0);
@@ -5592,18 +5600,20 @@ async function handleHttpRequest(req, res) {
         }
         const permitted = plan.tier === 'elite' ? [...siteMarkets] : siteMarkets.filter(market => plan.games?.includes(market));
         const requested = parsedUrl.searchParams.get('market');
-        if (requested && !permitted.includes(requested)) return sendJson(res, 403, { error: 'This market is not included in your plan.' });
+        // BetZero Single comes with Bet49. It has no analysis of its own, only the practice pick.
+        const single = requested === 'betzeroSingle';
+        if (requested && !permitted.includes(single ? 'bet49' : requested)) return sendJson(res, 403, { error: 'This market is not included in your plan.' });
         const fresh = publicClock.observedAt && Date.now() - publicClock.observedAt <= POLL_SEC * 3000;
         const seconds = fresh ? Math.max(0, publicClock.timeLeftSeconds - Math.floor((Date.now() - publicClock.observedAt) / 1000)) : null;
         const ready = fresh && seconds > 0 && lastPrediction?.pred
             && String(lastPrediction.drawId) === String(publicClock.drawId);
-        const analysis = ready ? (requested ? [requested] : permitted).map(market =>
+        const analysis = ready && !single ? (requested ? [requested] : permitted).map(market =>
             analyzeMarket(lastPrediction.pred, market, predictionLog, lastPrediction.drawId)) : [];
         return sendJson(res, 200, { tier: plan.tier, games: permitted, analysis,
             drawId: ready ? String(lastPrediction.drawId) : null,
             secondsRemaining: seconds, generatedAt: new Date().toISOString(),
             // The practice pick from the colour record: shown with this market's plan, used by the live prediction only when the owner chooses Learning (or Highest).
-            ...(['rainbow', 'totalColor', 'betzero'].includes(requested) ? { practicePick: colorMemory.practice(requested).next } : {}),
+            ...(requested ? { practicePick: colorMemory.practice(requested).next } : {}),
             ...(requested === 'betzero' ? { repeatPick: colorMemory.practice('betzeroRepeat').next } : {}),
             status: ready ? 'LIVE' : 'WAITING' });
     }

@@ -5,6 +5,7 @@ import MarketForm from './MarketForm.jsx';
 import ColorTimes from './ColorTimes.jsx';
 import TotalColorLearning from './TotalColorLearning.jsx';
 import BetzeroLearning from './BetzeroLearning.jsx';
+import GameLearning from './GameLearning.jsx';
 
 // How often luck alone supports one picked number: 6 of 49 come out in a draw.
 const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
@@ -12,12 +13,12 @@ const USUAL = { betzero: 43 / 49, bet49: 6 / 49 };
 const FORM_ONLY = ['betzeroSingle', 'rainbow'];
 const word = value => value === 'black' ? 'No winning color' : /^[a-z]/.test(value) ? value[0].toUpperCase() + value.slice(1) : String(value);
 
-// BetZero and Total Color 3-way start with the practice prediction, above everything else.
-const LEARNING = { betzero: BetzeroLearning, totalColor: TotalColorLearning };
+// Rainbow has the practice prediction in its color counts. Every other game starts with the practice prediction, above everything else.
+const LEARNING = { betzero: BetzeroLearning, totalColor: TotalColorLearning, betzeroSingle: GameLearning, bet49: GameLearning, totalColor1: GameLearning, hilo: GameLearning };
 export default function PredictionAnalysisPanel(props) {
   const Learning = LEARNING[props.market];
   return !Learning ? <MarketAnalysis {...props} />
-    : <div className="pi-analysis"><Learning member={Boolean(props.signedIn && props.hasAccess)} /><div className="pi-form"><MarketAnalysis {...props} /></div></div>;
+    : <div className="pi-analysis"><Learning key={props.market} market={props.market} member={Boolean(props.signedIn && props.hasAccess)} /><div className="pi-form"><MarketAnalysis {...props} /></div></div>;
 }
 
 function MarketAnalysis({ market, name, luck, drawId, hasAccess, signedIn }) {

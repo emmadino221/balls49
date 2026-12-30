@@ -6,14 +6,14 @@ const WORDS = { learning: 'Too few picks to compare with luck yet.', luck: 'So f
 
 // A prediction made from the record, to see whether the record is worth anything. The live prediction uses it only when the owner chooses Learning (Highest for BetZero's second one).
 // pick: how the pick for the next draw is shown; describe: a finished pick in words.
-export default function ColorPractice({ practice, pick, member, market, live, intro, describe, title = 'Practice prediction', id = 'pr-title' }) {
+export default function ColorPractice({ practice, pick, member, market, live, intro, describe, plan = market, title = 'Practice prediction', id = 'pr-title' }) {
   if (!practice) return null;
   const { real, back, recent, luck } = practice;
   return <section className="cn cp-practice" aria-labelledby={id}>
     <div className="pi-title"><h3 id={id}>{title}</h3>
       <p>{intro} {live ? `Our live ${market} prediction uses this pick now.` : `It is a test: our live ${market} prediction does not use it.`}</p></div>
     <div className="pr-top">
-      <div className="pr-pick">{!member ? <p>The practice pick for the next draw is shown to members with {market} in their plan.</p>
+      <div className="pr-pick">{!member ? <p>The practice pick for the next draw is shown to members with {plan} in their plan.</p>
         : practice.learned < practice.ready ? <p>It makes its first pick after {practice.ready} draws. It has learned from {practice.learned} so far.</p>
           : pick || <p>Waiting for the next practice pick.</p>}</div>
       <dl className="pi-facts"><div><dt>Won</dt><dd className="cp-win">{real.won.toLocaleString()}</dd></div><div><dt>Lost</dt><dd className="cp-loss">{(real.played - real.won).toLocaleString()}</dd></div>

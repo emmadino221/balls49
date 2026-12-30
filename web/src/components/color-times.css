@@ -95,11 +95,11 @@
 .cn details .cn-pairs + table { margin-top: 28px; }
 
 /* BetZero: four numbers, what each number did next, and today's counts. */
-.site .bz .ball-number { display: grid; place-items: center; flex: 0 0 auto; width: 46px; height: 46px; margin: 0; border-radius: 50%; font-size: 18px; font-weight: 800; }
+.site.site .bz .ball-number.ball-number { display: grid; place-items: center; flex: 0 0 auto; width: 46px; height: 46px; margin: 0; border-radius: 50%; font-size: 18px; font-weight: 800; }
 .pr-pick:has(.bz-four) { flex-direction: column; align-items: flex-start; gap: 14px; }
 .bz-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 340px; }
 .bz-four li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; }
-.site .bz-four .ball-number { width: 56px; height: 56px; font-size: 22px; }
+.site.site .bz .bz-four .ball-number.ball-number { width: 56px; height: 56px; font-size: 22px; }
 .bz :is(.bz-four, .bz-all, .bz-board) strong { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
 .site .bz-four + div h4 { font-size: 18px; }
 .bz-last strong { margin-top: 0; font-size: 28px; }
@@ -113,4 +113,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .bz-board .is-up .ball-number { animation: ct-jump .6s cubic-bezier(.3, 1.6, .5, 1) 2; }
 }
-@media (max-width: 600px) { .site .bz-board .ball-number { width: 38px; height: 38px; font-size: 16px; } }
+@media (max-width: 600px) { .site.site .bz .bz-board .ball-number.ball-number { width: 38px; height: 38px; font-size: 16px; } }
+
+/* Winning Color, High / Low, BetZero Single and Bet49. */
+.pg .is-gold:is(.ct-ball, i) { color: #1d1a05; background: #ffd23f; }
+.pr-pick .ct-ball { font-size: 26px; }
+.site.site .bz .pr-one .ball-number.ball-number { width: 72px; height: 72px; font-size: 28px; }
+.pr-one { align-self: start; }

@@ -38,6 +38,14 @@ test('4.2 does not know Highest: all its logics ticked, Learning included, still
         assert.deepEqual(read(old, 3), old, '4.3 left Highest out on purpose');
     }
 });
+test('4.3 knows Learning only for BetZero, Rainbow and Total Color: the other games fully ticked still play every logic', () => {
+    const without = m => rules.RULES[m].filter(r => r !== 'LEARNED');
+    const old = { bet49: without('bet49'), hilo: without('hilo'), totalColor1: without('totalColor1'), rainbow: without('rainbow') };
+    for (const read of [logic.fromExtension, extension.upgrade]) {
+        assert.deepEqual(read(old, 3), { rainbow: old.rainbow }, 'Rainbow left Learning out on purpose');
+        assert.deepEqual(read(old, 4), old);
+    }
+});
 test('the waiting message names the logics', () => assert.equal(logic.describe({ betzero: ['COLDEST', 'LAST_DRAW'] }, 'u4', pred('HOTTEST')), 'now Hot, you ticked Cold or Repeat'));
 test('the extension lists exactly the logics the bot uses', () => {
     assert.deepEqual(extension.GAMES.map(g => g.market).sort(), [...logic.MARKETS].sort());

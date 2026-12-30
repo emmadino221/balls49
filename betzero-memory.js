@@ -1,7 +1,7 @@
 'use strict';
 // BetZero wins when none of its four numbers come out. This learns, one draw at a time, what every number did in the
 // draw after it came out (+1), after it stayed away, and after each other number came out, and which four are least
-// likely to come out next.
+// likely to come out next. BetZero Single uses it for the one least likely number, and Bet49 for the most likely one.
 const NUMBERS = Array.from({ length: 49 }, (_, i) => i + 1), PICKS = 4;
 const LUCK = 6 / 49;                                              // one number coming out
 const WIN = (45 * 44 * 43 * 42 * 41 * 40) / (49 * 48 * 47 * 46 * 45 * 44);   // none of four coming out
@@ -33,19 +33,29 @@ function createBetzeroLearner(days) {
     }
     // How often n came out in the draw after the numbers of the last draw, other than itself.
     const followed = n => last.balls.reduce(([came, times], a) => a === n ? [came, times] : [came + after[a - 1][n], times + again[a - 1][1]], [0, 0]);
-    // Practice pick: the four numbers least likely to come out next. A record counts little until it has been seen
+    // Every number's chance to come out next, the least likely first. A record counts little until it has been seen
     // often, so a few lucky draws do not decide.
-    function pick() {
-        if (!last || learned < READY) return null;
+    function chances() {
         const push = ([came, times]) => (came + STEADY * LUCK) / (times + STEADY) / LUCK;
-        const chance = NUMBERS.map(n => {
+        return NUMBERS.map(n => {
             let c = LUCK * (out[n] === 0 ? push(again[n - 1]) : out[n] > 0 ? push(away[awayGroup(out[n])]) : 1);
             for (const a of last.balls) if (a !== n) c *= push([after[a - 1][n], again[a - 1][1]]);
             return { n, c: Math.min(c, .9) };
-        }).sort((a, b) => a.c - b.c || a.n - b.n).slice(0, PICKS);
+        }).sort((a, b) => a.c - b.c || a.n - b.n);
+    }
+    // Practice pick: the four numbers least likely to come out next.
+    function pick() {
+        if (!last || learned < READY) return null;
+        const chance = chances().slice(0, PICKS);
         return { drawId: last.id + 1, color: chance.map(x => x.n).sort((a, b) => a - b).join(','),
             chance: chance.reduce((all, x) => all * (1 - x.c) / (1 - LUCK), WIN) };
     }
+    // One number: the least likely to come out (BetZero Single), or the most likely (Bet49).
+    const one = most => () => {
+        if (!last || learned < READY) return null;
+        const found = chances().at(most ? -1 : 0);
+        return { drawId: last.id + 1, color: String(found.n), chance: most ? found.c : 1 - found.c };
+    };
     // The second practice pick: of the six numbers that just came out, the four that came out again most often, as the
     // page shows them. Level ones: the one seen more often, then the lower number.
     const share = n => again[n - 1][1] ? again[n - 1][0] / again[n - 1][1] : 0;
@@ -61,7 +71,7 @@ function createBetzeroLearner(days) {
     const why = picked => numbersOf(picked).map(n => ({ number: n, out: out[n], followed: followed(n) }));
     const read = () => ({ learned, days, luck: { one: LUCK, win: WIN }, away, again, today: today && { draws: today.draws, counts: [...today.counts] },
         now: last && { drawId: String(last.id), balls: [...last.balls], out: out.slice(1) } });
-    return { add, pick, why, repeat, whyRepeat, read, lastId: () => last?.id ?? 0 };
+    return { add, pick, least: one(false), most: one(true), why, repeat, whyRepeat, read, lastId: () => last?.id ?? 0 };
 }
 
 module.exports = { createBetzeroLearner, awayGroup, won, AWAY, LUCK, WIN, READY };

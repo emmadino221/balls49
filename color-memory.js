@@ -71,14 +71,21 @@ function score(picks) {
 }
 
 // What learns from the saved draws, each with its own practice picks: Rainbow picks one colour, Total Color 3-way
-// leaves out one of the four results, BetZero picks four numbers. won: did the pick win this draw; luck: the chance a random pick like it has.
+// leaves out one of the four results, BetZero picks four numbers, BetZero Single and Bet49 one number, Winning Color one
+// colour and High / Low a side. won: did the pick win this draw; luck: the chance a random pick like it has.
 const GAMES = {
     rainbow: { table: 'color_practice', create: createLearner, won: (row, color) => row[color] >= 2, luck: () => LUCK.one },
     totalColor: { table: 'total_color_practice', create: () => total.createTotalLearner(DAYS), won: (row, left) => total.outcomeOf(row) !== left, luck: total.luckOf },
     betzero: { table: 'betzero_practice', create: () => betzero.createBetzeroLearner(DAYS), won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN },
     // BetZero again: the four highest percentages of the last draw's six numbers. As a logic it is "Highest".
     betzeroRepeat: { table: 'betzero_repeat_practice', create: () => { const l = betzero.createBetzeroLearner(DAYS); return { ...l, pick: l.repeat, why: l.whyRepeat }; },
-        won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN }
+        won: (row, numbers) => betzero.won(row.balls, numbers), luck: () => betzero.WIN },
+    betzeroSingle: { table: 'betzero_single_practice', create: () => { const l = betzero.createBetzeroLearner(DAYS); return { ...l, pick: l.least }; },
+        won: (row, number) => betzero.won(row.balls, number), luck: () => 1 - betzero.LUCK },
+    bet49: { table: 'bet49_practice', create: () => { const l = betzero.createBetzeroLearner(DAYS); return { ...l, pick: l.most }; },
+        won: (row, number) => !betzero.won(row.balls, number), luck: () => betzero.LUCK },
+    totalColor1: { table: 'winning_color_practice', create: () => total.createWinnerLearner(DAYS), won: (row, color) => total.outcomeOf(row) === color, luck: () => total.LUCK.red },
+    hilo: { table: 'high_low_practice', create: () => total.createSideLearner(DAYS), won: (row, side) => total.sideOf(row) === side, luck: () => total.SIDE_LUCK.HIGH }
 };
 
 function createColorMemory(db) {

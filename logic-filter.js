@@ -22,13 +22,14 @@ function normalize(value) {
     return out;
 }
 
-// An older extension does not know the logics added since: Learning came with version 2 (4.2; before it none was sent)
-// and Highest with version 3 (4.3). A game with all the logics it knows ticked plays every logic.
-const ADDED = { [LEARNED]: 2, [HIGHEST]: 3 };
+// An older extension does not know the logics added since: Learning came with version 2 (4.2; before it none was sent),
+// Highest with version 3 (4.3), and Learning for Bet49, Winning Color and High / Low with version 4 (4.4). A game with all the logics it knows ticked plays every logic.
+const LATE = ['bet49', 'totalColor1', 'hilo'];
+const addedIn = (market, rule) => rule === HIGHEST ? 3 : rule !== LEARNED ? 1 : LATE.includes(market) ? 4 : 2;
 function fromExtension(value, version) {
     const known = Number(version) || 1;
-    if (known >= 3 || !value || typeof value !== 'object' || Array.isArray(value)) return normalize(value);
-    const full = market => Array.isArray(value[market]) && RULES[market].every(r => ADDED[r] > known || value[market].includes(r));
+    if (known >= 4 || !value || typeof value !== 'object' || Array.isArray(value)) return normalize(value);
+    const full = market => Array.isArray(value[market]) && RULES[market].every(r => addedIn(market, r) > known || value[market].includes(r));
     return normalize(Object.fromEntries(Object.entries(value).filter(([market]) => !(MARKETS.includes(market) && full(market)))));
 }
 

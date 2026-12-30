@@ -28,10 +28,10 @@ function bot() {
 }
 
 test('picks turn into the saved text and back, the result left out included', () => {
-    for (const [market, text] of [['betzero', '3,14,22,41'], ['rainbow', 'blue'], ['totalColor', 'red'], ['totalColor', 'green'], ['totalColor', 'black']])
+    for (const [market, text] of [['betzero', '3,14,22,41'], ['rainbow', 'blue'], ['totalColor', 'red'], ['totalColor', 'green'], ['totalColor', 'black'], ['bet49', '49'], ['betzeroSingle', '7'], ['totalColor1', 'green'], ['hilo', 'LOW']])
         assert.equal(learned.fromPick(market, learned.toPick(market, text)), text);
     assert.deepEqual(learned.toPick('totalColor', 'black'), ['red', 'blue', 'green']);
-    for (const [market, bad] of [['betzero', [1, 2, 3]], ['betzero', [1, 1, 2, 3]], ['betzero', [0, 1, 2, 3]], ['rainbow', 'black'], ['rainbow', null], ['totalColor', ['red']], ['totalColor', ['red', 'red']], ['totalColor', null]])
+    for (const [market, bad] of [['betzero', [1, 2, 3]], ['betzero', [1, 1, 2, 3]], ['betzero', [0, 1, 2, 3]], ['rainbow', 'black'], ['rainbow', null], ['totalColor', ['red']], ['totalColor', ['red', 'red']], ['totalColor', null], ['bet49', [1, 2]], ['bet49', 7], ['betzeroSingle', [50]], ['totalColor1', 'black'], ['hilo', 'MID'], ['hilo', null]])
         assert.equal(learned.fromPick(market, bad), null, `${market} ${bad}`);
     assert.equal(learned.dayOf('2026-12-28T23:30:00Z'), '29-DEC-2026', 'the Nigeria day');
     assert.equal(learned.dayOf(undefined), null);
