@@ -109,9 +109,19 @@ function refreshLayout() {
     document.getElementById('tip-note').textContent = TIP_NOTES[tip] || TIP_NOTES.off;
     document.getElementById('tip-pause-row').hidden = tip === 'off';
     document.getElementById('rollover-multiplier-wrap').hidden = document.getElementById('rollover-recovery-mode').value !== 'multiplier';
+    // BetZero Single: playing normally has no runs, so their settings are hidden.
+    const normal = document.getElementById('rollover-play').value === 'normal';
     const manual = document.getElementById('rollover-window-mode').value === 'manual';
-    document.getElementById('rollover-manual-row').hidden = !manual;
-    document.getElementById('rollover-gap-row').hidden = manual;
+    document.getElementById('rollover-window-row').hidden = normal;
+    document.getElementById('rollover-manual-row').hidden = normal || !manual;
+    document.getElementById('rollover-gap-row').hidden = normal || manual;
+    const base = Number(document.getElementById('stake-rollover').value), times = Number(document.getElementById('rollover-recovery-multiplier').value);
+    const steps = Math.min(20, Math.max(1, Number(document.getElementById('rollover-steps').value) || 1)), stakes = document.getElementById('rollover-stakes');
+    stakes.hidden = !(base > 0 && times > 1) || document.getElementById('rollover-recovery-mode').value !== 'multiplier';
+    if (!stakes.hidden) {
+        const list = Array.from({ length: steps }, (_, i) => Math.ceil(base * times ** i)), money = n => `₦${n.toLocaleString('en-NG')}`;
+        stakes.textContent = `Stakes after each loss: ${steps > 5 ? `${list.slice(0, 4).map(money).join(', ')} … ${money(list.at(-1))}` : list.map(money).join(', ')}.${normal && times < 11 ? ' A win at 1.10 pays 10% of the stake, so it takes about 11 times to win back a loss with profit.' : ''}`;
+    }
     // The old entry gate shows only for someone who still has it on. Once off and reopened, it is gone.
     if ([...document.querySelectorAll('#old-gate select')].some(select => select.value !== 'OFF')) document.getElementById('old-gate').hidden = false;
 }
@@ -139,6 +149,7 @@ document.querySelector('[role="tablist"]').addEventListener('keydown', event => 
 function setUnsaved(unsaved) { document.getElementById('save-bar').classList.toggle('unsaved', unsaved); }
 document.getElementById('tab-body').addEventListener('input', event => {
     if (!event.target.closest('#strategy-section, [data-instant]')) setUnsaved(true);
+    if (event.target.closest('#rollover-card')) refreshLayout();   // its stakes follow the typing
 });
 document.getElementById('tab-body').addEventListener('click', event => { if (event.target.closest('.game-btn')) setUnsaved(true); });
 // Follow wins and Follow losses are opposites: ticking one unticks the other on that game.

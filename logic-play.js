@@ -5,7 +5,8 @@
 // Only that session's bets change: the predictions everyone else sees stay as they are.
 const { judge } = require('./adaptive-rules');
 const { KEY_MARKET } = require('./logic-filter');
-const { FOUR, rulesOf, tagOf } = require('./logic-tracker');
+const { FOUR, rulesOf, tagOf, pickOf, picksOf } = require('./logic-tracker');
+const { outcome } = require('./betzero-single');
 const { totalColor3WayPrediction, getTotalColorOutcome } = require('./total-color');
 
 function normalize(value) {
@@ -66,4 +67,13 @@ function tags(config, worst = () => null) {
     }));
 }
 
-module.exports = { FOUR, normalize, of, saved, ruleFor, apply, won, tags };
+// The BetZero Single rollover on one logic (its own setting, betzero-rollover.js `logic`; '' is the live prediction).
+// state: the logic tracker's. The records say how that logic did, so automatic runs are sized from its own wins.
+const single = { pred: (pred, logic, state, drawId) => logic && pred ? { ...pred, betzeroSinglePick: pickOf(state, drawId, 'betzeroSingle', logic)?.[0] ?? 'SKIP' } : pred,
+    records(records, logic, state) {
+        if (!logic) return records;
+        const picks = picksOf(state, 'betzeroSingle', logic);
+        return records.map(r => r?.result ? { ...r, result: { ...r.result, betzeroSingle: outcome(picks.get(Number(r.drawId))?.[0], r.result) } } : r);
+    } };
+
+module.exports = { single, FOUR, normalize, of, saved, ruleFor, apply, won, tags };

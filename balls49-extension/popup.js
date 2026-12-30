@@ -132,6 +132,7 @@ function syncRolloverRecovery() {
     const wrap = document.getElementById('rollover-multiplier-wrap');
     if (wrap) wrap.style.opacity = mode === 'multiplier' ? '' : '0.45';
 }
+document.getElementById('rollover-logic').append(new Option('Live prediction', ''), ...Balls49Logics.SINGLE.map(rule => new Option(`${rule.short}: ${rule.long}`, rule.rule)));
 document.getElementById('rollover-recovery-mode')?.addEventListener('change', syncRolloverRecovery);
 document.getElementById('btn-rollover')?.addEventListener('click', () => { document.getElementById('btn-rollover').classList.toggle('active'); });
 
@@ -356,19 +357,22 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
     }
     if (sniperError) sniperError.style.display = 'none';
     const cbMaxLosses = parseInt(document.getElementById('cb-max-losses')?.value) || 0;
+    const normalSingle = document.getElementById('rollover-play').value === 'normal';
     const rollover = {
         enabled: !!document.getElementById('btn-rollover')?.classList.contains('active'),
         baseStake: Math.min(50000, Math.max(0, parseInt(document.getElementById('stake-rollover')?.value, 10) || 0)),
         lossSteps: Math.min(20, Math.max(1, parseInt(document.getElementById('rollover-steps')?.value, 10) || 4)),
         recoveryMultiplier: Number(document.getElementById('rollover-recovery-multiplier').value),
         recoveryMode: document.getElementById('rollover-recovery-mode')?.value || 'multiplier',
-        windowMode: document.getElementById('rollover-window-mode').value,
-        manualDraws: Number(document.getElementById('rollover-manual-draws').value),
+        // Playing normally is a run of one draw.
+        windowMode: normalSingle ? 'manual' : document.getElementById('rollover-window-mode').value,
+        logic: document.getElementById('rollover-logic').value,
+        manualDraws: normalSingle ? 1 : Number(document.getElementById('rollover-manual-draws').value),
         gapLosses: Math.min(100, Math.max(1, parseInt(document.getElementById('rollover-gap-level')?.value, 10) || 1))
     };
     if (rollover.enabled && rollover.baseStake < 1) {
         btn.textContent = originalText;
-        alert('Enter a BZ Single Rollover base stake, or turn the rollover off.');
+        alert('Enter a base stake for BetZero Single, or turn it off.');
         return;
     }
 
@@ -413,7 +417,7 @@ document.getElementById('save-btn')?.addEventListener('click', async () => {
             }
             // An older bot ignores the chosen logics and would bet the live predictions.
             const olderBot = { betzero: result.logicTest || '', bet49: result.bet49Test === true ? 'FAST_FOUR' : '' };
-            if (!Balls49Logics.samePlays(logicPlay, result.logicPlay || olderBot)) {
+            if (!Balls49Logics.samePlays(logicPlay, result.logicPlay || olderBot) || (rollover.enabled && rollover.logic && result.rolloverLogic !== rollover.logic)) {
                 setFeedback('Saved, but the bot is not updated yet and ignores the logic you chose: it will bet the live prediction. Stop automation until the server is updated.', false);
                 btn.textContent = originalText;
                 return;
@@ -519,8 +523,11 @@ function loadParameters() {
         document.getElementById('rollover-recovery-multiplier').value = rollover.recoveryMultiplier ?? 2;
         if (document.getElementById('rollover-recovery-mode')) document.getElementById('rollover-recovery-mode').value = rollover.recoveryMode ?? 'multiplier';
         syncRolloverRecovery();
-        document.getElementById('rollover-window-mode').value = rollover.windowMode ?? 'automatic';
-        document.getElementById('rollover-manual-draws').value = rollover.manualDraws ?? 10;
+        const singleNormal = rollover.windowMode === 'manual' && Number(rollover.manualDraws) === 1;
+        document.getElementById('rollover-play').value = singleNormal ? 'normal' : 'rollover';
+        document.getElementById('rollover-window-mode').value = singleNormal ? 'automatic' : rollover.windowMode ?? 'automatic';
+        document.getElementById('rollover-logic').value = rollover.logic || '';
+        document.getElementById('rollover-manual-draws').value = singleNormal ? 10 : rollover.manualDraws ?? 10;
         if (document.getElementById('rollover-gap-level')) document.getElementById('rollover-gap-level').value = rollover.gapLosses ?? 1;
         if (document.getElementById('rollover-steps')) document.getElementById('rollover-steps').value = rollover.lossSteps ?? (rollover.maxDoublings != null ? Number(rollover.maxDoublings) + 1 : 4);
         showRolloverStatus();
@@ -671,7 +678,8 @@ async function showRolloverStatus() {
         if (!response.ok) return;
         const r = (await response.json()).control?.rollover;
         if (!r) return;
-        const windowText = r.run ? `draw ${Math.min(r.run.played + 1, r.run.length)} of ${r.run.length}` : r.estimate ? `next window ${r.estimate.length} draws (BetZero Single average gap ${r.estimate.mode === 'manual' ? 'manual draw count' : r.estimate.average.toFixed(1)})` : 'needs two BetZero Single gaps';
+        const normal = r.settings.windowMode === 'manual' && r.settings.manualDraws === 1;
+        const windowText = normal ? 'playing normally' : r.run ? `draw ${Math.min(r.run.played + 1, r.run.length)} of ${r.run.length}` : r.estimate ? `next window ${r.estimate.length} draws (BetZero Single average gap ${r.estimate.mode === 'manual' ? 'manual draw count' : r.estimate.average.toFixed(1)})` : 'needs two BetZero Single gaps';
         const nextText = !r.run && r.phase !== 'PAUSED' && r.nextStartStake ? ` · next start ₦${Number(r.nextStartStake).toLocaleString()}` : '';
         line.textContent = r.settings.enabled ? `${r.reason} · ${windowText}${nextText} · profit ₦${Number(r.profit || 0).toLocaleString()}` : `Off · ${windowText}`;
     } catch { /* status is optional */ }

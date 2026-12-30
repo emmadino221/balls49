@@ -123,6 +123,12 @@ function pickOf(state, drawId, market, rule) {
     return row ? decode(market, row[1].split('|')[i]) : null;
 }
 
+// A logic's picks for every draw still kept one by one: Map of drawId -> pick or null.
+function picksOf(state, market, rule) {
+    const i = KEYS.indexOf(`${market}:${rule}`);
+    return new Map(i < 0 ? [] : (state?.draws || []).map(r => [r[0], decode(market, r[1].split('|')[i])]));
+}
+
 // Every logic's totals since counting began: { key: { bets, losses, run, longest, winRun, longestWin } }.
 function totals(state) {
     const past = cleanPast(state?.past), settled = (state?.draws || []).filter(r => r[2] !== null);
@@ -148,4 +154,4 @@ function summary(state, drawId, live = null, latest = 20) {
         settled: (state?.past?.settled || 0) + settled.length, draws: recent.map(r => r[0]), markets };
 }
 
-module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, clean, track, pickOf, totals, summary };
+module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, clean, track, pickOf, picksOf, totals, summary };

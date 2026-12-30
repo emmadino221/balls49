@@ -24,5 +24,5 @@ test('betting only when a bet on this very draw is queued or placed', () => {
 });
 test('the bot sends the picks this session plays', () => {
     const source = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
-    assert.ok(source.includes('livePicks: livePred ? overlayPicks(session, lastPredData.drawId, publicLivePicks(livePred), betzeroRollover.enabled(session)) : null,'));
+    assert.ok(source.includes('livePicks: livePred ? overlayPicks(session, lastPredData.drawId, publicLivePicks(rolloverPred(session, livePred, lastPredData.drawId)), betzeroRollover.enabled(session)) : null,'));
 });

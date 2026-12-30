@@ -17,7 +17,7 @@ function overlayPicks(session, drawId, picks, rolloverOn = false) {
         market, name: NAMES[key], pick: pickParts(market, picks[market]),
         betting: Number(queued?.[STAKES[key]]) > 0 || placed?.games?.includes(key) === true
     }));
-    if (rolloverOn) games.push({ market: 'betzeroSingle', name: 'BetZero Single rollover', pick: pickParts('betzeroSingle', picks.betzeroSingle),
+    if (rolloverOn) games.push({ market: 'betzeroSingle', name: 'BetZero Single', pick: pickParts('betzeroSingle', picks.betzeroSingle),
         betting: Number(queued?.rolloverStake) > 0 || Boolean(placed?.rollover) });
     return games.length ? { drawId: id, games } : null;
 }

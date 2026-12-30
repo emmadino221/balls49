@@ -1,11 +1,12 @@
 'use strict';
 // BetZero Single Number Rollover.
-// Uses the saved single-number Lab selection and its own WIN/LOSS history.
+// Uses the saved single-number Lab selection and its own WIN/LOSS history, or those of the logic chosen in `logic`.
 // Every eligible prediction can start a run; win-level gaps or a manual count size it.
 // Wins roll the entire return at 1.10. Losses multiply the next starting stake.
 // Skips consume an active draw slot without changing stake.
 const { seed } = require('./automation-gap-entry');
 const { bet49Numbers } = require('./bet49');
+const { RULES } = require('./adaptive-rules');
 
 const SOURCE_POLICY = 'SINGLE_CONTINUOUS_WIN_GAPS_V3';
 const ODDS = 1.1, LEVEL = 1, STALE_ARM = 3, MAX_BASE = 50000, MAX_STEPS = 20, DEFAULT_STEPS = 4;
@@ -30,7 +31,9 @@ function normalize(input = {}) {
     const recoveryMode = input.recoveryMode ?? 'multiplier';
     if (!RECOVERY_MODES.includes(recoveryMode)) throw fail('Unknown rollover recovery mode.');
     if (recoveryMode === 'multiplier' && !Number.isSafeInteger(Math.ceil(Math.max(1, baseStake) * recoveryMultiplier ** (lossSteps - 1)))) throw fail('Recovery progression exceeds the supported stake range. Reduce the multiplier or loss steps.');
-    return { enabled, baseStake, lossSteps, gapLosses, windowMode, manualDraws, recoveryMultiplier, recoveryMode };
+    // '' plays the live prediction. Left out when an older page or extension did not send it, so the saved choice is kept.
+    const logic = input.logic === undefined ? {} : { logic: RULES.betzeroSingle.includes(input.logic) ? input.logic : '' };
+    return { enabled, baseStake, lossSteps, gapLosses, windowMode, manualDraws, recoveryMultiplier, recoveryMode, ...logic };
 }
 function config(s) {
     const c = s.config.rollover ||= { enabled: false, baseStake: 0, lossSteps: DEFAULT_STEPS };
@@ -40,6 +43,7 @@ function config(s) {
     c.manualDraws ??= 10;
     c.recoveryMultiplier ??= 2;
     c.recoveryMode ??= 'multiplier';
+    c.logic ??= '';
     return c;
 }
 function fresh() { return { sourcePolicy: SOURCE_POLICY, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, betWins: 0, betLosses: 0, plan: null, placed: null, lastObserved: 0, history: [], profit: 0, completed: 0, lost: 0, reason: 'Waiting for an eligible BetZero Single prediction' }; }
@@ -69,8 +73,9 @@ function reset(s) { s.rollover = fresh(); }
 // Settings saved: a new base or switching it on/off starts over; the counters are kept.
 function configure(s, next) {
     const before = config(s), st = state(s);
+    next = { ...next, logic: next.logic ?? before.logic };
     s.config.rollover = next;
-    if (st.phase === 'PAUSED' || before.enabled !== next.enabled || before.baseStake !== next.baseStake || before.lossSteps !== next.lossSteps || before.gapLosses !== next.gapLosses || before.windowMode !== next.windowMode || before.manualDraws !== next.manualDraws || before.recoveryMultiplier !== next.recoveryMultiplier || (before.recoveryMode ?? 'multiplier') !== (next.recoveryMode ?? 'multiplier')) {
+    if (st.phase === 'PAUSED' || before.logic !== next.logic || before.enabled !== next.enabled || before.baseStake !== next.baseStake || before.lossSteps !== next.lossSteps || before.gapLosses !== next.gapLosses || before.windowMode !== next.windowMode || before.manualDraws !== next.manualDraws || before.recoveryMultiplier !== next.recoveryMultiplier || (before.recoveryMode ?? 'multiplier') !== (next.recoveryMode ?? 'multiplier')) {
         Object.assign(st, { sourcePolicy: SOURCE_POLICY, lastObserved: 0, estimate: null, phase: 'WAITING', armedAt: null, run: null, doublings: 0, recoveryLosses: 0, plan: null, placed: null, reason: 'Waiting for an eligible BetZero Single prediction' });
     }
 }
@@ -100,6 +105,8 @@ function startStake(cfg, st, length) {
     for (let i = 0; i < 1000 && collect(stake, L) - stake < target; i++) stake++;   // whole-naira rounding loses a little
     return stake;
 }
+// Play normally is a run of one draw: every win is collected and the next draw is back at the base stake.
+const WON = cfg => cfg.windowMode === 'manual' && cfg.manualDraws === 1 ? 'Won' : 'Run collected';
 const MODE_NAME = { multiplier: 'multiplier', martingale: 'normal martingale', accumulating: 'accumulating profit' };
 
 // Average BetZero Single gap at the selected win level, from settled records up to and including `through`.
@@ -165,7 +172,7 @@ function observe(s, records) {
                     run.stake = rolled(stake);
                     if (run.played >= run.length) {
                         closeRun(st, id, 'COMPLETE', money(stake * ODDS), number); st.completed++;
-                        st.doublings = 0; st.recoveryLosses = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
+                        st.doublings = 0; st.recoveryLosses = 0; st.reason = `${WON(cfg)} on #${id}. Waiting for an eligible BetZero Single prediction.`;
                     }
                 }
             } else {
@@ -175,7 +182,7 @@ function observe(s, records) {
             }
             if (st.run && st.run.played >= st.run.length) {     // a counted skip can finish the run
                 closeRun(st, id, 'COMPLETE', st.run.bets ? st.run.stake : st.run.stakeStart, null); st.completed++;
-                st.doublings = 0; st.recoveryLosses = 0; st.reason = `Run collected on #${id}. Waiting for an eligible BetZero Single prediction.`;
+                st.doublings = 0; st.recoveryLosses = 0; st.reason = `${WON(cfg)} on #${id}. Waiting for an eligible BetZero Single prediction.`;
             }
             if (st.plan && Number(st.plan.drawId) === id) { st.plan = null; st.placed = null; }
         }
@@ -222,7 +229,7 @@ function decide(s, drawId, prediction, records, tipSkip = null) {
     st.plan = { drawId: id, number, stake: st.run.stake, skip: number === null || !!tipSkip };
     st.reason = number === null ? `Draw #${id}: BetZero Single has no number; the draw counts toward the run.`
         : tipSkip ? `Draw #${id}: the auto tip doesn't say ${tipWord(tipSkip)}, so no bet; the draw counts toward the run and the stake stays.`
-        : `Playing ${number} on BetZero, draw ${st.run.played + 1} of ${st.run.length}.`;
+        : `Playing ${number} on BetZero${st.run.length > 1 ? `, draw ${st.run.played + 1} of ${st.run.length}` : ''}.`;
     return st.plan.skip ? null : { number, stake: st.run.stake };
 }
 

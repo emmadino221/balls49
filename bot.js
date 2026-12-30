@@ -1828,6 +1828,10 @@ function sessionPred(session, pred, drawId) {
     if (automationStrategy.enabled(session)) return pred;
     return logicPlay.apply(pred, session.config, (market, rule) => logicTracker.pickOf(logicState, drawId, market, rule));
 }
+// The BetZero Single rollover can play one logic of its own instead of the live prediction.
+const rolloverLogic = session => betzeroRollover.config(session).logic;
+const rolloverPred = (session, pred, drawId) => logicPlay.single.pred(pred, rolloverLogic(session), logicState, drawId);
+const rolloverRecords = session => logicPlay.single.records(predictionLog, rolloverLogic(session), logicState);
 // Play only the ticked logics (logic-filter.js): other draws place no bet and hold the step.
 // A game playing one chosen logic plays it on every draw, so its ticks do not apply.
 // A suggested plan decides when to bet, so the entry rules below (logics, tips, Follow wins and losses,
@@ -3876,7 +3880,7 @@ async function tick() {
             }
         }
 
-        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); betzeroRollover.observe(session, predictionLog); tradingRuns.check(session); }
+        for (const session of Object.values(userSessions)) { automationStrategy.observe(session, predictionLog); gapEntry.observe(session, predictionLog); betzeroRollover.observe(session, rolloverRecords(session)); tradingRuns.check(session); }
 
         if (lastPrediction && nextId && Number(nextId) >= Number(lastPrediction.drawId) + 2) { lastPrediction = null; try { fs.unlinkSync(LAST_PRED_FILE); } catch (e) {} }
 
@@ -4167,11 +4171,12 @@ async function tick() {
 
                     if (session.stats.isHalted || ownerHold.isPaused(session)) continue; 
                     // BetZero Single Number Rollover: its own run, independent of the other markets.
-                    betzeroRollover.observe(session, predictionLog);
+                    const singleRecords = rolloverRecords(session);
+                    betzeroRollover.observe(session, singleRecords);
                     // Follow the auto tip also covers the rollover: on a draw its BetZero Single tip doesn't
                     // match the chosen side, no bet; the draw counts toward a run already playing.
                     const rolloverTipOk = tipFollow.rolloverAllows(session.config.tipFollow, savedTips(nextId));
-                    const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, pred, predictionLog, rolloverTipOk ? null : session.config.tipFollow) : null;
+                    const rolloverBet = String(session.lastBetDrawId) !== String(nextId) ? betzeroRollover.decide(session, nextId, rolloverPred(session, pred, nextId), singleRecords, rolloverTipOk ? null : session.config.tipFollow) : null;
                     if (rolloverBet) payloadGenerated = true;
 
                     if (payloadGenerated && String(session.lastBetDrawId) !== String(nextId)) {
@@ -6081,10 +6086,11 @@ async function handleHttpRequest(req, res) {
             // The short rule tag of each market's current pick, for the overlay.
             ruleTags: {
                 ...adaptiveRules.tags(lastPrediction?.pred?.adaptive?.rules, ruleWorst.current()),
-                ...logicPlay.tags(session.config, (market, rule) => logicBoard(lastPrediction)?.markets[market].find(l => l.rule === rule)?.longest)
+                ...logicPlay.tags(session.config, (market, rule) => logicBoard(lastPrediction)?.markets[market].find(l => l.rule === rule)?.longest),
+                ...(rolloverLogic(session) ? { betzeroSingle: { ...logicTracker.tagOf(rolloverLogic(session)), short: `Your logic: ${logicTracker.tagOf(rolloverLogic(session)).short}` } } : {})
             },
             // Each enabled game's pick for the draw and whether it is bet, for the overlay.
-            livePicks: livePred ? overlayPicks(session, lastPredData.drawId, publicLivePicks(livePred), betzeroRollover.enabled(session)) : null,
+            livePicks: livePred ? overlayPicks(session, lastPredData.drawId, publicLivePicks(rolloverPred(session, livePred, lastPredData.drawId)), betzeroRollover.enabled(session)) : null,
             cbStatus: activeCb,
             retryStatus,
             currentStep: session.config.unifiedMode 
@@ -6418,11 +6424,11 @@ async function handleHttpRequest(req, res) {
                     try { rolloverSettings = betzeroRollover.normalize(cfg.rollover); }
                     catch (error) { return sendJson(res, 400, { error: error.message }); }
                     const current = betzeroRollover.config(session);
-                    const changed = ['enabled', 'baseStake', 'lossSteps'].some(key => current[key] !== rolloverSettings[key]);
+                    const changed = Object.keys(rolloverSettings).some(key => current[key] !== rolloverSettings[key]);
                     // A change restarts the rollover, so not mid-run while it is playing or a bet is unsettled.
                     const midRun = betzeroRollover.state(session).phase === 'PLAYING' && !session.stats.isHalted && cfg.running !== false;
                     if (changed && (midRun || session.betExecutionClaim || session.lastBetDetails)) {
-                        return sendJson(res, 409, { error: 'A rollover run is in progress. Stop automation and let the last bet settle before changing the BZ Single Rollover.' });
+                        return sendJson(res, 409, { error: 'BetZero Single is playing. Stop automation and let the last bet settle before changing its settings.' });
                     }
                     betzeroRollover.configure(session, rolloverSettings);
                 }
@@ -6579,7 +6585,7 @@ async function handleHttpRequest(req, res) {
 
                 // Sent back so the extension can tell they were really applied (logicTest and bet49Test: before 3.2).
                 const playing = logicPlay.of(session.config);
-                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, tipFollow: tipFollow.normalizeMode(session.config.tipFollow), tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalizeLosses(session.config.lossFollow),
+                res.writeHead(200); return res.end(JSON.stringify({ ok: true, logicFilter: logicFilter.normalize(session.config.logicFilter), logicPlay: playing, rolloverLogic: rolloverLogic(session), tipFollow: tipFollow.normalizeMode(session.config.tipFollow), tipPause: session.config.tipPause === true, winFollow: winFollow.normalize(session.config.winFollow), lossFollow: winFollow.normalizeLosses(session.config.lossFollow),
                     logicTest: ['FAST_STAY', 'SLOW_STAY'].includes(playing.betzero) ? playing.betzero : null, bet49Test: playing.bet49 === logicPlay.FOUR }));
             } catch (e) { 
                 return sendJson(res, e.status || 400, { error: e.status ? e.message : 'Invalid config format' });

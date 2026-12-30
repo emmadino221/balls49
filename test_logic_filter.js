@@ -53,6 +53,7 @@ test('the extension lists exactly the logics the bot uses', () => {
         assert.deepEqual(g.rules.map(r => r.rule), rules.RULES[g.market], g.market);
         for (const r of g.rules) assert.deepEqual(r, rules.tag(r.rule));
     }
+    assert.deepEqual(extension.SINGLE, rules.RULES.betzeroSingle.map(rules.tag), 'the rollover\'s choices');
     assert.equal(extension.limits({ betzero: ['COLDEST'] }), true);
     assert.equal(extension.limits(rules.RULES), false);
 });

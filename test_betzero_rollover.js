@@ -144,7 +144,7 @@ test('dashboard: save, start with only the rollover, status and activity rows', 
         takeProfit: 0, stopLoss: 0, hiloMultiplier: 2, sniperSettings: {}, gapEntry: {}, rollover: { enabled: true, baseStake: 100, lossSteps: 8 } };
     const saved = control.command(s, { dashboardAction: 'save', revision: 1, settings }, false, []);
     assert.equal(saved.config.rollover, undefined);          // applied directly, not via the generic config copy
-    assert.deepEqual(s.config.rollover, rollover.normalize({ enabled: true, baseStake: 100, lossSteps: 8 }));
+    assert.deepEqual(s.config.rollover, { ...rollover.normalize({ enabled: true, baseStake: 100, lossSteps: 8 }), logic: '' });
     assert.deepEqual(control.settings(s).rollover, s.config.rollover);
     assert.deepEqual(control.command(s, { dashboardAction: 'start', revision: 2 }, false, []), { config: { running: true } });
     assert.throws(() => control.command(s, { dashboardAction: 'save', revision: 3, settings: { ...settings, rollover: { enabled: true, baseStake: 0 } } }, false, []), /base stake/);
@@ -238,4 +238,66 @@ test('rollover follows its own BetZero Single tip: PLAY for chosen and all, WAIT
     assert.equal(tipFollow.rolloverAllows('wait', wait), true);
     assert.equal(tipFollow.rolloverAllows('wait', play), false);
     assert.equal(tipFollow.rolloverAllows('chosen', {}), false, 'no saved call: no bet');
+});
+
+// Its own logic (extension 4.5): the number and the run length come from that logic, not the live prediction.
+test('plays one chosen logic, sized from that logic\'s own wins, and settles on its number', () => {
+    const { single } = require('./logic-play'), tracker = require('./logic-tracker');
+    // Learning picks 9 on every draw. 9 comes out every fourth draw; the live pick 7 every fifth.
+    const picks = tracker.KEYS.map(k => k === 'betzeroSingle:LEARNED' ? '9' : '').join('|'), balls = id => id % 4 ? OTHER : [9, 1, 2, 3, 4, 5];
+    const rec = id => ({ drawId: String(id), predicted: { betzeroSingle: 7 }, result: { balls: balls(id), betzeroSingle: id % 5 ? 'WIN' : 'LOSS' } });
+    const state = { draws: Array.from({ length: 44 }, (_, i) => [i + 1, picks, null]) }, live = { betzeroSinglePick: 7, bet49Pick: [3] };
+    const records = Array.from({ length: 40 }, (_, i) => rec(i + 1)).reverse(), s = { config: { rollover: rollover.normalize({ enabled: true, baseStake: 100, logic: 'LEARNED' }) } };
+    const mine = () => single.records(records, 'LEARNED', state);
+    assert.equal(single.records(records, '', state), records); assert.equal(single.pred(live, '', state, 41), live);
+    assert.deepEqual(single.pred(live, 'LEARNED', state, 41), { ...live, betzeroSinglePick: 9 });
+    assert.equal(single.pred(live, 'LEARNED', state, 99).betzeroSinglePick, 'SKIP', 'no pick for a draw it has none for');
+    rollover.observe(s, mine());
+    assert.deepEqual([rollover.view(s).estimate.length, rollover.windowLength(records, 40).length], [4, 5]);
+    for (const [id, stake] of [[41, 100], [42, 110], [43, 121], [44, 133]]) {
+        const bet = rollover.decide(s, id, single.pred(live, 'LEARNED', state, id), mine());
+        assert.deepEqual(bet, { number: 9, stake });
+        rollover.placed(s, id, bet.number, bet.stake); records.unshift(rec(id)); rollover.observe(s, mine());
+    }
+    assert.deepEqual([rollover.state(s).lost, rollover.state(s).history[0].number], [1, 9], '9 came out in draw 44');
+});
+test('the chosen logic is checked, kept when an older page does not send it, and changing it starts over', () => {
+    assert.equal(rollover.normalize({ logic: 'FAST_STAY' }).logic, '', 'not a logic of BetZero Single');
+    const old = rollover.normalize({ enabled: true, baseStake: 100, lossSteps: 3 });
+    assert.ok(!('logic' in old));
+    const { s, play, st } = setup({ logic: 'LEARNED' });
+    play(41);
+    rollover.configure(s, old);
+    assert.deepEqual([rollover.config(s).logic, st().phase], ['LEARNED', 'PLAYING']);
+    rollover.configure(s, { ...old, logic: '' });
+    assert.deepEqual([rollover.config(s).logic, st().phase, st().run], ['', 'WAITING', null]);
+    const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8');
+    assert.match(source, /Object\.keys\(rolloverSettings\)\.some\(key => current\[key\] !== rolloverSettings\[key\]\)/, 'not in the middle of a run');
+    assert.equal(source.split('betzeroRollover.observe(session, predictionLog)').length, 1);
+});
+// Play normally (extension 4.5): a run of one draw, so a win goes back to the base stake and a loss multiplies the next one.
+test('play normally: the base stake every draw, multiplied by the chosen number after each loss', () => {
+    const { s, play, st } = setup({ windowMode: 'manual', manualDraws: 1, recoveryMultiplier: 10, lossSteps: 3 });
+    const stake = (id, opts) => play(id, opts)?.stake;
+    assert.deepEqual([stake(41), stake(42), stake(43, { drawn: true }), stake(44, { drawn: true }), stake(45), stake(46)], [100, 100, 100, 1000, 10000, 100]);
+    assert.equal(stake(47, { drawn: true }), 100);
+    // A draw without a pick, or one the tip skips, places no bet and keeps the step.
+    assert.deepEqual([stake(48, { number: null }), stake(49, { tipSkip: 'play' }), stake(50, { drawn: true }), st().phase], [undefined, undefined, 1000, 'WAITING']);
+    assert.equal(stake(51, { place: false }), 10000, 'not placed');
+    assert.equal(stake(52, { drawn: true }), 10000, 'an unplaced bet keeps the step');
+    assert.deepEqual([st().phase, play(53)], ['PAUSED', null], 'the last loss step pauses');
+    assert.match(rollover.view(s).reason, /all 3 loss steps/);
+});
+test('the bot plays the chosen logic: number, run length and nothing else changed', () => {
+    const source = require('fs').readFileSync(require('path').join(__dirname, 'bot.js'), 'utf8'), tracker = require('./logic-tracker');
+    const lines = source.match(/^const rollover(Logic|Pred|Records) = .*$/gm);
+    assert.equal(lines.length, 3);
+    const logicState = { draws: [[7, tracker.KEYS.map(k => k === 'betzeroSingle:LEARNED' ? '9' : '').join('|'), null]] };
+    const predictionLog = [{ drawId: '7', result: { balls: [9, 1, 2, 3, 4, 5], betzeroSingle: 'WIN' } }, { drawId: '8' }];
+    const bot = new Function('betzeroRollover', 'logicPlay', 'logicState', 'predictionLog', `${lines.join('\n')}; return { rolloverPred, rolloverRecords };`)(rollover, require('./logic-play'), logicState, predictionLog);
+    const s = logic => ({ config: { rollover: rollover.normalize({ enabled: true, baseStake: 100, logic }) } }), pred = { betzeroSinglePick: 7, u4: 1 };
+    assert.deepEqual([bot.rolloverPred(s('LEARNED'), pred, 7), bot.rolloverPred(s(''), pred, 7)], [{ betzeroSinglePick: 9, u4: 1 }, pred]);
+    assert.deepEqual(bot.rolloverRecords(s('LEARNED')).map(r => r.result?.betzeroSingle), ['LOSS', undefined]);
+    assert.equal(bot.rolloverRecords(s('')), predictionLog);
+    assert.equal(predictionLog[0].result.betzeroSingle, 'WIN', 'the saved records are not touched');
 });

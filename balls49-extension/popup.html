@@ -49,21 +49,25 @@
             <p class="note">Turn on the games you want to play. Stake and steps show for the games that are on.</p>
             <div id="game-cards"></div>
             <article class="game" id="rollover-card">
-                <div class="game-head"><button type="button" id="btn-rollover" class="game-btn" aria-pressed="false"><span class="ball ball-rollover" aria-hidden="true"></span><span class="game-name">BetZero Single rollover</span><span class="switch" aria-hidden="true"></span></button></div>
+                <div class="game-head"><button type="button" id="btn-rollover" class="game-btn" aria-pressed="false"><span class="ball ball-rollover" aria-hidden="true"></span><span class="game-name">BetZero Single</span><span class="switch" aria-hidden="true"></span></button></div>
                 <div class="game-basics" style="grid-template-columns: 1fr 1fr;">
+                    <label class="field" style="grid-column: 1 / -1;">How it plays
+                        <select id="rollover-play"><option value="normal">Play normally: the base stake every draw</option><option value="rollover">Rollover: bet each win again on the next draw</option></select></label>
                     <label class="field">Base stake (₦)<input type="number" id="stake-rollover" min="0" max="50000" step="1" placeholder="0"></label>
                     <label class="field">Loss steps (1 to 20)<input type="number" id="rollover-steps" min="1" max="20" step="1"></label>
+                    <label class="field" id="rollover-multiplier-wrap" style="grid-column: 1 / -1;">After a loss, multiply the stake by<input type="text" inputmode="decimal" id="rollover-recovery-multiplier" value="2"></label>
+                    <p class="note" id="rollover-stakes" style="grid-column: 1 / -1; margin: 0;"></p>
                 </div>
                 <details class="game-more"><summary><span>Options</span></summary>
                     <div class="game-options">
-                        <label class="field">After a lost run
-                            <select id="rollover-recovery-mode"><option value="multiplier">Multiply the starting stake</option><option value="martingale">Normal martingale</option><option value="accumulating">More profit after each loss</option></select></label>
-                        <label class="field" id="rollover-multiplier-wrap">Multiply by<input type="text" inputmode="decimal" id="rollover-recovery-multiplier" value="2"></label>
-                        <label class="field">How long each run lasts
+                        <label class="field">What it plays<select id="rollover-logic"></select></label>
+                        <label class="field">After a loss
+                            <select id="rollover-recovery-mode"><option value="multiplier">Multiply the stake</option><option value="martingale">Normal martingale</option><option value="accumulating">More profit after each loss</option></select></label>
+                        <label class="field" id="rollover-window-row">How long each run lasts
                             <select id="rollover-window-mode"><option value="automatic">Automatic, from past winning streaks</option><option value="manual">A number of draws I choose</option></select></label>
-                        <label class="field" id="rollover-manual-row">Draws in a run (1 to 100)<input type="number" id="rollover-manual-draws" min="1" max="100" value="10"></label>
+                        <label class="field" id="rollover-manual-row">Draws in a run (2 to 100)<input type="number" id="rollover-manual-draws" min="2" max="100" value="10"></label>
                         <label class="field" id="rollover-gap-row">Wins in a row to measure (1 to 100)<input type="number" id="rollover-gap-level" min="1" max="100" step="1"></label>
-                        <p class="note">Plays one number at 1.10 and rolls each return into the next draw. A lost run moves to the next loss step; a loss on the last step pauses the rollover. Change it only while stopped.</p>
+                        <p class="note">Plays one number that should stay away, at 1.10. A win goes back to the base stake. A loss on the last step pauses this game until you save again. Change it only while stopped.</p>
                     </div>
                 </details>
                 <p class="note" id="rollover-status" style="padding: 0 12px 12px;"></p>
@@ -86,7 +90,7 @@
                 <h2>Losing streak warning</h2>
                 <label class="check"><input type="checkbox" id="warning-pause" data-instant disabled> Stop betting while the warning is on</label>
                 <p class="note" id="warning-pause-note" role="status">Connecting to the bot…</p>
-                <p class="note">Each game stops on its own and carries on from the same step after a win. It does not bet on that win. This works at once, without Save settings, and also with a suggested plan. The BetZero Single rollover is not included.</p>
+                <p class="note">Each game stops on its own and carries on from the same step after a win. It does not bet on that win. This works at once, without Save settings, and also with a suggested plan. The BetZero Single game is not included.</p>
             </div>
             <div class="block">
                 <h2>Follow the auto tip</h2>
@@ -96,7 +100,7 @@
                     <label class="check"><input type="checkbox" id="tip-pause"> Pause at the usual losses</label>
                     <p class="note" style="margin-top: 6px;">When a game's prediction loses its usual number in a row (for example 2 for BetZero), the game stops until that prediction wins, then carries on from the same step. It does not bet on the win it waits for.</p>
                 </div>
-                <p class="note">These are the same tips the website assistant shows. On a skipped draw nothing is bet and the step stays. The BetZero Single rollover follows its own tip. Not with AI Optimize or gap windows. Following tips does not give better odds, so try it on Demo first.</p>
+                <p class="note">These are the same tips the website assistant shows. On a skipped draw nothing is bet and the step stays. The BetZero Single game follows its own tip. Not with AI Optimize or gap windows. Following tips does not give better odds, so try it on Demo first.</p>
             </div>
             <div class="block">
                 <h2>Follow best against luck</h2>

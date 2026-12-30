@@ -12,6 +12,8 @@
         ['totalColor', 'TC (3-Way)', [['FEWEST_PAIR', 'Fewest 2', 'Fewest wins, 2 colours', 'least'], ['MOST_PAIR', 'Most 2', 'Most wins, 2 colours', 'most'], LEARN]],
         ['totalColor1', 'Winning Color', [['FEWEST_WINS', 'Fewest', 'Fewest wins', 'least'], ['MOST_WINS', 'Most', 'Most wins', 'most'], ['LAST_WINNER', 'Last win', 'Last winning colour', 'last'], LEARN]],
     ].map(([market, name, rules]) => ({ market, name, rules: rules.map(([rule, short, long, tone]) => ({ rule, short, long, tone })) }));
+    // The BetZero Single rollover plays the live prediction or one of these (4.5).
+    const SINGLE = GAMES.find(g => g.market === 'betzero').rules.filter(r => ['COLDEST', 'HOTTEST', 'LAST_DRAW', 'LEARNED'].includes(r.rule));
     // A game with nothing saved plays every logic.
     const ticked = (saved, market, rule) => !Array.isArray(saved?.[market]) || saved[market].includes(rule);
     // Ticks saved before Learning (4.2, version 2), Highest (4.3, version 3) or Learning for Bet49, Winning
@@ -35,7 +37,7 @@
         return Object.fromEntries(GAMES.map(g => [g.market, saved[g.market]]).filter(([market, rule]) => playable(market).some(r => r.rule === rule)));
     }
     const samePlays = (a, b) => GAMES.every(g => (a?.[g.market] || '') === (b?.[g.market] || ''));
-    const api = { GAMES, ticked, upgrade, limits, playable, plays, samePlays };
+    const api = { GAMES, SINGLE, ticked, upgrade, limits, playable, plays, samePlays };
     root.Balls49Logics = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
