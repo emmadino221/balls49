@@ -87,3 +87,5 @@
 .site .fb-delete-ask { margin-top: 12px; }
 .fb-combination > header span { font-size: 14px; }
 .site .fb-delete .btn-danger { border-color: #b9352d; color: #fff; background: #b9352d; }
+/* A team's badge stays on the same line as its name. */
+.fb-combo-team { display: inline-flex; align-items: center; gap: 8px; font-weight: inherit; }

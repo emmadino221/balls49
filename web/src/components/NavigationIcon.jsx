@@ -5,6 +5,7 @@ const paths = {
   analytics: <><path d="M4 19V5" /><path d="M4 19h16" /><path d="m7 15 3-4 3 2 5-7" /></>,
   casino: <><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" /><circle cx="15" cy="15" r="1" /><path d="m15 9 .01 0M9 15l.01 0" /></>,
   collapse: <path d="m14 6-6 6 6 6" />,
+  basketball: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18M5.6 5.6c3.4 3.4 3.4 9.4 0 12.8M18.4 5.6c-3.4 3.4-3.4 9.4 0 12.8" /></>,
   football: <><circle cx="12" cy="12" r="9" /><path d="m9 9 3-2 3 2v4l-3 2-3-2zM9 9 5.5 8M15 9l3.5-1M9 13l-2 4M15 13l2 4M12 7V3" /></>,
   history: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,

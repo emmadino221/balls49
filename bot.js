@@ -16,6 +16,7 @@ const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
 const { createFootballService } = require('./football-service');
+const { createBasketballService } = require('./basketball-service');
 const { createVirtualFootball } = require('./virtual-football');
 const { createDailyStreakArchive } = require('./daily-streak-archive');
 const { historySuggestions, youtubeId } = require('./site-content');
@@ -137,6 +138,7 @@ siteDb.exec(`
     );
 `);
 const footballService = createFootballService(siteDb);
+const basketballService = createBasketballService(siteDb);
 // Time Analysis keeps 30 days of per-draw outcomes; the public history is cleared every midnight.
 const timeHistory = createTimeHistory(siteDb);
 // What each colour did in the draw after, for the Rainbow pages.
@@ -361,7 +363,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/journal', 'POST /account/journal', 'POST /account/journal/delete', 'POST /account/journal/clear',
     'GET /account/assistant', 'POST /account/assistant', 'GET /account/assistant/tip', 'GET /account/loss-runs', 'GET /admin/assistant', 'POST /admin/assistant',
     'GET /admin/security', 'POST /admin/security', 'POST /admin/session', 'GET /admin/users', 'GET /admin/automation-overview', 'POST /admin/automation-pause', 'POST /admin/approve', 'POST /admin/delete-user', 'POST /admin/reset-market-stats',
-    'GET /public-football-combinations', 'POST /admin/football-combinations/delete', 'GET /public-football', 'GET /public-crest', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/rule-periods', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
+    'GET /public-football-combinations', 'POST /admin/football-combinations/delete', 'GET /public-football', 'GET /public-basketball', 'GET /public-basketball-combinations', 'POST /admin/basketball-combinations/delete', 'GET /public-crest', 'GET /public-virtual-football', 'GET /public-virtual-football-history', 'GET /admin/football', 'GET /admin/rule-periods', 'GET /admin/preview', 'POST /admin/preview', 'POST /admin/logout', 'POST /admin/reset-history-streaks'
 ]);
 
 function isAllowedApiOrigin(origin) {
@@ -5317,6 +5319,22 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { ...football, error: football.error ? 'Football updates are temporarily unavailable. Saved data may be out of date.' : null });
     }
 
+    if (parsedUrl.pathname === '/admin/basketball-combinations/delete' && req.method === 'POST') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Owner sign-in required.' });
+        let id;
+        try { id = String((await readRequestJson(req)).id || ''); } catch { return sendJson(res, 400, { error: 'Invalid request.' }); }
+        if (!basketballService.deleteCombination(id)) return sendJson(res, 404, { error: 'This combination was already deleted.' });
+        return sendJson(res, 200, { ok: true });
+    }
+    if (parsedUrl.pathname === '/public-basketball-combinations' && req.method === 'GET') {
+        const offset = Number(parsedUrl.searchParams.get('offset') || 0);
+        if (!Number.isSafeInteger(offset) || offset < 0) return sendJson(res, 400, { error: 'Invalid page.' });
+        return sendJson(res, 200, basketballService.combinationHistory(offset));
+    }
+    if (parsedUrl.pathname === '/public-basketball' && req.method === 'GET') {
+        return sendJson(res, 200, basketballService.read(parsedUrl.searchParams.get('league') || 'NBA'));
+    }
+
     if (parsedUrl.pathname === '/public-crest' && req.method === 'GET') {
         let image = null;
         try { image = await footballService.crest(Number(parsedUrl.searchParams.get('id'))); } catch { /* the video shows initials instead */ }
@@ -7043,6 +7061,7 @@ if (SITE_PUBLIC_MODE) {
     automationReports.start();
     planReminders.start();
     footballService.start();
+    basketballService.start();
     console.log('[PredictionFeed] Public API ready; waiting for authenticated worker snapshots.');
 } else {
     refreshRetrainingModelArtifactFromLog();

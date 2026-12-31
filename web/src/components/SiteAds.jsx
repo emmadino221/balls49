@@ -11,7 +11,7 @@ const PAGE_SCRIPTS = ['https://czernik.org/14/c86f02bbf96e9646afd668b208bf0714']
 const SMARTLINK = 'https://budgetezy.org/4/a7042e1a69bbc62f33231cb9a458819c';
 // Reading pages that are free for everyone. The Social Bar loads only here: never add a page where people sign in,
 // pay, or write something to us, because it could read or change what is on it.
-const READING_PAGES = ['home', 'history', 'football', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record',
+const READING_PAGES = ['home', 'history', 'football', 'basketball', 'virtual-football', 'virtual-results', 'time-analysis', 'gap-analysis', 'record',
   'about', 'guide', 'calculator', 'suggestions', 'videos'];
 // The banner and the link are closed off from the site, so they are on the other free pages too.
 // Not on: pricing (an ad there draws away people about to pay), the paid 49ja predictions, login, sign-up, account, automation and the owner's pages.

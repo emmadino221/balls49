@@ -5,6 +5,7 @@ import PrivacyPage from './pages/PrivacyPage.jsx';
 import TermsPage from './pages/TermsPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
+import BasketballPage from './pages/BasketballPage.jsx';
 import FootballPage from './pages/FootballPage.jsx';
 import VirtualFootballPage from './pages/VirtualFootballPage.jsx';
 import VirtualAutomationPage from './pages/VirtualAutomationPage.jsx';
@@ -38,6 +39,7 @@ export function getPageName() {
   if (!route || route === 'index.html') return 'home';
   if (route === 'automation.html') return 'automation';
   if (route === 'football.html') return 'football';
+  if (route === 'basketball.html') return 'basketball';
   if (route === 'virtual-football.html') return 'virtual-football';
   if (route === 'virtual-results.html') return 'virtual-results';
   if (route === 'virtual-automation.html') return 'virtual-automation';
@@ -75,6 +77,7 @@ export function PageRenderer({ page, session }) {
   if (page === 'privacy') return <PrivacyPage />;
   if (page === 'automation') return <AutomationPage />;
   if (page === 'football') return <FootballPage />;
+  if (page === 'basketball') return <BasketballPage />;
   if (page === 'virtual-football') return <VirtualFootballPage />;
   if (page === 'virtual-results') return <VirtualFootballPage showResults />;
   if (page === 'virtual-automation') return <VirtualAutomationPage />;

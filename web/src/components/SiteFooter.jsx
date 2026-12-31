@@ -8,7 +8,7 @@ export default function SiteFooter({ session, onSignOut }) {
     <div className="footer-inner">
       <div className="footer-brand-block">
         <Logo className="footer-logo" />
-        <p>49ja and football predictions, with every result kept on record.</p>
+        <p>49ja, football and basketball predictions, with every result kept on record.</p>
       </div>
       <div className="footer-col footer-col-explore">
         <h2>Pages</h2>
@@ -18,6 +18,7 @@ export default function SiteFooter({ session, onSignOut }) {
         <a href="virtual-football.html">Virtual Football</a>
         <a href="virtual-results.html">Virtual Football results</a>
         <a href="football.html">Football</a>
+        <a href="basketball.html">Basketball</a>
         <a href="history.html">Prediction history</a>
         <a href="analysis.html">Prediction analysis</a>
         <a href="guide.html">Prediction guide</a>

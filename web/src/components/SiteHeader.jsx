@@ -5,7 +5,7 @@ import Logo from './Logo.jsx';
 import { useMemberTools, visibleItems } from '../member-tools.js';
 
 const byPage = page => primaryNavigation.find(item => item.page === page);
-const mainItems = ['home', 'predictions', 'football', 'virtual-football', 'history', 'time-analysis', 'gap-analysis', 'record'].map(byPage);
+const mainItems = ['home', 'predictions', 'football', 'basketball', 'virtual-football', 'history', 'time-analysis', 'gap-analysis', 'record'].map(byPage);
 const moreItems = [...primaryNavigation.filter(item => !mainItems.includes(item) && item.page !== 'account'), ...moreNavigation];
 
 function MenuLink({ item, page, ...rest }) {

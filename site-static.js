@@ -3,10 +3,10 @@ const fs = require('fs');
 const path = require('path');
 
 const pages = new Set(['terms.html', 'privacy.html', 'index.html', 'account.html', 'journal.html', 'analysis.html', 'statistics-analysis.html', 'automation-monitor.html', 'virtual-monitor.html', 'pick-videos.html', 'about.html',
-    'automation.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html', 'record.html', 'pricing.html', 'predictions.html', 'history.html', 'gap-analysis.html', 'time-analysis.html', 'guide.html', 'calculator.html',
+    'automation.html', 'football.html', 'basketball.html', 'virtual-football.html', 'virtual-results.html', 'virtual-automation.html', 'record.html', 'pricing.html', 'predictions.html', 'history.html', 'gap-analysis.html', 'time-analysis.html', 'guide.html', 'calculator.html',
     'testimonials.html', 'suggestions.html', 'videos.html', 'contact.html', 'free-trial.html', 'login.html', 'signup.html', 'verify-email.html', 'reset-password.html']);
 // Pages anyone can read, for search engines (sitemap.xml). Member, owner and sign-in pages are left out.
-const publicPages = ['', 'predictions.html', 'football.html', 'virtual-football.html', 'virtual-results.html', 'history.html', 'record.html',
+const publicPages = ['', 'predictions.html', 'football.html', 'basketball.html', 'virtual-football.html', 'virtual-results.html', 'history.html', 'record.html',
     'time-analysis.html', 'gap-analysis.html', 'suggestions.html', 'guide.html', 'videos.html', 'calculator.html', 'pricing.html',
     'free-trial.html', 'signup.html', 'about.html', 'contact.html', 'terms.html', 'privacy.html'];
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
