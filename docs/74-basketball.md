@@ -25,7 +25,8 @@ EuroLeague's own feed is not used: it says a key is required and its rules could
   and never changes it, settles with overtime included. A game called off or moved by more than a day is void.
 - Combinations of 3, 5 and 10 games. No 20: in the test it almost never won, and there are rarely 20 games.
 - Tables `basketball_games`, `basketball_picks`, `basketball_state`, `basketball_tickets`.
-- No club logos: `TeamBall.jsx` draws a ball in the team's colour.
+- `TeamBall.jsx` shows the NBA logo from `a.espncdn.com` (asked for by the owner, who was told logos are trademarks).
+  If a logo cannot load, and for EuroLeague clubs, it draws a ball in the team's colour with its letters.
 
 ## Test on past seasons
 
