@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
 import { apiRequest } from '../auth.js';
 import { useDrawClock } from '../draw-clock.js';
+import Skip49 from './Skip49.jsx';
 import './market-dashboard.css';
 import './logic-board.css';
 
@@ -15,7 +16,8 @@ const GOAL = {
 };
 const MARK = { W: ['win', 'won'], L: ['loss', 'lost'], '-': ['skip', 'no pick'] };
 
-function LogicPick({ market, pick }) {
+function LogicPick({ market, pick, skip }) {
+  if (!pick && skip === '49') return <Skip49 />;
   if (!pick) return <span className="md-muted">No pick this draw</span>;
   if (NUMBERS.includes(market)) return <span className="ld-balls">{pick.map(n => <span key={n} className={`ball-number ball-${ballColour(n)}`}>{n}</span>)}</span>;
   if (market === 'totalColor') return <span className="ld-colours">{(pick.length === 3 ? pick : [...pick, 'black']).map(c => <Colour key={c} c={c} />)}</span>;
@@ -27,7 +29,7 @@ function Logic({ market, l, draws, ready }) {
   const wins = l.bets - l.losses, rate = l.bets ? Math.round(1000 * wins / l.bets) / 10 : null;
   return <li className={`lb-logic${l.live ? ' is-live' : ''}`}>
     <div className="lb-name"><b>{l.short}</b><small>{l.long}</small>{l.live && <span className="lb-live">Live prediction uses this now</span>}</div>
-    <div className="lb-pick"><small>Next pick</small>{ready ? <LogicPick market={market} pick={l.pick} /> : <span className="md-muted">Waiting for the bot…</span>}</div>
+    <div className="lb-pick"><small>Next pick</small>{ready ? <LogicPick market={market} pick={l.pick} skip={l.skip} /> : <span className="md-muted">Waiting for the bot…</span>}</div>
     <div className="lb-rate"><small>Win rate</small><strong>{rate === null ? '–' : `${rate}%`}</strong><small>luck {Math.round(l.luck * 1000) / 10}%</small></div>
     <div className="lb-count"><small>{l.bets.toLocaleString('en-GB')} draws</small><span><b className="stay-w">{wins.toLocaleString('en-GB')} won</b> <b className="stay-l">{l.losses.toLocaleString('en-GB')} lost</b></span></div>
     <div className="lb-runs"><span>Losing run <b>{l.run}</b>, longest <b>{l.longest}</b></span><span>Winning run <b>{l.winRun}</b>, longest <b>{l.longestWin}</b></span></div>

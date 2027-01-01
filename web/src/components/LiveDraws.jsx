@@ -1,3 +1,4 @@
+import Skip49 from './Skip49.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { MARKETS } from '../market-dashboard.js';
 import DrawTimer from './DrawTimer.jsx';
@@ -28,7 +29,7 @@ const nums = v => (Array.isArray(v) ? v : [v]).map(Number).filter(n => Number.is
 const skipped = <span className="md-muted">Skips this draw</span>;
 
 // One market's pick for the next draw, as the predictions page gives it.
-function Pick({ market, p }) {
+function Pick({ market, p, skip }) {
   if (p === undefined) return <span className="md-muted">…</span>;
   if (market === 'betzero' || market === 'betzeroSingle') {
     const list = nums(p);
@@ -38,7 +39,7 @@ function Pick({ market, p }) {
     const list = nums(p);
     return list.length ? <><span className="ld-balls">{list.map(n => <Ball key={n} n={n} />)}</span><small>to come out</small></> : skipped;
   }
-  if (market === 'rainbow') return p && p !== 'SKIP' ? <><Colour c={String(p).toLowerCase()} /><small>2 or more balls of this colour</small></> : skipped;
+  if (market === 'rainbow') return p && p !== 'SKIP' ? <><Colour c={String(p).toLowerCase()} /><small>2 or more balls of this colour</small></> : skip === '49' ? <Skip49 /> : skipped;
   if (market === 'totalColor1') {
     const c = p?.status === 'ACTIVE' ? p.top1?.[0] : null;
     return c ? <><Colour c={String(c).toLowerCase()} /><small>wins the draw</small></> : skipped;
@@ -134,6 +135,7 @@ export default function LiveDraws({ onNewDraw }) {
         }));
         const ready = results.filter(([, p]) => p && Number(p.drawId) === openDraw);
         if (active && ready.length) setPicks({ drawId: openDraw, markets: Object.fromEntries(ready.map(([m, p]) => [m, p.predicted?.[m]])),
+          skip: ready.find(([m]) => m === 'rainbow')?.[1].predicted?.rainbowSkip,
           rules: Object.fromEntries(ready.map(([m, p]) => [m, p.rule || null])) });
         if (active && ready.length === MARKETS.length) return;
       } catch (e) {
@@ -157,7 +159,7 @@ export default function LiveDraws({ onNewDraw }) {
       <p>What the website and members get. Each logic's own pick and record is in the next section.</p>
       <ul>
         {MARKETS.map(([id, name]) => <li key={id}><span>{name}</span>
-          {showPicks ? <><Pick market={id} p={showPicks.markets[id]} /><RuleTag r={showPicks.rules?.[id]} /></> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
+          {showPicks ? <><Pick market={id} p={showPicks.markets[id]} skip={id === 'rainbow' ? showPicks.skip : null} /><RuleTag r={showPicks.rules?.[id]} /></> : <span className="md-muted">{openDraw ? 'Waiting for the bot…' : 'Waiting for the clock…'}</span>}</li>)}
       </ul>
     </div>
     {error && <p className="md-error" role="alert">{error} Showing the last draws loaded.</p>}

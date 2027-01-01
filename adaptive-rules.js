@@ -79,6 +79,11 @@ function tags(rules, worst = null) {
 const lastDraw = (order, s) => order.filter(n => s.numberGaps[n - 1] === 0);
 function lastBalls(s) { return s.numberGaps.map((gap, i) => gap === 0 ? i + 1 : null).filter(Boolean); }
 
+// Whether ball 49 came out in the last draw. Rainbow's Last win skips the next draw then, whatever
+// colour won (the owner's rule).
+const after49 = (s, targetDrawId) => !ownPicks.usable(s, targetDrawId) && lastBalls(s).includes(49);
+const skips49 = (market, rule, had49) => market === 'rainbow' && rule === 'LAST_WINNER' && had49 === true;
+
 // What a rule picks from our statistics, or null when it cannot pick (unusable statistics or a tie).
 // Numbers: an array (4 for BetZero, 1 otherwise). Colours: a colour, or two for 3-way (three when Learning leaves out a tie). Hi/Lo: 'HIGH' | 'LOW'.
 function pick(market, rule, s, targetDrawId) {
@@ -97,6 +102,7 @@ function pick(market, rule, s, targetDrawId) {
         const up = [...COLOURS].sort((a, b) => t[a] - t[b]);        // fewest wins first
         if (rule === 'FEWEST_WINS') return t[up[0]] !== t[up[1]] ? up[0] : null;
         if (rule === 'MOST_WINS') return t[up[2]] !== t[up[1]] ? up[2] : null;
+        if (skips49(market, rule, lastBalls(s).includes(49))) return null;
         if (rule === 'LAST_WINNER') { const w = winningColour(lastBalls(s)); return COLOURS.includes(w) ? w : null; }
         if (rule === 'FEWEST_PAIR') return t[up[1]] !== t[up[2]] ? [up[0], up[1]] : null;
         if (rule === 'MOST_PAIR') return t[up[0]] !== t[up[1]] ? [up[1], up[2]] : null;
@@ -272,4 +278,4 @@ function cleanRecord(value) {
     return { rules, runs, ...lockedOf(m => Array.isArray(value.locked) && value.locked.includes(m)), switched: (Array.isArray(value.switched) ? value.switched : []).slice(0, MARKETS.length).map(cleanSwitch).filter(Boolean) };
 }
 
-module.exports = { STAY_RULES, WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };
+module.exports = { after49, skips49, STAY_RULES, WINDOW, REPLAY, MIN_JUDGED, RULES, DEFAULT, LABELS, TAGS, tag, tags, MARKETS, pick, judge, replay, nextRule, update, picks, clean, cleanRecord, forRecord };

@@ -5,6 +5,7 @@ import { apiRequest } from '../auth.js';
 import PredictionMarketStats from '../components/PredictionMarketStats.jsx';
 import PredictionAnalysisPanel from '../components/PredictionAnalysisPanel.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
+import Skip49 from '../components/Skip49.jsx';
 import RuleTag from '../components/RuleTag.jsx';
 import StreakWarning, { hasWarning, useStreakWarnings } from '../components/StreakWarning.jsx';
 import './predictions-page.css';
@@ -90,7 +91,7 @@ function LiveMarketPick({ record, marketId }) {
   if (marketId === 'rainbow') {
     return predicted.rainbow && predicted.rainbow !== 'SKIP'
       ? <span className={`color-name color-${String(predicted.rainbow).toLowerCase()}`}><i aria-hidden="true" />{predicted.rainbow}</span>
-      : <span className="no-pick">Waiting</span>;
+      : predicted.rainbowSkip === '49' ? <Skip49 /> : <span className="no-pick">Waiting</span>;
   }
   if (marketId === 'totalColor') {
     return <TotalColorPick pick={predicted.totalColor} />;

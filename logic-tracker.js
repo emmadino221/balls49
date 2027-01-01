@@ -8,7 +8,7 @@
 // with one pick and one result per key, in order. The last 2,000 draws are kept one by one; older ones
 // are added into `past`, { since, settled, totals: { key: [bets, losses, run, longest, winRun, longestWin] } }. '' and '-' mean the logic had no pick, which
 // neither counts nor ends a run. Balls49 draws are random: a record is past results, not an edge.
-const { RULES, MARKETS, STAY_RULES, tag, pick: rulePick, judge } = require('./adaptive-rules');
+const { RULES, MARKETS, STAY_RULES, tag, pick: rulePick, judge, skips49 } = require('./adaptive-rules');
 const { LEARNED } = require('./learned-picks');
 const stay = require('./stay-statistics');
 const { fromDraws } = require('./own-draw-statistics');
@@ -141,13 +141,14 @@ function totals(state) {
 
 // The owner's board: each market's logics with their pick for drawId, their record and their latest
 // results (oldest first, matching `draws`). live: { market: rule } of the live predictions.
-function summary(state, drawId, live = null, latest = 20) {
+// had49: whether ball 49 came out in the last draw, so a logic that skips because of it says so.
+function summary(state, drawId, live = null, latest = 20, had49 = false) {
     const rows = state?.draws || [], settled = rows.filter(r => r[2] !== null), recent = settled.slice(-latest);
     const markets = Object.fromEntries(MARKETS.map(m => [m, []]));
     const all = totals(state);
     LOGICS.forEach(({ market, rule, key }, i) => {
         const t = tagOf(rule);
-        markets[market].push({ rule, short: t.short, long: t.long, tone: t.tone, live: live?.[market] === rule,
+        markets[market].push({ rule, short: t.short, long: t.long, tone: t.tone, live: live?.[market] === rule, ...(skips49(market, rule, had49) && { skip: '49' }),
             luck: Math.round((market === 'totalColor' && rule === LEARNED ? learnedLuck(rows, i) : luck(market, rule)) * 1000) / 1000, pick: pickOf(state, drawId, market, rule), ...all[key], recent: recent.map(row => row[2][i]).join('') });
     });
     return { drawId: Number(drawId) || null, ready: rows.some(r => r[0] === Number(drawId)), since: state?.past?.since ?? settled[0]?.[0] ?? null,

@@ -1,5 +1,6 @@
 import Bet49Pick from '../components/Bet49Pick';
 import React, { useEffect, useState } from 'react';
+import Skip49 from '../components/Skip49.jsx';
 import TotalColorPick from '../components/TotalColorPick.jsx';
 import { OptimizerCall } from '../components/OptimizerCall.jsx';
 import StreakWarning, { useStreakWarnings } from '../components/StreakWarning.jsx';
@@ -35,7 +36,7 @@ function Pick({ record, market }) {
   const pick = record.predicted || {};
   if (market === 'betzero') return pick.betzero?.length ? <span className="pick-balls">{pick.betzero.map((n, i) => <Ball key={`${n}-${i}`} value={n} />)}</span> : <span className="no-pick">No active pick this draw</span>;
   if (market === 'bet49') return <Bet49Pick value={pick.bet49} />;
-  if (market === 'rainbow') return pick.rainbow && pick.rainbow !== 'SKIP' ? <span className={`color-name color-${String(pick.rainbow).toLowerCase()}`}><i />{pick.rainbow}</span> : <span className="no-pick">No active pick this draw</span>;
+  if (market === 'rainbow') return pick.rainbow && pick.rainbow !== 'SKIP' ? <span className={`color-name color-${String(pick.rainbow).toLowerCase()}`}><i />{pick.rainbow}</span> : pick.rainbowSkip === '49' ? <Skip49 /> : <span className="no-pick">No active pick this draw</span>;
   if (market === 'hilo') return pick.hilo && pick.hilo !== 'SKIP' ? <span className={`range-tag range-${String(pick.hilo).toLowerCase()}`}>{pick.hilo}</span> : <span className="no-pick">No active pick this draw</span>;
   if (market === 'totalColor') {
     return <TotalColorPick pick={pick.totalColor} />;

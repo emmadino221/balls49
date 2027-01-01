@@ -541,6 +541,7 @@ function publicLivePicks(live) {
         bet49: bet49Numbers(live.bet49Pick),
         betzeroSingle: betzeroSingle.pick(live.betzeroSinglePick),
         rainbow: live.rainbowStatus === 'ACTIVE' ? live.topColor?.name || 'SKIP' : 'SKIP',
+        ...(live.rainbowStatus !== 'ACTIVE' && live.rainbowSkip49 === true && { rainbowSkip: '49' }),   // why it skips
         totalColor: {
             status: live.totalColorPred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
             topColors: Array.isArray(live.totalColorPred?.topColors) ? live.totalColorPred.topColors : [],
@@ -1184,6 +1185,7 @@ function buildPublicFeedHistory() {
             bet49: bet49Numbers(record.predicted?.bet49),
             betzeroSingle: betzeroSingle.recordPick(record),
             rainbow: record.predicted?.rainbow || 'SKIP',
+            ...(record.predicted?.rainbowSkip === '49' && { rainbowSkip: '49' }),
             totalColor: record.predicted?.totalColor ? {
                 status: record.predicted.totalColor.status || 'SKIP',
                 topColors: Array.isArray(record.predicted.totalColor.topColors) ? record.predicted.totalColor.topColors : [],
@@ -1427,6 +1429,7 @@ function buildPublicFeedCurrent() {
             bet49Pick: bet49Numbers(pred.bet49Pick),
             betzeroSinglePick: betzeroSingle.pick(pred.betzeroSinglePick),
             rainbowStatus: pred.rainbowStatus === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
+            rainbowSkip49: pred.rainbowSkip49 === true,
             topColor: pred.topColor?.name ? { name: String(pred.topColor.name) } : null,
             totalColorPred: {
                 status: pred.totalColorPred?.status === 'ACTIVE' ? 'ACTIVE' : 'SKIP',
@@ -2734,6 +2737,7 @@ async function sendPrediction(drawId, drawDate, pred) {
             bet49: bet49Numbers(pred.bet49Pick),
             betzeroSingle: betzeroSingle.pick(pred.betzeroSinglePick),
             rainbow: pred.rainbowStatus === 'ACTIVE' ? pred.topColor.name : 'SKIP',
+            ...(pred.rainbowSkip49 && { rainbowSkip: '49' }),
             totalColor: pred.totalColorPred,
             totalColor1: pred.totalColor1Pred,
             hilo: pred.hiloStatus === 'ACTIVE' ? pred.sumRange : 'SKIP'
@@ -2764,13 +2768,14 @@ async function sendPrediction(drawId, drawDate, pred) {
         ? pred.unlikely4.map(x => `${getBallEmoji(x.number)} <b>${x.number}</b>`).join(' · ') : '';
     const rainbowPickText = pred.rainbowStatus === 'ACTIVE'
         ? `${cEm[pred.topColor.name] || '⚪'} <b>${pred.topColor.name.toUpperCase()}</b>` : '';
+    const rainbowSkipText = pred.rainbowSkip49 ? '⏭️ Skipped because of 49 (it came out in the last draw)' : '';
     const tcPickText = pred.totalColorPred.status === 'ACTIVE'
         ? getTotalColorTargets(pred.totalColorPred).map(color => `${cEm[color]} <b>${totalColorName(color)}</b>`).join(' + ') : '';
     const hlPickText = pred.hiloStatus === 'ACTIVE'
         ? `${pred.sumRange === 'HIGH' ? '📈' : '📉'} <b>${pred.sumRange}</b>` : '';
     const u4Format = pickBlock('🔵 BETZERO', 'betzero', 'u4', betzeroPickText);
     const bet49Format = pickBlock('🎯 BET49', 'bet49', 'bet49', bet49Numbers(pred.bet49Pick).map(n => `${getBallEmoji(n)} <b>${n}</b>`).join(' '));
-    const rainbowFormat = pickBlock('🌈 RAINBOW', 'rainbow', 'color', rainbowPickText);
+    const rainbowFormat = pickBlock('🌈 RAINBOW', 'rainbow', 'color', rainbowPickText || rainbowSkipText);
     const tcFormat = pickBlock('🎨 TOTAL COLOR · 3-WAY', 'totalColor', 'totalColor', tcPickText);
     const tc1Format = pickBlock('🎨 WINNING COLOR', 'totalColor1', 'totalColor1', pred.totalColor1Pred?.status === 'ACTIVE'
         ? pred.totalColor1Pred.top1.map(color => `${cEm[color] || '⚪'} <b>${totalColorName(color)}</b>`).join(' + ') : '');
@@ -2855,7 +2860,7 @@ let logicBoardCache = { state: null, prediction: null, board: null };
 function logicBoard(prediction) {
     if (!logicState || !prediction) return null;
     if (logicBoardCache.state !== logicState || logicBoardCache.prediction !== prediction) logicBoardCache = { state: logicState, prediction,
-        board: logicTracker.summary(logicState, prediction.drawId, { ...adaptiveRules.DEFAULT, ...prediction.pred?.adaptive?.rules }) };
+        board: logicTracker.summary(logicState, prediction.drawId, { ...adaptiveRules.DEFAULT, ...prediction.pred?.adaptive?.rules }, 20, prediction.pred?.after49 === true) };
     return logicBoardCache.board;
 }
 // Fast and Slow's counts from the logic records, which never start over (the stay tracker keeps 2,000 draws).
@@ -2947,7 +2952,10 @@ function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRul
     // Rainbow and Winning Color each have their own rule; Total Color 3-way picks two colours.
     const totals = ownColours ? { red: ownColours.red, blue: ownColours.blue, green: ownColours.green } : null;
     const rainbowStatus = live.rainbow ? 'ACTIVE' : 'SKIP';
-    const rbSkipReason = live.rainbow ? '' : noPick('rainbow');
+    // Rainbow's Last win skips the draw after one with ball 49; the pages and the overlay say so.
+    const after49 = adaptiveRules.after49(ownStats, targetDrawId);
+    const rainbowSkip49 = !live.rainbow && adaptiveRules.skips49('rainbow', rule('rainbow'), after49);
+    const rbSkipReason = live.rainbow ? '' : rainbowSkip49 ? '49 came out in the last draw' : noPick('rainbow');
     const selectedColorName = live.rainbow;
     const rawColorFreq = selectedColorName ? colorFreqs100[selectedColorName] : 0;
     const topColor = { name: selectedColorName, freq: rawColorFreq, freqs: colorFreqs100, weighted: rawColorFreq };
@@ -2979,7 +2987,7 @@ function computePredictions(histRaw, ownStats, targetDrawId, rules = adaptiveRul
 
     return {
         unlikely4, betzeroStatus, bzSkipReason, bet49Pick, betzeroSinglePick,
-        topColor, rainbowStatus, rbSkipReason,
+        topColor, rainbowStatus, rbSkipReason, after49, rainbowSkip49,
         totalColorPred,
         colorRanking,
         totalColor1Pred,
@@ -4484,6 +4492,7 @@ async function handleHttpRequest(req, res) {
                         bet49: bet49Numbers(record.predicted.bet49),
                         betzeroSingle: betzeroSingle.recordPick(record),
                         rainbow: safeText(record.predicted.rainbow),
+                        ...(record.predicted.rainbowSkip === '49' && { rainbowSkip: '49' }),
                         totalColor: record.predicted.totalColor && typeof record.predicted.totalColor === 'object' ? {
                             status: safeText(record.predicted.totalColor.status),
                             topColors: safeArray(record.predicted.totalColor.topColors, 3).map(value => String(value).slice(0, 20)),
@@ -4821,7 +4830,7 @@ async function handleHttpRequest(req, res) {
                 bad: m.badLosingRun, worst: m.longestLosses };
         };
         const livePicks = publicLivePicks(lastPrediction.pred);
-        const tip = (market, m) => ({ market, pick: m.in_plan ? aiAssistantPick(market, livePicks[market]) : null, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
+        const tip = (market, m) => ({ market, pick: m.in_plan ? aiAssistantPick(market, livePicks[market]) : null, skip: m.in_plan && market === 'rainbow' ? livePicks.rainbowSkip || null : null, name: names[market], inPlan: m.in_plan, play: m.in_plan ? m.play : null,
             call: m.in_plan ? m.call : null, why: m.in_plan ? (m.call === 'PLAY' ? m.why : m.against).slice(0, 2) : [],
             streak: m.in_plan ? streakOf(market) : null });
         let tips;
@@ -5699,6 +5708,7 @@ async function handleHttpRequest(req, res) {
                 bet49: bet49Numbers(previousRecord.predicted?.bet49),
                 betzeroSingle: betzeroSingle.recordPick(previousRecord),
                 rainbow: previousRecord.result?.rainbow === 'SKIP' ? 'SKIP' : (previousRecord.predicted?.rainbow || 'SKIP'),
+                ...(previousRecord.predicted?.rainbowSkip === '49' && { rainbowSkip: '49' }),
                 totalColor: previousRecord.predicted?.totalColor ? {
                     status: previousRecord.predicted.totalColor.status || 'SKIP',
                     topColors: Array.isArray(previousRecord.predicted.totalColor.topColors) ? previousRecord.predicted.totalColor.topColors : [],
@@ -5789,7 +5799,7 @@ async function handleHttpRequest(req, res) {
         if (market === 'betzero') selectedPicks.betzero = publicPrediction.predicted.betzero;
         if (market === 'bet49') selectedPicks.bet49 = publicPrediction.predicted.bet49;
         if (market === 'betzeroSingle') selectedPicks.betzeroSingle = publicPrediction.predicted.betzeroSingle;
-        if (market === 'rainbow') selectedPicks.rainbow = publicPrediction.predicted.rainbow;
+        if (market === 'rainbow') Object.assign(selectedPicks, { rainbow: publicPrediction.predicted.rainbow }, publicPrediction.predicted.rainbowSkip && { rainbowSkip: publicPrediction.predicted.rainbowSkip });
         if (market === 'totalColor') selectedPicks.totalColor = publicPrediction.predicted.totalColor;
         if (market === 'totalColor1') selectedPicks.totalColor1 = publicPrediction.predicted.totalColor1;
         if (market === 'hilo') selectedPicks.hilo = publicPrediction.predicted.hilo;

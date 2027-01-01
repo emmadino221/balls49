@@ -64,6 +64,7 @@ function TipGame({ tip, compact }) {
     {!tip.inPlan ? <p className="tip-note">The live pick for this game comes with a plan that includes it.</p>
       : tip.pick ? <Pick market={tip.market} pick={tip.pick} />
       : !noPick ? <p className="tip-text">{tip.play}</p>
+      : tip.skip === '49' ? <p className="tip-note">Skipped because of 49: it came out in the last draw.</p>
       : tip.market ? <p className="tip-note">No pick for this game this draw.</p> : null}
     {tip.why.slice(0, compact ? 1 : 2).filter(reason => !/^no pick/i.test(reason)).map(reason => <p key={reason} className="tip-why">{cap(reason)}</p>)}
     {tip.streak && <Streak streak={tip.streak} />}

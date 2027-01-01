@@ -3,7 +3,7 @@
 // their choice on every draw (logic-tracker.js makes every logic's pick). Saved as
 // config.logicPlay = { market: rule }; a market left out plays the live prediction.
 // Only that session's bets change: the predictions everyone else sees stay as they are.
-const { judge } = require('./adaptive-rules');
+const { judge, skips49 } = require('./adaptive-rules');
 const { KEY_MARKET } = require('./logic-filter');
 const { FOUR, rulesOf, tagOf, pickOf, picksOf } = require('./logic-tracker');
 const { outcome } = require('./betzero-single');
@@ -37,11 +37,12 @@ function apply(pred, config, pickOf) {
         // A suggested plan sizes Bet49 for one number, so four numbers do not play under one.
         const planned = rule === FOUR && !!config.suggestionStrategy;
         const pick = planned ? null : pickOf(market, rule), status = pick ? 'ACTIVE' : 'SKIP';
-        const reason = pick ? null : planned ? 'four numbers cannot run with a suggested plan.'
+        const skip49 = !pick && skips49(market, rule, pred.after49);
+        const reason = pick ? null : skip49 ? '49 came out in the last draw' : planned ? 'four numbers cannot run with a suggested plan.'
             : `playing ${tagOf(rule).short}: it has no pick for this draw (a tie, or its statistics are not ready yet).`;
         if (market === 'betzero') Object.assign(out, { betzeroStatus: status, unlikely4: (pick || []).map(number => ({ number })), bzSkipReason: reason });
         if (market === 'bet49') Object.assign(out, { bet49Pick: pick || [], bet49SkipReason: reason });
-        if (market === 'rainbow') Object.assign(out, { rainbowStatus: status, topColor: { ...pred.topColor, name: pick }, rbSkipReason: reason });
+        if (market === 'rainbow') Object.assign(out, { rainbowStatus: status, topColor: { ...pred.topColor, name: pick }, rbSkipReason: reason, rainbowSkip49: skip49 });
         if (market === 'hilo') Object.assign(out, { hiloStatus: status, sumRange: pick, hlSkipReason: reason });
         if (market === 'totalColor1') out.totalColor1Pred = { status, top1: pick ? [pick] : [], rule };
         if (market === 'totalColor') out.totalColorPred = { ...totalColor3WayPrediction(pick ? { status, top2: pick } : null), rule, ...(reason ? { skipReason: reason } : {}) };

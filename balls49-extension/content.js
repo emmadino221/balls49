@@ -807,6 +807,7 @@ function injectLiveOverlay() {
         .b49-ball.is-blue { --ball: #2468cf; --light: #7fb8ff; --dark: #0c2d66; }
         .b49-ball.is-green { --ball: #18884d; --light: #6fdd9f; --dark: #07401f; }
         .b49-ball.is-yellow { --ball: #f0bc2e; --light: #fff0ad; --dark: #8c6108; color: #2a1d02; text-shadow: none; }
+        .b49-skip { flex: 1 1 120px; font-weight: 600; line-height: 1.35; }
         .b49-colour { height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; background: #c62f27; color: #fff; font-size: 13px; font-weight: 800; }
         .b49-colour.is-blue { background: #1c62b9; }
         .b49-colour.is-green { background: #11773f; }
@@ -1038,6 +1039,7 @@ function showPicks(live, halted) {
         if (Array.isArray(pick?.numbers)) items.append(...pick.numbers.map(n => make('span', `b49-ball ${ballTone(Number(n))}`, String(n))));
         else if (Array.isArray(pick?.colours)) items.append(...pick.colours.map(c => make('span', `b49-colour ${tone(c)}`, c.charAt(0).toUpperCase() + c.slice(1))));
         else if (pick?.side) items.append(make('span', 'b49-colour is-side', pick.side === 'HIGH' ? '▲ High' : pick.side === 'LOW' ? '▼ Low' : String(pick.side)));
+        else if (game.skip === '49') items.append(make('span', 'b49-ball is-yellow', '49'), make('span', 'b49-skip', 'Skipped because of 49 in the last draw'));
         else items.textContent = 'No pick this draw';
         row.append(head, items);
         box.append(row);
