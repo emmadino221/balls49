@@ -153,7 +153,7 @@ function command(s, cfg, busy, records = [], older = null) {
   if (action === 'strategy-preview') return { done: true, result: { preview: plan } };
   if (!s.stats.isHalted || busy || strategy.recovery(s)) throw fail('Stop and finish recovery before applying a suggestion.');
   if (cfg.settings?.token !== plan.token) throw fail('History or settings changed. Preview the plan again.');
-  if (plan.good === false && cfg.settings.accept !== true) throw fail('This plan did not do well in its test. Tick the box to use it anyway.');
+  if (plan.good === false && cfg.settings.accept !== true) throw fail('This plan did not do well in its test. Test it again, then tick the box to use it anyway.');
   const stuck = s.config.warningPause === true && warningPause.neverBets({ plans: plan.plans }); if (stuck) throw fail(stuck);
   strategy.install(s, plan); c.revision++;
   return { done: true };

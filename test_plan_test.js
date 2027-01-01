@@ -92,3 +92,40 @@ test('updating the rules keeps a chosen plan when no newer one passes the check'
     assert.equal(s.config.suggestionStrategy.plans[0].steps, 4);
     assert.match(s.config.suggestionStrategy.message, /your plan continues/);
 });
+
+// Draws 50 seconds apart that end now, the way the website keeps them.
+function dated(records) {
+    const stamp = at => { const d = new Date(at + 3600000), two = n => String(n).padStart(2, '0'); return `${two(d.getUTCDate())}-${'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.substr(d.getUTCMonth() * 3, 3)}-${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
+    return records.map((r, i) => ({ ...r, drawDate: stamp(Date.now() - (records.length - i) * 50000) }));
+}
+test('today is the whole log; seven days join it to the saved draws, each draw once', () => {
+    const all = dated(history(11, 1, 20000)), log = all.slice(-300), older = all.slice(0, -250);   // 50 draws in both
+    const ask = (window, extra = {}) => strategy.preview({ ...settings, window, ...extra }, log, older);
+    assert.equal(ask('today').draws, 300);
+    const week = ask('week');
+    assert.ok(week.draws <= 7 * 1728 + 2 && week.draws >= 7 * 1728 - 74, `${week.draws} draws`);
+    assert.equal(week.toDraw, '20000');
+    assert.ok(week.tests[0].older.draws > 5000, 'tested on the week before');
+    // Saved a little later, when older draws have left the seven days and new ones have come in.
+    const sent = { ...week.request, toDraw: week.toDraw, fromDraw: String(Number(week.fromDraw) - 3) };
+    assert.equal(strategy.preview(sent, log, older).draws, week.draws + 3);
+    assert.equal(ask('week', { toDraw: week.toDraw, fromDraw: week.fromDraw }).token, week.token);
+    assert.throws(() => ask('week', { toDraw: week.toDraw, fromDraw: '5' }), /Test it again/);
+    assert.throws(() => strategy.preview({ ...settings, window: 'week' }, log, null), /could not be read/);
+    assert.throws(() => ask('constructor'), /supported draw window/);
+});
+
+test('the ranking lists the same plans as testing each one, safest first', async () => {
+    const all = dated(history(11, 1, 26000)), log = all.slice(-1200), older = all.slice(0, -1100);
+    const input = { ...settings, games: ['betzero'] }, { plans, left } = await strategy.rank(input, log, older);
+    assert.equal(plans.reduce((n, p) => n + 1 + p.also.length, left), 7);
+    assert.ok(plans.length > 1);
+    assert.equal(new Set(plans.map(p => p.rule + p.good)).size, plans.length, 'the same plan is listed once');
+    for (const [i, p] of plans.entries()) {
+        const { tests: [t], plans: [made] } = strategy.preview({ ...input, window: p.window }, log, older);
+        assert.deepEqual([p.fell, p.biggest, p.net, p.bets, p.good, p.base], [t.older.worstDrop, t.older.biggest, t.older.net, t.older.bets, t.good, made.base], String(p.window));
+        if (i) assert.ok(plans[i - 1].fell + plans[i - 1].biggest <= p.fell + p.biggest);
+    }
+    await assert.rejects(strategy.rank(input, log, null), /could not be read/);
+    await assert.rejects(strategy.rank({ ...input, base: 10 }, log, older), /base stake from NGN 50/);
+});

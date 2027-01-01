@@ -141,7 +141,7 @@
                 <div id="strategy-current" class="note"></div>
                 <div class="two" id="strategy-games"></div>
                 <div class="two">
-                    <label class="field">Look back<select id="strategy-window"><option value="50">Last 50 draws</option><option value="100" selected>Last 100 draws</option><option value="200">Last 200 draws</option><option value="500">Last 500 draws</option><option value="1000">Last 1000 draws</option></select></label>
+                    <label class="field">Look back<select id="strategy-window"><option value="50">Last 50 draws</option><option value="100" selected>Last 100 draws</option><option value="200">Last 200 draws</option><option value="500">Last 500 draws</option><option value="1000">Last 1000 draws</option><option value="today">All draws today</option><option value="week">Last 7 days</option></select></label>
                     <label class="field">Set stakes from<select id="strategy-stake-mode"><option value="capital">My capital</option><option value="base">My base stake</option></select></label>
                     <label class="field">Amount<input type="number" id="strategy-amount" min="50" step="1" placeholder="Capital (₦)"></label>
                     <label class="field">Risk budget<select id="strategy-risk"><option value="off">Off</option><option value="low">Low (10%)</option><option value="medium">Medium (25%)</option><option value="high">High (50%)</option></select></label>
@@ -153,6 +153,7 @@
                     <button id="strategy-preview-btn" class="btn-outline" type="button">Test this plan</button>
                     <button id="strategy-apply-btn" class="btn-outline" type="button" disabled>Save this plan</button>
                 </div>
+                <button id="strategy-rank-btn" class="btn-outline" type="button">Show safest plans first</button>
                 <div id="strategy-preview" class="note" role="status"></div>
                 <label class="check" id="strategy-accept-row" hidden><input type="checkbox" id="strategy-accept"> I have seen the test. Use this plan anyway.</label>
                 <p id="strategy-error" class="note" role="alert" style="display:none;"></p>

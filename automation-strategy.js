@@ -1,6 +1,7 @@
 'use strict';
 
 const { historySuggestions } = require('./site-content');
+const { drawTime } = require('./loss-review');
 const crypto = require('crypto');
 const Bet49Staking = require('./balls49-extension/bet49-staking');
 const warningPause = require('./warning-pause');
@@ -52,9 +53,18 @@ function reserve(key, base, steps, bet49ProfitMode = 'fixed') {
 }
 
 const WINDOWS = [50, 100, 200, 500, 1000];
+// Longer choices, the same as the website's Strategy suggestions. The bot's own log starts again at midnight,
+// so seven days also need the older draws the website keeps.
+const LONG = { today: "today's draws", week: 'the last 7 days' };
+function windowRecords(window, records, older, now = Date.now()) {
+    if (window !== 'week') return records;
+    if (!older?.length) throw fail('The last 7 days could not be read just now. Try again in a minute, or choose another number of draws.');
+    const own = new Set(records.filter(r => r?.result).map(r => String(r.drawId)));
+    return [...records, ...older.filter(r => !own.has(String(r.drawId)) && drawTime(r.drawDate) >= now - 7 * 86400000)];
+}
 // Why this game's plan cannot be saved, and which draw windows do give one now.
 function notEligible(key, market, window, records) {
-    const rule = market.gameplay, span = `the last ${window.toLocaleString('en-GB')} draws`;
+    const rule = market.gameplay, span = LONG[window] || `the last ${window.toLocaleString('en-GB')} draws`;
     const why = rule.status === 'weaker'
         ? `the plan from ${span} won less often than playing every pick (${rule.validation.winRate}% against ${rule.baseline.winRate}%), so it is not eligible`
         : `${span} do not have enough played examples for an eligible plan`;
@@ -70,16 +80,23 @@ function upTo(records, toDraw) {
     if (!Number.isSafeInteger(Number(toDraw)) || Number(toDraw) > latest || latest - Number(toDraw) > SHOWN_FOR) throw fail('New draws have come in since this plan was tested. Test it again.');
     return records.filter(r => Number(r?.drawId) <= Number(toDraw));
 }
+// The same for the first draw: seven days move on while the member reads the test, an hour (72 draws) at a time.
+function since(records, fromDraw) {
+    const first = records.reduce((least, r) => r?.result ? Math.min(least, Number(r.drawId) || Infinity) : least, Infinity);
+    if (!Number.isSafeInteger(Number(fromDraw)) || Math.abs(first - Number(fromDraw)) > SHOWN_FOR + 72) throw fail('New draws have come in since this plan was tested. Test it again.');
+    return fromDraw;
+}
 
 // With input.tested the plan is also tested on older draws, and one that did badly is shown too: the member
 // decides, and saving it needs input.accept. Without it, only plans that passed the check are given.
-function preview(input, allRecords, older = null) {
+// ready: history and test start worked out before, for ranking many plans (rank below).
+function preview(input, allRecords, older = null, ready = null) {
     if (!Array.isArray(input.games)) throw fail('Select at least one game.');
     const keys = [...new Set(input.games || [])];
     if(keys.some(k=>['totalColor2','unified'].includes(k))) throw fail('This prediction market has been removed. Choose another game.');
     if (!keys.length || keys.length > 6 || keys.some(k => !Object.hasOwn(games, k))) throw fail('Choose supported individual games.');
-    const window = Number(input.window);
-    if (!WINDOWS.includes(window)) throw fail('Choose a supported draw window.');
+    const window = Object.hasOwn(LONG, input.window) ? input.window : Number(input.window);
+    if (!LONG[window] && !WINDOWS.includes(window)) throw fail('Choose a supported draw window.');
     const capital = Number(input.capital);
     const capitalMode = input.capitalMode === true;
     const riskLevel = riskLevelFor(input);
@@ -88,8 +105,14 @@ function preview(input, allRecords, older = null) {
     const sizingBudget = capitalMode ? budgetFor(capital, riskLevel) : null;
     const bet49ProfitMode = Bet49Staking.mode(input.bet49ProfitMode);
     const tested = input.tested === true;
-    const records = tested && input.toDraw ? upTo(allRecords, input.toDraw) : allRecords;
-    const history = historySuggestions(records, window);
+    let records = ready ? allRecords : windowRecords(window, allRecords, older);
+    if (tested && input.toDraw) {
+        // A draw that left the seven days after the test is put back, so the plan is the one that was shown.
+        const from = window === 'week' ? since(records, input.fromDraw) : 0;
+        if (from) { const own = new Set(records.map(r => String(r.drawId))); records = [...records, ...older.filter(r => !own.has(String(r.drawId)))].filter(r => Number(r.drawId) >= Number(from)); }
+        records = upTo(records, input.toDraw);
+    }
+    const history = ready?.history || historySuggestions(records, LONG[window] ? Infinity : window);
     const plans = keys.map(key => {
         const market = history.markets.find(m => m.key === key), rule = market.gameplay;
         if (rule.status !== 'candidate' && !(tested && rule.validation)) throw fail(notEligible(key, market, window, records));
@@ -110,8 +133,41 @@ function preview(input, allRecords, older = null) {
     const request = { bet49ProfitMode, games: keys, window, capitalMode, capital: capitalMode ? capital : 0, riskLevel, base: fitted, autoUpdate: input.autoUpdate === true, riskWarningOnly: input.autoUpdate === true && input.riskWarningOnly === true, ...(tested ? { tested: true } : {}) };
     const result = { request, sizingBudget, plans: plans.map(p => ({ ...p, ...(p.key === 'bet49' ? {profitMode: bet49ProfitMode} : {}), base: fitted, reserve: reserve(p.key, fitted, p.steps, bet49ProfitMode) })), reserve: required, draws: history.draws, toDraw: history.toDraw };
     if (!tested) return { ...result, token: hash(result) };
-    const tests = result.plans.map(p => testPlan({ key: p.key, name: p.name, rule: history.markets.find(m => m.key === p.key).gameplay, plan: p, prices: economics[games[p.key]], profitMode: bet49ProfitMode, older, before: history.fromDraw }));
-    return { ...result, token: hash(result), tests, good: tests.every(t => t.good) };
+    const tests = result.plans.map(p => testPlan({ key: p.key, name: p.name, rule: history.markets.find(m => m.key === p.key).gameplay, plan: p, prices: economics[games[p.key]], profitMode: bet49ProfitMode, older, before: ready?.before ?? testBefore(allRecords, older, history.fromDraw) }));
+    return { ...result, token: hash(result), fromDraw: history.fromDraw, tests, good: tests.every(t => t.good) };
+}
+
+// Every plan is tested on the same draws, the ones from before the last seven days, so that plans from different
+// draw choices can be compared fairly.
+function testBefore(records, older, fromDraw) {
+    return older?.length ? windowRecords('week', records, older).reduce((least, r) => r?.result ? Math.min(least, Number(r.drawId)) : least, Number(fromDraw)) : fromDraw;
+}
+
+// Every plan for the chosen games, safest first: the one that lost least and bet least in the test. A plan's
+// safety is the furthest it fell from its best point plus its biggest bet on one draw, with the member's stake.
+async function rank(input, records, older, pause = () => new Promise(setImmediate)) {
+    if (!older?.length) throw fail('The older draws could not be read just now. Try again in a minute.');
+    const keys = Array.isArray(input.games) && input.games.length ? [...new Set(input.games)] : Object.keys(games);
+    const before = testBefore(records, older, Infinity), plans = [];
+    let left = 0, reason = null;
+    for (const window of [...WINDOWS, ...Object.keys(LONG)]) {
+        const history = historySuggestions(windowRecords(window, records, older), LONG[window] ? Infinity : window);
+        await pause();   // the bot goes on with its bets between the steps
+        for (const key of keys) {
+            let made;
+            try { made = preview({ ...input, games: [key], window, autoUpdate: false, riskWarningOnly: false, tested: true, toDraw: undefined }, records, older, { history, before }); }
+            catch (error) { if (!error.status) throw error; left++; reason ||= error; continue; }
+            const [plan] = made.plans, [test] = made.tests;
+            if (!test.older?.bets) { left++; continue; }
+            // Different draw choices can find the very same plan: one line for it.
+            const same = plans.find(p => p.key === key && p.good === test.good && p.rule === [plan.waitLosses, plan.pauseLosses, plan.steps, plan.base].join());
+            if (same) { same.also.push(window); continue; }
+            plans.push({ rule: [plan.waitLosses, plan.pauseLosses, plan.steps, plan.base].join(), also: [], waitLosses: plan.waitLosses, pauseLosses: plan.pauseLosses, steps: plan.steps, key, name: plan.name, window, good: test.good, base: plan.base, reserve: plan.reserve, bets: test.older.bets, net: test.older.net, fell: test.older.worstDrop, biggest: test.older.biggest });
+        }
+        await pause();
+    }
+    if (!plans.length) throw reason || fail('No plan could be tested for these games now. Try again later.');
+    return { plans: plans.sort((a, b) => a.fell + a.biggest - b.fell - b.biggest || a.biggest - b.biggest), left };
 }
 
 function install(s, plan, previous) {
@@ -182,7 +238,7 @@ function stake(s, key) {
     return { stake: lane.deficit ? Math.ceil((lane.deficit + plan.base * (odds - count)) / (odds - count)) : plan.base, odds };
 }
 
-function settle(s, record, details, records) {
+function settle(s, record, details, records, older = null) {
     const strategy = current(s);
     if (!strategy || strategy.needsReview || strategy.lastSettled === String(record.drawId)) return;
     const row = s.automationHistory?.find(r => r.drawId === String(record.drawId));
@@ -223,7 +279,7 @@ function settle(s, record, details, records) {
     try {
         let next, kept = false;
         if (strategy.request.autoUpdate) try {
-            next = preview({ ...strategy.request, tested: false, capital: strategy.capital }, records);
+            next = preview({ ...strategy.request, tested: false, capital: strategy.capital }, records, older);
             if (strategy.request.tested) next.request.tested = true;
         } catch (error) {
             // A plan the member tested and chose stays when no newer one passes the check.
@@ -273,4 +329,6 @@ function checkExposure(s, payload, exposure) {
     s.stats.isHalted = true; s.stats.haltReason = reason; s.pendingBetPayload = null;
     return false;
 }
-module.exports = { reserve, preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly, enabled, needsSaving, waitReason };
+// Updating a seven-day plan by itself needs the older draws too.
+function needsOlder(s) { const request = enabled(s)?.request; return request?.autoUpdate === true && request.window === 'week'; }
+module.exports = { rank, needsOlder, reserve, preview, install, observe, allows, stake, settle, checkExposure, recovery, warningOnly, enabled, needsSaving, waitReason };

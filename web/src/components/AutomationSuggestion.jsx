@@ -24,7 +24,7 @@ function PlanTest({ test }) {
 export default function AutomationSuggestion({ control, disabled, onSaved, onUseWebsite }) {
   const query = new URLSearchParams(window.location.search);
   const saved = control.suggestionStrategy;
-  const [input,setInput] = useState(() => saved?.request || { games: [markets.some(([id]) => id === query.get('suggestion')) ? query.get('suggestion') : 'betzero'], window: Number(query.get('window')) || 100, base: Math.max(50, Number(query.get('base')) || 50), capitalMode: true, capital: '', autoUpdate: false, bet49ProfitMode: query.get('bet49ProfitMode') === 'accumulating' ? 'accumulating' : 'fixed' });
+  const [input,setInput] = useState(() => saved?.request || { games: [markets.some(([id]) => id === query.get('suggestion')) ? query.get('suggestion') : 'betzero'], window: ['today','week'].includes(query.get('window')) ? query.get('window') : Number(query.get('window')) || 100, base: Math.max(50, Number(query.get('base')) || 50), capitalMode: true, capital: '', autoUpdate: false, bet49ProfitMode: query.get('bet49ProfitMode') === 'accumulating' ? 'accumulating' : 'fixed' });
   const [preview,setPreview] = useState(null), [error,setError] = useState(''), [loading,setLoading] = useState(false), [accept,setAccept] = useState(false);
   const locked = disabled || loading || control.controller !== 'website' || control.running || control.busy;
   // Say exactly what blocks editing; resetting the session does not change who is in control.
@@ -40,7 +40,7 @@ export default function AutomationSuggestion({ control, disabled, onSaved, onUse
     setLoading(true); setError('');
     try {
       if (apply && !window.confirm('Save this reviewed strategy? Warning-only mode, if selected, bypasses stop loss, take profit, planned recovery-attempt limits and allocated-capital stops. Losses can exceed the suggested amount. Execution safety pauses still apply. Automation stays stopped; press Start separately.')) return;
-      const result = await apiRequest('/account/automation/command', { method:'POST', body:JSON.stringify({ action:apply?'strategy-apply':'strategy-preview', revision:control.revision, settings:apply?{...preview.request,token:preview.token,...(preview.tests?{toDraw:preview.toDraw,accept}:{})}:{...input,tested:true} }) });
+      const result = await apiRequest('/account/automation/command', { method:'POST', body:JSON.stringify({ action:apply?'strategy-apply':'strategy-preview', revision:control.revision, settings:apply?{...preview.request,token:preview.token,...(preview.tests?{toDraw:preview.toDraw,fromDraw:preview.fromDraw,accept}:{})}:{...input,tested:true} }) });
       if (apply) { setPreview(null); await onSaved(); }
       else { setAccept(false); setPreview(result.preview); }
     } catch(e) { setError(e.message); setPreview(null); } finally { setLoading(false); }
@@ -58,7 +58,7 @@ export default function AutomationSuggestion({ control, disabled, onSaved, onUse
       <p className="automation-help">Multiple games share one capital allocation. </p>
       <div className="automation-fields">
         {input.games.includes('bet49') && <label>Bet49 profit (7.80 odds)<select value={input.bet49ProfitMode || 'fixed'} onChange={e=>change('bet49ProfitMode',e.target.value)}><option value="fixed">Same profit</option><option value="accumulating">Accumulating profit</option></select></label>}
-        <label>Review history<select value={input.window} onChange={e=>change('window',Number(e.target.value))}>{[50,100,200,500,1000].map(n=><option key={n} value={n}>Last {n} draws</option>)}</select></label>
+        <label>Review history<select value={input.window} onChange={e=>change('window',Number(e.target.value)||e.target.value)}>{[50,100,200,500,1000].map(n=><option key={n} value={n}>Last {n} draws</option>)}<option value="today">All draws today</option><option value="week">Last 7 days</option></select></label>
         <label>Stake setup<select value={input.capitalMode?'capital':'base'} onChange={e=>change('capitalMode',e.target.value==='capital')}><option value="capital">Calculate from my capital</option><option value="base">Enter my base stake</option></select></label>
         {input.capitalMode ? <label>Allocated capital (NGN)<input type="number" min="50" max="10000000" step="1" value={input.capital} onChange={e=>change('capital',e.target.value)} placeholder="Enter your automation budget" /></label> : <label>Base per selection (NGN)<input type="number" min="50" max="50000" step="1" value={input.base} onChange={e=>change('base',e.target.value)} /></label>}
         {input.capitalMode && <label>Suggested risk budget (optional)<select value={input.riskLevel || 'off'} onChange={e=>change('riskLevel',e.target.value)} aria-describedby="suggestion-risk-help">

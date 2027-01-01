@@ -335,10 +335,15 @@ const ruleWorst = (() => {
 // minutes. Null when the website does not answer in time: the page then says the plan could not be tested.
 const olderDraws = (() => {
     let value = null, at = 0, inFlight = null;
-    return { async read() {
-        if (!BEST_LUCK_SITE_URL || (value && Date.now() - at < 600000)) return value;
-        inFlight ||= bestAgainstLuck.getJson(BEST_LUCK_SITE_URL, '/public-time-history?days=9')
-            .then(body => { value = savedRecords(body, 9); at = Date.now(); })
+    // After midnight the log here starts again, so the saved draws must reach up to where it begins.
+    const joined = () => {
+        const first = predictionLog.reduce((least, record) => record?.result ? Math.min(least, Number(record.drawId)) : least, Infinity);
+        return first === Infinity || Number(value.at(-1)?.drawId) >= first - 1;
+    };
+    return { latest() { this.read().catch(() => {}); return value && joined() ? value : null; }, async read() {
+        if (!BEST_LUCK_SITE_URL || (value && Date.now() - at < 600000 && joined())) return value;
+        inFlight ||= bestAgainstLuck.getJson(BEST_LUCK_SITE_URL, '/public-time-history?days=15')
+            .then(body => { value = savedRecords(body, 15).sort((a, b) => Number(a.drawId) - Number(b.drawId)); at = Date.now(); })
             .catch(error => console.warn(`[PlanTest] Could not read the older draws: ${error.message}`))
             .finally(() => { inFlight = null; });
         let timer;
@@ -3698,7 +3703,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
         });
     }
     session.stats.settledDraws = (session.stats.settledDraws || 0) + 1;
-    automationStrategy.settle(session, pLogItem, details, predictionLog);
+    automationStrategy.settle(session, pLogItem, details, predictionLog, automationStrategy.needsOlder(session) ? olderDraws.latest() : null);
 }
 
 let tickInProgress = false, tickStartedAt = 0, tickStallLoggedAt = 0;
@@ -6422,6 +6427,8 @@ async function handleHttpRequest(req, res) {
             try {
                 let cfg = JSON.parse(body);
                 // A plan is tested on a week of older draws, which the website keeps.
+                // The list of plans, safest first. It changes nothing, so it works whoever is in control.
+                if (cfg.dashboardAction === 'strategy-rank') return sendJson(res, 200, { ok: true, ranking: await automationStrategy.rank(cfg.settings || {}, predictionLog, await olderDraws.read()) });
                 const older = cfg.settings?.tested === true && ['strategy-preview', 'strategy-apply'].includes(cfg.dashboardAction) ? await olderDraws.read() : null;
                 // The owner paused this member: no start from the extension or the website until resumed.
                 if ((cfg.running === true || cfg.dashboardAction === 'start') && ownerHold.isPaused(session)) {

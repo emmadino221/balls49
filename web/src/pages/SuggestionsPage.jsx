@@ -57,7 +57,7 @@ export default function SuggestionsPage() {
       {error && <p className="cp-message" role="alert">Could not refresh results: {error}{data ? ' Showing the last loaded snapshot.' : ''}</p>}
       {loading && !data && <p className="cp-message" role="status">Reading completed draws...</p>}
       {data && <>
-        {data.draws > 0 && <GameplayPlan markets={data.markets} game={game} onGameChange={setGame} base={base} onBaseChange={setBase} automationWindow={LONG[limit] ? null : limit} automationDisabled={loading || !!error} />}
+        {data.draws > 0 && <GameplayPlan markets={data.markets} game={game} onGameChange={setGame} base={base} onBaseChange={setBase} automationWindow={limit} automationDisabled={loading || !!error} />}
         {!data.draws ? <section className="cp-panel"><h2>Waiting for fresh results</h2><p className="cp-lead">Suggestions will appear as draws settle. Daily history resets can temporarily leave this page empty.</p></section>
           : market && <section aria-labelledby="game-numbers"><div className="cp-head"><div><h2 id="game-numbers">{market.name} in these draws</h2><p className="cp-lead">{market.suggestion}</p></div></div>
             <div className="cp-panel"><dl className="cp-stats">

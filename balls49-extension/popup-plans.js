@@ -121,7 +121,7 @@ function strategyInput() {
     const amount = Number(document.getElementById('strategy-amount').value);
     return {
         games: PLAN_MARKETS.map(([id]) => id).filter(id => document.getElementById(`strategy-game-${id}`)?.checked),
-        window: Number(document.getElementById('strategy-window').value),
+        window: Number(document.getElementById('strategy-window').value) || document.getElementById('strategy-window').value,
         capitalMode, capital: capitalMode ? amount : '', base: capitalMode ? 50 : amount,
         riskLevel: capitalMode ? document.getElementById('strategy-risk').value : 'off',
         bet49ProfitMode: document.getElementById('strategy-bet49-profit').value,
@@ -186,6 +186,7 @@ function planTestCard(plan, test) {
     if (o) {
         fact('Older draws tested', o.draws.toLocaleString());
         fact('Would have ended', `${naira(Math.abs(o.net))} ${o.net < 0 ? 'down' : 'up'}`);
+        fact('Most it fell at any time', naira(o.worstDrop));
         fact('Ran out of steps', `${o.ranOut.toLocaleString()} ${o.ranOut === 1 ? 'time' : 'times'}`);
         fact('Biggest bet on one draw', naira(o.biggest));
     }
@@ -196,6 +197,44 @@ function planTestCard(plan, test) {
     if (!o) why.push('could not be tested on older draws just now');
     add(card, 'p', test.good ? 'It passed on the newest draws and ended up on the older ones. That is not a promise for the next draws.' : `It ${why.join(' and ')}.`);
     return card;
+}
+
+// Every plan for the ticked games (all games when none is ticked), safest first. Pressing one puts it in the form
+// and tests it, so it is saved the usual way.
+const RANKS_SHOWN = 5;
+async function rankStrategies() {
+    showStrategyError(''); planPreview = null; showAccept(); showPlanStatus();
+    const out = document.getElementById('strategy-preview'), button = document.getElementById('strategy-rank-btn');
+    out.style.whiteSpace = ''; out.textContent = 'Testing every plan…'; button.disabled = true;
+    try {
+        const { ranking } = await strategyCommand('strategy-rank', strategyInput());
+        const el = (parent, tag, text = '', name = '') => { const node = document.createElement(tag); node.textContent = text; node.className = name; parent.append(node); return node; };
+        const names = Object.fromEntries([...document.getElementById('strategy-window').options].map(o => [o.value, o.textContent]));
+        out.textContent = '';
+        el(out, 'p', 'Safest first: the plans that fell least and bet least with your stake. All were tested on the same 7 days of older draws. Any of them can still lose.');
+        const list = el(out, 'ol', '', 'plan-rank');
+        ranking.plans.forEach((plan, i) => {
+            const item = el(list, 'li'); item.hidden = i >= RANKS_SHOWN;
+            const row = el(item, 'button'); row.type = 'button';
+            el(row, 'i', String(i + 1));
+            el(el(row, 'strong', plan.name), 'small', `${[plan.window, ...plan.also].map(id => names[id]).join(', ')}`);
+            if (plan.good) el(row, 'em', 'Good');
+            el(row, 'p', `${planRules(plan)} · ${plan.bets.toLocaleString()} bets in the test`);
+            const facts = el(row, 'dl');
+            for (const [name, value] of [['Most it fell', naira(plan.fell)], ['Biggest bet', naira(plan.biggest)], ['Ended', `${naira(Math.abs(plan.net))} ${plan.net < 0 ? 'down' : 'up'}`]]) { const fact = el(facts, 'div'); el(fact, 'dt', name); el(fact, 'dd', value, name !== 'Ended' ? '' : plan.net < 0 ? 'is-down' : 'is-up'); }
+            row.addEventListener('click', () => {
+                for (const [id] of PLAN_MARKETS) document.getElementById(`strategy-game-${id}`).checked = id === plan.key;
+                document.getElementById('strategy-window').value = String(plan.window);
+                saveStrategyDraft(); previewStrategy();
+            });
+        });
+        if (ranking.plans.length > RANKS_SHOWN) {
+            const more = el(out, 'button', `Show all ${ranking.plans.length} plans`, 'btn-outline plan-total'); more.type = 'button';
+            more.addEventListener('click', () => { for (const item of list.children) item.hidden = false; more.remove(); });
+        }
+        if (ranking.left) el(out, 'p', `${ranking.left} more could not be ranked: too few results, or a stake that does not fit.`, 'plan-total');
+    } catch (error) { out.textContent = ''; showStrategyError(error.message); }
+    button.disabled = false;
 }
 
 async function previewStrategy() {
@@ -209,7 +248,7 @@ async function previewStrategy() {
         planPreview = preview;
         const total = document.createElement('p');
         total.className = 'plan-total';
-        total.textContent = `Made from the last ${preview.draws} draws · planned reserve ${naira(preview.reserve)}` +
+        total.textContent = `Made from the last ${preview.draws.toLocaleString()} draws · planned reserve ${naira(preview.reserve)}` +
             (preview.sizingBudget ? ` · risk budget ${naira(preview.sizingBudget)}` : '') + '. All of it can be lost.';
         if (preview.tests) out.replaceChildren(...preview.plans.map((p, i) => planTestCard(p, preview.tests[i])), total);
         else {   // a bot not updated yet gives the plan without a test
@@ -232,7 +271,7 @@ async function applyStrategy() {
     if (!confirm('Save this plan? It replaces your games, stakes and max steps with the plan. Warning-only mode, if selected, bypasses stop loss, take profit and recovery limits. Automation stays stopped; press Start separately.')) return;
     showStrategyError('');
     try {
-        await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token, ...(planPreview.tests ? { toDraw: planPreview.toDraw, accept: document.getElementById('strategy-accept').checked } : {}) });
+        await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token, ...(planPreview.tests ? { toDraw: planPreview.toDraw, fromDraw: planPreview.fromDraw, accept: document.getElementById('strategy-accept').checked } : {}) });
         planPreview = null; showAccept();
         saveStrategyDraft();
         document.getElementById('strategy-preview').textContent = 'Plan saved and in use. Press Start when ready. Do not press Save settings: that removes the plan.';
@@ -285,6 +324,7 @@ function initPlans() {
     document.getElementById('warning-pause')?.addEventListener('change', saveWarningPause);
     document.getElementById('strategy-preview-btn')?.addEventListener('click', previewStrategy);
     document.getElementById('strategy-apply-btn')?.addEventListener('click', applyStrategy);
+    document.getElementById('strategy-rank-btn')?.addEventListener('click', rankStrategies);
     // After Save Settings the bot holds the gap windows; show its status again.
     document.getElementById('save-btn')?.addEventListener('click', () => setTimeout(() => refreshPlans(false), 1500));
 }
