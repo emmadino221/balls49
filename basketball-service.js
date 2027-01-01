@@ -219,7 +219,7 @@ function createBasketballService(db) {
 
     return {
         refresh,
-        combinationHistory(offset) { return tickets.history(offset); },
+        combinationHistory(offset, result) { return tickets.history(offset, result); },
         deleteCombination(id) { cache.clear(); return tickets.hide(id); },
         start() { if (apiKey) { refresh(); setInterval(refresh, CALL_SPACING).unref(); } },
         read(requested = 'NBA') {

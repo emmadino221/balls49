@@ -46,11 +46,16 @@ function createFootballTickets(db, allPicks, { table = 'football_tickets', resul
                 .run(list.fingerprint, Date.now(), JSON.stringify(list.selections), list.size);
             return list.fingerprint;
         },
-        history(offset = 0) {
-            const picks = pickMap();
-            const total = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE hidden_at IS NULL`).get().n;
-            const tickets = db.prepare(`SELECT * FROM ${table} WHERE hidden_at IS NULL ORDER BY created_at DESC, id LIMIT 20 OFFSET ?`).all(offset).map(row => view(row, picks));
-            return { total, tickets, offset };
+        // Finished combinations first, then the running ones. result: only those with this result. summary counts them all, by size.
+        history(offset = 0, result = null) {
+            const picks = pickMap(), sizes = new Map();
+            const all = db.prepare(`SELECT * FROM ${table} WHERE hidden_at IS NULL ORDER BY created_at DESC, id`).all().map(row => view(row, picks));
+            for (const t of all) {
+                if (!sizes.has(t.size)) sizes.set(t.size, { size: t.size, won: 0, lost: 0, pending: 0, void: 0 });
+                sizes.get(t.size)[{ WIN: 'won', LOSS: 'lost', PENDING: 'pending', VOID: 'void' }[t.result]]++;
+            }
+            const list = result ? all.filter(t => t.result === result) : [...all.filter(t => t.result !== 'PENDING'), ...all.filter(t => t.result === 'PENDING')];
+            return { total: list.length, tickets: list.slice(offset, offset + 20), offset, summary: [...sizes.values()].sort((a, b) => a.size - b.size) };
         }
     };
 }

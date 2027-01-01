@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import TeamCrest from './TeamCrest';
-
-const RESULT = { WIN: 'Won', LOSS: 'Lost', VOID: 'Void' };
+import { CombinationPick, Mark } from './SportResults.jsx';
 
 const Crest = ({ id, name }) => <TeamCrest id={id} name={name} size="sm" />;
 
@@ -17,17 +16,11 @@ export default function FootballCombinations({ data, Badge = Crest, unit = 'matc
     <h2 id="combination-title">Combinations</h2>
     <p>{intro}</p>
     <div className="football-market-tabs" role="group" aria-label="Combination size">{data.map(item => <button key={item.size} type="button" aria-pressed={item.size === size} onClick={() => setSize(item.size)}>{item.size} {unit}</button>)}</div>
-    <article className="content-card football-combination-card fb-combination">
-      {list.selections.length ? <>
-        <header><h3>{size}-{one} combination</h3><span>Published {new Date(list.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span></header>
-        <ol>{list.selections.map(p => <li key={p.id}>
-          <div className="combination-match"><strong className="rfx-inline-fixture"><b className="fb-combo-team"><Badge id={p.homeId} short={p.homeShort} name={p.home} />{p.home}</b> <i>vs</i> <b className="fb-combo-team"><Badge id={p.awayId} short={p.awayShort} name={p.away} />{p.away}</b></strong>
-            <span>{RESULT[p.result] || `${p.probability}%`}</span></div>
-          <p><strong>{p.label}</strong>{p.score ? `, final score ${p.score}` : ''}</p>
-          <small>{p.league}, {new Date(p.kickoff).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
-        </li>)}</ol>
-      </> : <p>The next {size}-{one} combination appears here once there are enough upcoming {unit} with a pick.</p>}
-    </article>
+    {list.selections.length ? <article className="sr-slip is-pending">
+      <header><div><h3>{size}-{one} combination</h3><small>Published {new Date(list.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</small></div></header>
+      <div className="sr-track">{list.selections.map(p => <Mark key={p.id} outcome={p.result} />)}</div>
+      <ol className="sr-legs">{list.selections.map(p => <CombinationPick key={p.id} p={p} Badge={Badge} />)}</ol>
+    </article> : <p className="sr-empty">The next {size}-{one} combination appears here once there are enough upcoming {unit} with a pick.</p>}
     <details><summary>How combinations work</summary>
       <p>Each list is published automatically and never changes afterwards. The next list of that size is published once every {one} in this one has started. Results fill in after full time.</p>
       <p>{advice}</p></details>

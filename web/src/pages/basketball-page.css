@@ -22,9 +22,7 @@
 .bk-lines thead th { color: var(--muted); font-size: 14px; font-weight: 600; }
 .bk-lines .is-likelier { color: var(--green); font-weight: 700; }
 .site.dark-theme .bk-lines .is-likelier { color: var(--bar-accent); }
-.bk-record { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fb-strip-team i { overflow: hidden; font-style: normal; text-overflow: ellipsis; }
-.basketball-page .rfx-results { margin-top: 0; }
 .site .basketball-page .football-market-tabs button { min-height: 42px; padding: 8px 18px; font-size: 14px; }
 /* Logos sit on a white plate, so dark ones stay visible on the green band and the dark theme. */
 .bk-logo { display: inline-grid; place-items: center; box-sizing: border-box; border: 1px solid var(--line); border-radius: 50%; background: #fff; }

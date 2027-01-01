@@ -122,6 +122,26 @@ test('an existing tickets table gains the hidden column and keeps its rows', () 
     db.close();
 });
 
+test('the combination history counts every result by size and can show one result only', () => {
+    const db = new DatabaseSync(':memory:');
+    const picks = [{ id: 1, outcome: 'WIN', score: '2 - 1' }, { id: 2, outcome: 'LOSS', score: '0 - 0' }, { id: 3, outcome: 'PENDING' }, { id: 4, outcome: 'VOID' }];
+    const tickets = createFootballTickets(db, () => picks);
+    const add = (id, created, size, legs) => db.prepare('INSERT INTO football_tickets (id, created_at, selections_json, size) VALUES (?, ?, ?, ?)')
+        .run(id, created, JSON.stringify(legs.map(leg => ({ id: leg, outcome: 'OVER15', kickoff: '2026-11-01T12:00:00Z' }))), size);
+    add('won', 1, 3, [1, 4]); add('lost', 2, 3, [1, 2, 3]); add('running', 3, 3, [1, 3]); add('void', 4, 5, [4]);
+    for (let i = 0; i < 25; i++) add(`more${i}`, 10 + i, 10, [2]);
+    const all = tickets.history(0);
+    assert.deepEqual(all.summary, [{ size: 3, won: 1, lost: 1, pending: 1, void: 0 }, { size: 5, won: 0, lost: 0, pending: 0, void: 1 }, { size: 10, won: 0, lost: 25, pending: 0, void: 0 }]);
+    assert.deepEqual([all.total, all.tickets.length], [29, 20]);
+    assert.equal(tickets.history(20).tickets.at(-1).id, 'running', 'running lists come after the finished ones');
+    const lost = tickets.history(20, 'LOSS');
+    assert.deepEqual([lost.total, lost.tickets.length, lost.summary.length], [26, 6, 3]);
+    assert.deepEqual(tickets.history(0, 'WIN').tickets.map(t => t.id), ['won']);
+    tickets.hide('won');
+    assert.equal(tickets.history(0).summary[0].won, 0, 'deleted lists are not counted');
+    db.close();
+});
+
 test('unusable matches never enter a combination', () => {
     const now = Date.UTC(2026, 11, 22, 12), kickoff = new Date(now + 24 * HOUR).toISOString();
     const pick = { id: 1, league: 'PL', kickoff, outcome: 'PENDING', generatedAt: now - 1, safe: saferPicks({ HOME: 60, DRAW: 22, AWAY: 18 }, 'OVER', 2, 1) };

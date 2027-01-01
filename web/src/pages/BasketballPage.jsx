@@ -4,33 +4,24 @@ import BasketballStage from '../components/BasketballStage';
 import FootballCombinations from '../components/FootballCombinations';
 import FootballCombinationHistory from '../components/FootballCombinationHistory';
 import TeamBall from '../components/TeamBall';
-import { tipOff, totalLabel, winnerLabel } from '../basketball-picks';
+import { MatchResults, Record, lastOutcomes } from '../components/SportResults.jsx';
+import { totalLabel, winnerLabel } from '../basketball-picks';
 import './football-page.css';
 import './football-analysis.css';
 import './pick-stage.css';
 import './football-band.css';
 import './basketball-page.css';
 
-const OUTCOME = { WIN: 'Won', LOSS: 'Lost', VOID: 'Void', PENDING: 'Pending' };
 const VIEWS = [['upcoming', 'Upcoming'], ['history', 'Results'], ['combinations', 'Combinations']];
 const Badge = ({ short, name }) => <TeamBall short={short} name={name} size="sm" />;
 
 function Results({ history, record }) {
   if (!history.length) return <p className="rf-empty-state">No results yet. Every pick is listed here after its game, wins and losses.</p>;
-  return <section className="rfx-results" aria-label="Basketball results">
-    <div className="rfx-record bk-record">{[['Straight win', record.winner], ['Over / under', record.total]].map(([name, { won, lost }]) => <article key={name}>
-      <span>{name}</span><strong>{won + lost ? `${Math.round(won / (won + lost) * 100)}%` : '—'}</strong>
-      <small>{won + lost ? `${won} won, ${lost} lost` : 'No finished picks yet'}</small></article>)}</div>
-    <div className="rfx-table-scroll"><table className="rfx-table">
-      <thead><tr><th scope="col">Game</th><th scope="col">Score</th><th scope="col">Straight win</th><th scope="col">Over / under</th></tr></thead>
-      <tbody>{history.map(p => <tr key={p.id}>
-        <th scope="row"><span className="rfx-table-team"><Badge short={p.homeShort} name={p.home} />{p.home}</span>
-          <span className="rfx-table-team"><Badge short={p.awayShort} name={p.away} />{p.away}</span><small>{tipOff(p.kickoff)}</small></th>
-        <td className="rfx-table-score">{p.score ? p.score.replace(' - ', ' – ') : '—'}</td>
-        {[[winnerLabel(p), p.winner], [totalLabel(p), p.total]].map(([label, part]) => <td key={label}>
-          <span className="rfx-table-pick">{label}<small>{part.probability}%</small></span>
-          <span className={`rfx-outcome rfx-outcome-${part.outcome.toLowerCase()}`}>{OUTCOME[part.outcome]}</span></td>)}
-      </tr>)}</tbody></table></div>
+  const last = part => lastOutcomes(history.map(p => ({ kickoff: p.kickoff, outcome: p[part].outcome })));
+  return <section aria-label="Basketball results">
+    <Record label="Picks won and lost" items={[{ name: 'Straight win', ...record.winner, last: last('winner') }, { name: 'Over / under', ...record.total, last: last('total') }]} />
+    <MatchResults Badge={Badge} label="Finished games" matches={history.map(p => ({ p, picks: [
+      { name: 'Straight win', label: winnerLabel(p), outcome: p.winner.outcome }, { name: 'Over / under', label: totalLabel(p), outcome: p.total.outcome }] }))} />
   </section>;
 }
 

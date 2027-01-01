@@ -214,7 +214,7 @@ function createFootballService(db) {
     }
     return {
         crest,
-        combinationHistory(offset) { return tickets.history(offset); },
+        combinationHistory(offset, result) { return tickets.history(offset, result); },
         deleteCombination(id) { return tickets.hide(id); },
         start() { if (apiKey) { addSaferPicks(); refresh(); setInterval(refresh, 10000).unref(); } },
         read(requested = 'PL') {

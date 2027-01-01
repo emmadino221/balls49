@@ -1,7 +1,7 @@
 /* Real football: league selector, fixture spotlight with analysis, fixture list and results table. */
 
 .rfx-kicker { color: var(--light-gold, var(--green)); font-size: var(--text-xs, 13px); font-weight: 700; }
-.real-football-page :is(.rfx-stage, .rfx-fixtures, .rfx-results, .rfx-league-picker) button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
+.real-football-page :is(.rfx-stage, .rfx-fixtures, .rfx-league-picker) button:focus-visible { outline: 3px solid var(--green-bright, var(--green)); outline-offset: 2px; }
 
 /* ---------- Crest: club badge on a light plate so dark badges stay visible on the dark theme ---------- */
 /* Height is set too: with only a width, Safari stretches the circle to the badge picture inside a table. */
@@ -105,8 +105,7 @@
 .real-football-page .rfx-fixture-select select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); font: inherit; }
 .real-football-page .rfx-fixture-select select:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 
-.rfx-fixtures,
-.rfx-results { margin-top: 34px; }
+.rfx-fixtures { margin-top: 34px; }
 .rfx-section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .rfx-section-head h2 { margin: 6px 0 0; color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: clamp(22px, 3vw, 28px); font-weight: 700; }
 .rfx-count { flex: 0 0 auto; padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; color: var(--text-secondary); background: var(--surface); font-size: 13px; font-weight: 700; }
@@ -123,34 +122,6 @@
 .rfx-chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .rfx-chip.is-muted { border-color: var(--line); color: var(--muted); }
 
-/* ---------- Results ---------- */
-.rfx-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.rfx-record article { display: grid; gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.rfx-record span { color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 700; }
-.rfx-record strong { color: var(--ink); font-family: var(--font-display, var(--font-heading)); font-size: 32px; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.1; }
-.rfx-record small { color: var(--muted); font-size: 13px; }
-.rfx-table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.rfx-table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
-.rfx-table th,
-.rfx-table td { padding: 14px 18px; border-bottom: 1px solid var(--line); color: var(--text-secondary); font-size: 13px; vertical-align: middle; }
-.rfx-table thead th { color: var(--muted); background: var(--surface-soft); font-size: var(--text-xs, 13px); font-weight: 700; }
-.rfx-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
-.rfx-table tbody th { font-weight: 600; }
-.rfx-table-team { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; white-space: nowrap; }
-.rfx-table-team + .rfx-table-team { margin-top: 6px; }
-.rfx-table tbody th small { display: block; margin-top: 8px; color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 500; }
-.rfx-table-score { color: var(--ink) !important; font-family: var(--font-display, var(--font-heading)); font-size: 17px !important; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
-.rfx-table-pick { display: block; margin-bottom: 7px; color: var(--ink); font-weight: 600; }
-.rfx-table-pick small { margin-left: 6px; color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 500; }
-.rfx-table-none { color: var(--muted); font-size: 13px; }
-.rfx-outcome { display: inline-flex; min-width: 58px; justify-content: center; padding: 4px 10px; border-radius: 4px; color: var(--muted); background: var(--surface-soft); font-size: var(--text-xs, 13px); font-weight: 700; }
-.rfx-outcome-win { color: var(--success); background: color-mix(in srgb, var(--success) 13%, var(--surface)); }
-.rfx-outcome-loss { color: var(--error); background: color-mix(in srgb, var(--error) 11%, var(--surface)); }
-
-/* Crest next to team names in the combination lists. */
-.rfx-inline-fixture { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rfx-inline-fixture i { color: var(--muted); font-size: 13px; font-style: normal; font-weight: 500; }
-
 @media (max-width: 760px) {
   .rfx-stage-top,
   .rfx-pick,
@@ -166,9 +137,6 @@
   .rfx-ring strong { font-size: 19px; }
   .rfx-fixture { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
   .rfx-chips { justify-content: flex-start; }
-  .rfx-record { grid-template-columns: minmax(0, 1fr); }
-  .rfx-record article { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 14px 16px; }
-  .rfx-record strong { grid-column: 2; grid-row: 1 / span 2; font-size: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

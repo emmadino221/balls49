@@ -2,6 +2,7 @@ import FootballMatchStage from '../components/FootballMatchStage';
 import FootballCombinationHistory from '../components/FootballCombinationHistory';
 import FootballCombinations from '../components/FootballCombinations';
 import TeamCrest from '../components/TeamCrest';
+import { MatchResults, Record, lastOutcomes } from '../components/SportResults.jsx';
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../auth';
 import { publishedPicks } from '../football-picks';
@@ -14,7 +15,7 @@ const LEAGUES = [
   ['PL', 'Premier League'], ['PD', 'La Liga'], ['BL1', 'Bundesliga'],
   ['SA', 'Serie A'], ['FL1', 'Ligue 1'], ['CL', 'Champions League']
 ];
-const OUTCOME_LABEL = { WIN: 'Won', LOSS: 'Lost', VOID: 'Void', PENDING: 'Pending' };
+const Crest = ({ id, name }) => <TeamCrest id={id} name={name} size="sm" />;
 
 // football.html?league=PD opens that competition directly; add view=results for its results.
 function leagueFromAddress() {
@@ -37,40 +38,16 @@ const COLUMNS = ['Win or draw', 'Goals', 'Both teams score'];
 function FootballResults({ history }) {
   if (!history.length) return <p className="rf-empty-state">No recorded prediction results yet. Picks are never created for matches that already started.</p>;
   const rows = history.map(p => ({ p, markets: marketRows(p) }));
-  const count = list => {
-    const won = list.filter(market => market.outcome === 'WIN').length, lost = list.filter(market => market.outcome === 'LOSS').length;
-    return { won, lost, rate: won + lost ? Math.round(won / (won + lost) * 100) : null };
-  };
-  const summary = COLUMNS.map((name, index) => {
-    const markets = rows.map(row => row.markets[index]);
-    return { name, ...count(index < 2 ? markets.filter(market => market.safer) : markets), older: index < 2 ? count(markets.filter(market => !market.safer)) : null, olderName: ['straight results', 'over/under 2.5'][index] };
+  const settled = (index, safer) => rows.filter(row => index === 2 || Boolean(row.markets[index].safer) === safer).map(row => ({ kickoff: row.p.kickoff, outcome: row.markets[index].outcome }));
+  const count = list => ({ won: list.filter(x => x.outcome === 'WIN').length, lost: list.filter(x => x.outcome === 'LOSS').length });
+  const record = COLUMNS.map((name, index) => {
+    const list = settled(index, true), older = index < 2 ? count(settled(index, false)) : { won: 0, lost: 0 };
+    return { name, ...count(list), last: lastOutcomes(list),
+      note: older.won + older.lost ? `earlier ${['straight results', 'over/under 2.5'][index]}: ${older.won} won, ${older.lost} lost` : '' };
   });
-  return <section className="rfx-results" aria-label="Recorded prediction results">
-    <div className="rfx-record">
-      {summary.map(item => <article key={item.name}>
-        <span>{item.name}</span>
-        <strong>{item.rate === null ? '—' : `${item.rate}%`}</strong>
-        <small>{item.rate === null ? 'No finished picks yet' : `${item.won} won, ${item.lost} lost`}</small>
-        {item.older?.rate != null && <small>Earlier picks on {item.olderName}: {item.older.won} won, {item.older.lost} lost</small>}
-      </article>)}
-    </div>
-    <div className="rfx-table-scroll">
-      <table className="rfx-table">
-        <thead><tr><th scope="col">Match</th><th scope="col">Score</th>{COLUMNS.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
-        <tbody>{rows.map(({ p, markets }) => <tr key={p.id}>
-          <th scope="row">
-            <span className="rfx-table-team"><TeamCrest id={p.homeId} name={p.home} size="sm" />{p.home}</span>
-            <span className="rfx-table-team"><TeamCrest id={p.awayId} name={p.away} size="sm" />{p.away}</span>
-            <small>{new Date(p.kickoff).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</small>
-          </th>
-          <td className="rfx-table-score">{p.score ? p.score.replace(' - ', ' – ') : '—'}</td>
-          {markets.map((market, index) => <td key={COLUMNS[index]}>{market.label
-            ? <><span className="rfx-table-pick">{market.label}{Number.isFinite(market.probability) && <small>{market.probability}%</small>}</span>
-                <span className={`rfx-outcome rfx-outcome-${String(market.outcome || 'PENDING').toLowerCase()}`}>{OUTCOME_LABEL[market.outcome] || 'Pending'}</span></>
-            : <span className="rfx-table-none">Not predicted</span>}</td>)}
-        </tr>)}</tbody>
-      </table>
-    </div>
+  return <section aria-label="Recorded prediction results">
+    <Record items={record} label="Picks won and lost" />
+    <MatchResults matches={rows.map(({ p, markets }) => ({ p, picks: markets.map((market, index) => ({ ...market, name: COLUMNS[index] })) }))} Badge={Crest} label="Finished matches" />
   </section>;
 }
 

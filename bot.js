@@ -5325,7 +5325,7 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/public-football-combinations' && req.method === 'GET') {
         const offset = Number(parsedUrl.searchParams.get('offset') || 0);
         if (!Number.isSafeInteger(offset) || offset < 0) return sendJson(res, 400, { error: 'Invalid page.' });
-        return sendJson(res, 200, footballService.combinationHistory(offset));
+        return sendJson(res, 200, footballService.combinationHistory(offset, ['WIN', 'LOSS', 'PENDING'].find(r => r === parsedUrl.searchParams.get('result'))));
     }
 
     if (parsedUrl.pathname === '/public-football' && req.method === 'GET') {
@@ -5343,7 +5343,7 @@ async function handleHttpRequest(req, res) {
     if (parsedUrl.pathname === '/public-basketball-combinations' && req.method === 'GET') {
         const offset = Number(parsedUrl.searchParams.get('offset') || 0);
         if (!Number.isSafeInteger(offset) || offset < 0) return sendJson(res, 400, { error: 'Invalid page.' });
-        return sendJson(res, 200, basketballService.combinationHistory(offset));
+        return sendJson(res, 200, basketballService.combinationHistory(offset, ['WIN', 'LOSS', 'PENDING'].find(r => r === parsedUrl.searchParams.get('result'))));
     }
     if (parsedUrl.pathname === '/public-basketball' && req.method === 'GET') {
         return sendJson(res, 200, basketballService.read(parsedUrl.searchParams.get('league') || 'NBA'));
