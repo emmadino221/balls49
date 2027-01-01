@@ -1,0 +1,27 @@
+/* Strategy suggestions: every plan in one list, safest first. */
+.sp-panel.is-old .sp-list { opacity: .45; }
+.sp-list { margin: 0; padding: 0; list-style: none; }
+.sp-list li { border-bottom: 1px solid var(--line); }
+.sp-list button { display: grid; grid-template-columns: 40px minmax(0, 1fr) repeat(3, 124px); align-items: center; gap: 18px; width: 100%; padding: 16px 8px; border: 0; border-radius: 6px; color: var(--ink); background: none; cursor: pointer; font: inherit; text-align: left; }
+.sp-list button:hover { background: var(--page); }
+.sp-list i { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; color: #1d1a05; background: #ffd23f; font-size: 18px; font-style: normal; font-weight: 800; }
+.sp-list small { display: block; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.45; }
+.sp-name strong { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 18px; line-height: 1.3; }
+.sp-name em { padding: 2px 9px; border-radius: 4px; color: #fff; background: #11773f; font-size: 13px; font-style: normal; font-weight: 700; }
+.sp-fact b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.sp-more { margin-top: 18px; }
+
+@media (max-width: 900px) {
+  .sp-list button { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); gap: 12px; padding-inline: 0; }
+  .sp-name { grid-column: 2 / -1; }
+  .sp-list i { align-self: start; }
+  .sp-fact:nth-of-type(2) { grid-column: 2; }
+}
+@media (max-width: 520px) {
+  .sp-list button { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px 8px; }
+  .sp-list i { width: 34px; height: 34px; font-size: 16px; }
+  .sp-fact:nth-of-type(2) { grid-column: 1 / 3; }
+  .sp-fact b { font-size: 16px; white-space: nowrap; }
+  .sp-more { width: 100%; }
+}
+#gameplan-title { scroll-margin-top: 124px; }

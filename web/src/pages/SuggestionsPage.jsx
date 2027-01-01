@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../auth';
 import GameplayPlan from '../components/GameplayPlan';
 import PageBand from '../components/PageBand.jsx';
+import SafestPlans from '../components/SafestPlans.jsx';
 import './public-pages.css';
 const LONG = { today: 'All draws today', week: 'Last 7 days' };
+const NAMES = { ...Object.fromEntries([50, 100, 200, 500, 1000].map(n => [n, `Last ${n.toLocaleString()} draws`])), ...LONG };
 export default function SuggestionsPage() {
   const [game, setGame] = useState('betzero');
   const [base, setBase] = useState('50'), [autoRefresh, setAutoRefresh] = useState(false);
@@ -56,6 +58,10 @@ export default function SuggestionsPage() {
       </section>
       {error && <p className="cp-message" role="alert">Could not refresh results: {error}{data ? ' Showing the last loaded snapshot.' : ''}</p>}
       {loading && !data && <p className="cp-message" role="status">Reading completed draws...</p>}
+      <SafestPlans names={NAMES} onChoose={(plan, stake) => {
+        setGame(plan.key); setLimit(plan.window); setBase(String(stake));
+        document.getElementById('gameplan-title')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }} />
       {data && <>
         {data.draws > 0 && <GameplayPlan markets={data.markets} game={game} onGameChange={setGame} base={base} onBaseChange={setBase} automationWindow={limit} automationDisabled={loading || !!error} />}
         {!data.draws ? <section className="cp-panel"><h2>Waiting for fresh results</h2><p className="cp-lead">Suggestions will appear as draws settle. Daily history resets can temporarily leave this page empty.</p></section>

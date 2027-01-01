@@ -20,6 +20,7 @@ const { createBasketballService } = require('./basketball-service');
 const { createVirtualFootball } = require('./virtual-football');
 const { createDailyStreakArchive } = require('./daily-streak-archive');
 const { historySuggestions, savedRecords, youtubeId } = require('./site-content');
+const { createSafestPlans } = require('./safest-plans');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
 const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
@@ -377,7 +378,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/automation', 'POST /account/automation/link', 'POST /account/automation/command', 'POST /account/automation/key',
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
-    'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
+    'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-safest-plans', 'GET /public-videos', 'POST /admin/videos',
     'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/daily-losing-streaks', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
@@ -1395,6 +1396,9 @@ function getPublicMarketMaxLosses(records = predictionLog) {
 }
 
 const longSuggestions = {};
+// Every plan, safest first, for the Strategy suggestions page.
+const safestPlans = createSafestPlans({ rank: automationStrategy.rank, records: () => predictionLog, revision: () => getSuggestionsRevision(),
+    older: () => savedRecords(timeHistory.read({ days: 15 }), 15).sort((a, b) => Number(a.drawId) - Number(b.drawId)) });
 function getSuggestionsRevision() {
     const settled = predictionLog.filter(record => record?.result).map(record => [
         record.drawId, record.settledAt, record.result
@@ -5044,6 +5048,13 @@ async function handleHttpRequest(req, res) {
 
     if (parsedUrl.pathname === '/public-suggestions-status' && req.method === 'GET') {
         return sendJson(res, 200, { revision: getSuggestionsRevision() });
+    }
+    if (parsedUrl.pathname === '/public-safest-plans' && req.method === 'GET') {
+        try { return sendJson(res, 200, await safestPlans.read(parsedUrl.searchParams.get('base'))); }
+        catch (error) {
+            if (!error.status) console.error('[SafestPlans]', error.message);
+            return sendJson(res, 503, { error: error.status ? error.message : 'Try again in a minute.' });
+        }
     }
     if (parsedUrl.pathname === '/public-suggestions' && req.method === 'GET') {
         const range = parsedUrl.searchParams.get('limit'), requested = Number(range) || 100, revision = getSuggestionsRevision();

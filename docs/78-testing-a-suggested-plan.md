@@ -28,5 +28,7 @@ be read, a seven-day plan is refused and the other choices still work.
 **Safest first (4.9).** "Show safest plans first" tests every game and draw choice with the member's stake and lists
 them by safety: the furthest the money fell from its best point, plus the biggest bet on one draw, smallest first.
 Pressing a plan puts it in the form and tests it. A plan that is not good still needs the tick box.
+The same list is on the website's Strategy suggestions page (`/public-safest-plans`, `safest-plans.js`) for five stakes,
+worked out once per draw. Pressing a plan there opens it in the Game plan.
 
 Tests: `test_plan_test.js`, `test_plan_eligibility.js`, `test_extension_plan.js`.
