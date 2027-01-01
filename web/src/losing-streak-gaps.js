@@ -42,7 +42,7 @@ export function losingStreakGaps(records, market, view = 'completed', target = '
     const last = occurrences.at(-1);
     return { level, count: occurrences.length, gaps, ids: occurrences.map(e => e.id),
       average: gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null,
-      minimum: gaps.length ? Math.min(...gaps) : null, maximum: gaps.length ? Math.max(...gaps) : null,
+      minimum: gaps.length ? gaps.reduce((a, b) => Math.min(a, b)) : null, maximum: gaps.length ? gaps.reduce((a, b) => Math.max(a, b)) : null,
       since: last && last.segment === segment && !blocked ? latest - last.id : null };
   });
   return { rows, run, worst, lowerBound: run > 0 && !knownStart, breaks, unresolved, boundaryRuns,

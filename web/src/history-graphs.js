@@ -20,6 +20,12 @@ export function dayHours(records, market, days = 0, now = Date.now()) {
   })) }));
 }
 
+// The saved draws of a longer range: today (Nigeria time), the last 7 days, or all of them.
+export function drawsInRange(records, range, now = Date.now()) {
+  const from = range === 'today' ? Math.floor((now + 3600000) / 86400000) * 86400000 - 3600000 : range === 'week' ? now - 7 * 86400000 : null;
+  return from === null ? records : records.filter(r => r.time !== null && r.time >= from);
+}
+
 // Every winning and losing run, oldest first. Skipped draws neither count nor end a run;
 // a missing or unfinished draw does end it.
 export function runsInOrder(predictions, market) {
