@@ -45,6 +45,8 @@ chrome.runtime.onConnect.addListener(port => {
     if (sender.id !== chrome.runtime.id || !sender.tab || origin !== 'https://logigames.bet9ja.com') {
         return port.disconnect();
     }
+    // Memory Saver must not put the game tab to sleep: a sleeping tab cannot play.
+    chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).catch(() => {});
     let open = true;
     port.onDisconnect.addListener(() => { open = false; });
     port.onMessage.addListener(msg => {

@@ -16,6 +16,9 @@ let liveBalanceLagging = false;
 let placementFailureReason = '';
 // True when a selection of the current draw was skipped only because betting closed.
 let placementWindowClosed = false;
+// Draws in a row whose Place Bet button never opened. One or two are skipped; a third stops automation.
+const GREY_DRAWS = 2;
+let greyDraws = [];
 let pendingExecutionReceipt = null;
 let receiptRetryAt = 0;
 let executionNotice = '';
@@ -374,6 +377,12 @@ async function placeBet(expectedBetZero = null) {
             placementWindowClosed = true;
             throw new Error('Betting window closed before submission');
         }
+        // Nothing was clicked, so a button that stays grey only costs this draw. If it keeps happening, something else
+        // is wrong (the balance or the stake, for example) and automation stops as before.
+        if (btn && isControlDisabled(btn)) {
+            if (!greyDraws.includes(lastExecutedDrawId)) greyDraws.push(lastExecutedDrawId);
+            if (greyDraws.length <= GREY_DRAWS) placementWindowClosed = true;
+        } else if (btn) greyDraws = [];
         if (isControlDisabled(btn))
             throw new Error(`Place Bet control is missing or disabled${describeControl(btn)}`);
 

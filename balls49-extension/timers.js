@@ -62,4 +62,13 @@
         pending.delete(id);
         nativeClear(timer.native);
     };
+
+    // While the tab is hidden and automation is running, keep the game page's own timers going (page-timers.js).
+    let running = false;
+    chrome.storage.sync.get(['running'], saved => { running = saved?.running === true; });
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'sync' && changes.running) running = changes.running.newValue === true; });
+    (function tick() {
+        if (running && document.hidden) document.dispatchEvent(new Event('balls49-tick'));
+        window.setTimeout(tick, 500);
+    })();
 })();
