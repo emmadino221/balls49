@@ -154,4 +154,4 @@ function summary(state, drawId, live = null, latest = 20) {
         settled: (state?.past?.settled || 0) + settled.length, draws: recent.map(r => r[0]), markets };
 }
 
-module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, clean, track, pickOf, picksOf, totals, summary };
+module.exports = { WINDOW, FILL, FOUR, LOGICS, KEYS, rulesOf, tagOf, luck, pickFor, clean, track, pickOf, picksOf, totals, summary };

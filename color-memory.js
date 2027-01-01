@@ -182,4 +182,4 @@ function createColorMemory(db) {
     return { remember, adopt, lastId: () => games[0].learner.lastId(), read: (id = 'rainbow') => byId(id).learner.read(), practice };
 }
 
-module.exports = { createColorMemory, createLearner, learn, score, LUCK, PAIRS };
+module.exports = { createColorMemory, createLearner, learn, score, LUCK, PAIRS, GAMES };

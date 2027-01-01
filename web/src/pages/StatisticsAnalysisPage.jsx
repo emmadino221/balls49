@@ -5,6 +5,7 @@ import LiveDraws from '../components/LiveDraws.jsx';
 import FloatingTimer from '../components/FloatingTimer.jsx';
 import LiveLogicLock from '../components/LiveLogicLock.jsx';
 import LogicBoard from '../components/LogicBoard.jsx';
+import DailyLosingStreaks from '../components/DailyLosingStreaks.jsx';
 import RuleStreaks from '../components/RuleStreaks.jsx';
 import StayBoard from '../components/StayBoard.jsx';
 import PageBand from '../components/PageBand.jsx';
@@ -49,6 +50,7 @@ export default function StatisticsAnalysisPage({ session }) {
     <LiveDraws onNewDraw={setLatestDraw} />
     <LiveLogicLock refresh={latestDraw} />
     <LogicBoard refresh={latestDraw} />
+    <DailyLosingStreaks refresh={latestDraw} />
     <RuleStreaks refresh={latestDraw} />
     <StayBoard refresh={latestDraw} />
     <MarketDashboard since={since} fromDraw={fromDraw} refresh={latestDraw} />

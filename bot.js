@@ -143,6 +143,8 @@ const basketballService = createBasketballService(siteDb);
 const timeHistory = createTimeHistory(siteDb);
 // What each colour did in the draw after, for the Rainbow pages.
 const colorMemory = require('./color-memory').createColorMemory(siteDb);
+// Every live prediction's and every logic's highest losing streak, day by day (owner only).
+const dailyLogicStreaks = require('./daily-logic-streaks').createDailyLogicStreaks(siteDb, timeHistory);
 // Losing streak warning for each 49ja prediction, from the last 30 days of results.
 const streakWarnings = require('./streak-warning').createStreakWarning(timeHistory);
 // Why each pick lost: the situation before the draw and what the draw did (loss-review.js).
@@ -353,7 +355,7 @@ const PUBLIC_SITE_ROUTES = new Set([
     'GET /account/virtual-automation', 'POST /account/virtual-automation/link', 'POST /account/virtual-automation/command', 'POST /account/virtual-automation/unlink', 'POST /account/virtual-automation/key',
     'GET /admin/virtual-licences', 'POST /admin/virtual-licence', 'GET /admin/virtual-monitor', 'POST /admin/virtual-monitor-command',
     'GET /public-suggestions-status', 'GET /public-suggestions', 'GET /public-videos', 'POST /admin/videos',
-    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
+    'GET /admin/stay-statistics', 'GET /admin/logic-statistics', 'GET /admin/daily-losing-streaks', 'GET /admin/live-logic', 'POST /admin/live-logic', 'GET /public-daily-streaks', 'GET /public-streak-averages', 'GET /public-streak-warnings', 'GET /public-history', 'GET /public-color-counts', 'GET /public-total-color', 'GET /public-betzero-learning', 'GET /public-learning', 'GET /public-time-history', 'GET /public-loss-review', 'GET /public-rule-worst', 'GET /public-current-prediction', 'GET /public-optimizer', 'GET /public-record', 'GET /public-clock',
     'POST /internal/prediction-snapshot', 'POST /internal/virtual-football-snapshot',
     'POST /auth/forgot-password', 'POST /auth/reset-password', 'POST /public-contact', 'GET /admin/messages', 'POST /admin/messages',
     'POST /auth/signup', 'POST /auth/login', 'GET /auth/me', 'POST /auth/logout',
@@ -4529,6 +4531,7 @@ async function handleHttpRequest(req, res) {
             }
             // The practice predictions show and record the bot's own Learning picks.
             try { learnedPicks.adopt(colorMemory, lastPrediction?.logicStats); } catch (error) { console.error('[Learning] Could not take over the picks:', error.message); }
+            try { dailyLogicStreaks.remember(lastPrediction?.logicStats); } catch (error) { console.error('[DailyStreaks] Could not save the logic results:', error.message); }
             return sendJson(res, 200, { ok: true, updatedAt: snapshotAt, marketStatsResetAt: getMarketStatsResetAt() });
         } catch (error) {
             console.error('[PredictionFeed] Could not store an incoming snapshot.');
@@ -5365,6 +5368,12 @@ async function handleHttpRequest(req, res) {
         keepOwnerBoards();
         const board = lastPrediction?.logicStats || (lastPrediction ? null : ownerBoards.logic) || (SITE_PUBLIC_MODE ? null : logicBoard(lastPrediction));
         return sendJson(res, 200, board || { drawId: lastPrediction?.drawId ?? null, ready: false, markets: null });
+    }
+
+    // Owner only: every live prediction's and every logic's highest losing streak, day by day (daily-logic-streaks.js).
+    if (parsedUrl.pathname === '/admin/daily-losing-streaks' && req.method === 'GET') {
+        if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Sign in through Owner Tools to view the daily losing streaks.' });
+        return sendJson(res, 200, dailyLogicStreaks.read(parsedUrl.searchParams.get('days') === '30' ? 30 : 7));
     }
 
     // Owner only: which logic each live prediction is locked to (live-logic.js). The worker keeps it.
@@ -7062,6 +7071,10 @@ if (SITE_PUBLIC_MODE) {
     planReminders.start();
     footballService.start();
     basketballService.start();
+    // Days the logic records do not cover yet, or draws missed while the website was off.
+    const fillDailyStreaks = () => dailyLogicStreaks.fill().then(n => n && console.log(`[DailyStreaks] ${n} earlier draws worked out.`)).catch(error => console.error('[DailyStreaks] Could not work out earlier draws:', error.message));
+    setTimeout(fillDailyStreaks, 20000).unref();
+    setInterval(fillDailyStreaks, 3600000).unref();
     console.log('[PredictionFeed] Public API ready; waiting for authenticated worker snapshots.');
 } else {
     refreshRetrainingModelArtifactFromLog();

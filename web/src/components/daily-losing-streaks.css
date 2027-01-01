@@ -1,0 +1,28 @@
+/* Highest losing streak each day: one table per market, the newest day first. */
+.ds-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ds-key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: 14px; }
+.ds-key li { display: flex; align-items: center; gap: 8px; }
+.ds-ball { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ds-ball sup { position: absolute; top: 3px; right: 4px; font-size: 12px; line-height: 1; }
+.ds-ball.is-high { color: #fff; background: #b9352d; }
+.ds-ball.is-low { color: #fff; background: #15713f; }
+.ds-ball.is-mid { color: var(--ink); background: color-mix(in srgb, var(--muted) 20%, var(--surface)); }
+.ds-none { color: var(--muted); }
+.ds-scroll { overflow-x: auto; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; }
+.ds-scroll:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.ds-table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.ds-table th, .ds-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; background: var(--surface); }
+.ds-table tbody tr:last-child > * { border-bottom: 0; }
+.ds-table small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.ds-table thead th { color: var(--ink); font-size: 14px; font-weight: 700; }
+.ds-table th:first-child { position: sticky; left: 0; z-index: 1; min-width: 190px; padding-left: 16px; border-right: 1px solid var(--line); text-align: left; white-space: normal; }
+.ds-table th[scope=row] b { font-size: 15px; }
+.ds-table .is-today { background: color-mix(in srgb, #ffd23f 12%, var(--surface)); }
+.ds-table tr.is-live > * { background: color-mix(in srgb, #ffd23f 12%, var(--surface)); }
+.ds-table tr.is-live th:first-child { box-shadow: inset 4px 0 0 #ffd23f; }
+.ds-table td.ds-sum strong { font-size: 17px; }
+@media (max-width: 767px) {
+  .ds-table th:first-child { min-width: 112px; max-width: 124px; padding-left: 12px; }
+  .ds-table th[scope=row] small { display: none; }
+  .ds-table th, .ds-table td { padding: 6px; }
+}
