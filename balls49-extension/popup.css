@@ -64,6 +64,16 @@ input:disabled, select:disabled { background: var(--soft); color: var(--muted); 
 .check input { flex: none; width: 17px; height: 17px; margin-top: 1px; accent-color: var(--brand); }
 .note { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .note[role="alert"] { color: var(--red); }
+.plan-test { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--second); }
+.plan-test + .plan-test { margin-top: 8px; }
+.plan-test header { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink); font-size: 14px; }
+.plan-test header span { padding: 3px 10px; border-radius: 4px; color: #fff; background: #b3322b; font-size: 12px; font-weight: 700; }
+.plan-test.is-good header span { background: #11773f; }
+.plan-test dl { display: grid; gap: 5px; margin: 0; }
+.plan-test dl div { display: flex; justify-content: space-between; gap: 12px; }
+.plan-test dd { margin: 0; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.plan-test p { margin: 0; }
+.plan-total { margin: 10px 0 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .learn summary { font-size: 12px; font-weight: 600; color: var(--brand); cursor: pointer; }
 .learn .note { margin-top: 6px; }

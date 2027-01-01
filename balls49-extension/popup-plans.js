@@ -93,19 +93,19 @@ function showPlanStatus() {
         current.style.whiteSpace = 'pre-line';
         const old = plan && (plan.needsReview || (!byWebsite && !plan.extension));
         current.textContent = old
-            ? 'Your saved plan is not in use. Preview it and press Save this plan to use it again, or press Save settings to play your own settings.'
+            ? 'Your saved plan is not in use. Test it and press Save this plan to use it again, or press Save settings to play your own settings.'
             : plan
             ? `Plan in use (${plan.request.autoUpdate ? 'auto updates ON' : 'auto updates OFF'}): ${plan.message}\n` +
               plan.plans.map(p => `${p.name}: ${planRules(p)}`).join('\n') +
               (plan.capital !== null ? `\nCapital ${naira(plan.capital)} · available ${naira(plan.available)}` : '') +
               '\nThe plan sets the stakes and when to bet. Follow wins, Follow losses, tips and chosen logics wait until you replace it.\nSave settings removes the plan and plays your own settings.'
-            : 'No suggested plan saved. Choose games and preview one below.';
+            : 'No suggested plan saved. Choose games and test one below.';
     }
     // Each screen changes plans only while it is in control, like every other setting.
     const website = c?.controller === 'website', locked = !c || website || c.running || c.busy;
     for (const id of ['strategy-preview-btn', 'strategy-apply-btn']) {
         const el = document.getElementById(id); if (!el) continue;
-        el.disabled = locked || (id === 'strategy-apply-btn' && !planPreview);
+        el.disabled = locked || (id === 'strategy-apply-btn' && (!planPreview || (planPreview.good === false && !document.getElementById('strategy-accept').checked)));
     }
     const error = document.getElementById('strategy-error');
     if (error && locked && c) {
@@ -173,21 +173,58 @@ async function strategyCommand(action, settings) {
     return result;
 }
 
+// One card for each game: good or not good, and what the plan did in its test.
+function planTestCard(plan, test) {
+    const card = document.createElement('section'), add = (parent, tag, text) => { const el = document.createElement(tag); el.textContent = text; parent.append(el); return el; };
+    card.className = `plan-test${test.good ? ' is-good' : ''}`;
+    const head = add(card, 'header', ''); add(head, 'strong', plan.name); add(head, 'span', test.good ? 'Good' : 'Not good');
+    add(card, 'p', planRules(plan));
+    const facts = add(card, 'dl', ''), fact = (name, value) => { const row = add(facts, 'div', ''); add(row, 'dt', name); add(row, 'dd', value); };
+    fact('Newest draws: this plan won', `${test.newest.winRate ?? '--'}%`);
+    fact('Newest draws: every pick won', `${test.newest.everyRate ?? '--'}%`);
+    const o = test.older;
+    if (o) {
+        fact('Older draws tested', o.draws.toLocaleString());
+        fact('Would have ended', `${naira(Math.abs(o.net))} ${o.net < 0 ? 'down' : 'up'}`);
+        fact('Ran out of steps', `${o.ranOut.toLocaleString()} ${o.ranOut === 1 ? 'time' : 'times'}`);
+        fact('Biggest bet on one draw', naira(o.biggest));
+    }
+    const why = [];
+    if (test.status === 'weaker') why.push('won less often than playing every pick on the newest draws');
+    if (test.status === 'insufficient') why.push('has too few plays on the newest draws to judge');
+    if (o && o.net <= 0) why.push(o.bets ? 'lost money on the older draws' : 'never played on the older draws');
+    if (!o) why.push('could not be tested on older draws just now');
+    add(card, 'p', test.good ? 'It passed on the newest draws and ended up on the older ones. That is not a promise for the next draws.' : `It ${why.join(' and ')}.`);
+    return card;
+}
+
 async function previewStrategy() {
-    showStrategyError(''); planPreview = null;
+    showStrategyError(''); planPreview = null; showAccept();
     const out = document.getElementById('strategy-preview');
-    const input = strategyInput();
+    const input = { ...strategyInput(), tested: true };
     if (!input.games.length) return showStrategyError('Select at least one game.');
-    out.textContent = 'Working out the plan…';
+    out.textContent = 'Testing the plan…';
     try {
         const { preview } = await strategyCommand('strategy-preview', input);
         planPreview = preview;
-        out.style.whiteSpace = 'pre-line';
-        out.textContent = `${preview.draws} draws reviewed · planned reserve ${naira(preview.reserve)}` +
-            (preview.sizingBudget ? ` · risk budget ${naira(preview.sizingBudget)}` : '') + '\n' +
-            preview.plans.map(p => `${p.name}: ${planRules(p)} · reserve ${naira(p.reserve)}`).join('\n');
+        const total = document.createElement('p');
+        total.className = 'plan-total';
+        total.textContent = `Made from the last ${preview.draws} draws · planned reserve ${naira(preview.reserve)}` +
+            (preview.sizingBudget ? ` · risk budget ${naira(preview.sizingBudget)}` : '') + '. All of it can be lost.';
+        if (preview.tests) out.replaceChildren(...preview.plans.map((p, i) => planTestCard(p, preview.tests[i])), total);
+        else {   // a bot not updated yet gives the plan without a test
+            out.style.whiteSpace = 'pre-line';
+            out.textContent = `${total.textContent}\n${preview.plans.map(p => `${p.name}: ${planRules(p)}`).join('\n')}`;
+        }
+        showAccept();
     } catch (error) { out.textContent = ''; showStrategyError(error.message); }
     showPlanStatus();
+}
+
+// The box to use a plan that did badly is offered only for such a plan, and never stays ticked for the next one.
+function showAccept() {
+    document.getElementById('strategy-accept').checked = false;
+    document.getElementById('strategy-accept-row').hidden = planPreview?.good !== false;
 }
 
 async function applyStrategy() {
@@ -195,8 +232,8 @@ async function applyStrategy() {
     if (!confirm('Save this plan? It replaces your games, stakes and max steps with the plan. Warning-only mode, if selected, bypasses stop loss, take profit and recovery limits. Automation stays stopped; press Start separately.')) return;
     showStrategyError('');
     try {
-        await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token });
-        planPreview = null;
+        await strategyCommand('strategy-apply', { ...planPreview.request, token: planPreview.token, ...(planPreview.tests ? { toDraw: planPreview.toDraw, accept: document.getElementById('strategy-accept').checked } : {}) });
+        planPreview = null; showAccept();
         saveStrategyDraft();
         document.getElementById('strategy-preview').textContent = 'Plan saved and in use. Press Start when ready. Do not press Save settings: that removes the plan.';
         await refreshPlans(true);
@@ -238,7 +275,8 @@ function initPlans() {
     // Any change to the plan inputs needs a fresh preview before it can be saved.
     document.getElementById('strategy-section')?.addEventListener('input', e => {
         if (e.target.closest('button')) return;
-        planPreview = null; showPlanStatus();
+        if (e.target.id === 'strategy-accept') return showPlanStatus();
+        planPreview = null; document.getElementById('strategy-preview').textContent = ''; showAccept(); showPlanStatus();
     });
     // Remember the plan form as it is typed, so closing the popup does not lose it.
     for (const type of ['input', 'change']) document.getElementById('strategy-section')?.addEventListener(type, e => {

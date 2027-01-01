@@ -107,7 +107,7 @@ function normalize(input) {
 }
 // A placed bet the bot is still waiting on (or a bet slip being confirmed).
 function unsettled(s) { return Boolean(s.pendingBetPayload || s.betExecutionClaim || s.lastBetDetails || s.failedBetRecovery || s.balanceVerification?.pendingWinSync); }
-function command(s, cfg, busy, records = []) {
+function command(s, cfg, busy, records = [], older = null) {
  // A checkbox change takes effect next cycle; do not let other modes override a frozen recovery.
  const requested = cfg.dashboardAction === 'save' ? (cfg.settings || {}) : cfg;
  const activeAccumulation = Object.fromEntries(Object.entries({ u4: 'betzero', color: 'rainbow', sum: 'hilo' }).map(([key, market]) => [market, !!s.martingaleState[key]?.accumulatingCycle]));
@@ -149,10 +149,11 @@ function command(s, cfg, busy, records = []) {
  if (c.controller !== 'website' && !['strategy-preview', 'strategy-apply'].includes(action)) throw fail('Switch to website control first.');
  if (action === 'strategy-preview' || action === 'strategy-apply') {
   if (action === 'strategy-apply' && gapEntry.enabled(s)) throw fail('Disable gap entry in manual Settings before applying automatic suggestions.');
-  const plan = strategy.preview(cfg.settings || {}, records);
+  const plan = strategy.preview(cfg.settings || {}, records, older);
   if (action === 'strategy-preview') return { done: true, result: { preview: plan } };
   if (!s.stats.isHalted || busy || strategy.recovery(s)) throw fail('Stop and finish recovery before applying a suggestion.');
   if (cfg.settings?.token !== plan.token) throw fail('History or settings changed. Preview the plan again.');
+  if (plan.good === false && cfg.settings.accept !== true) throw fail('This plan did not do well in its test. Tick the box to use it anyway.');
   const stuck = s.config.warningPause === true && warningPause.neverBets({ plans: plan.plans }); if (stuck) throw fail(stuck);
   strategy.install(s, plan); c.revision++;
   return { done: true };

@@ -3,6 +3,7 @@ import { apiRequest } from '../auth';
 import GameplayPlan from '../components/GameplayPlan';
 import PageBand from '../components/PageBand.jsx';
 import './public-pages.css';
+const LONG = { today: 'All draws today', week: 'Last 7 days' };
 export default function SuggestionsPage() {
   const [game, setGame] = useState('betzero');
   const [base, setBase] = useState('50'), [autoRefresh, setAutoRefresh] = useState(false);
@@ -42,21 +43,21 @@ export default function SuggestionsPage() {
   const market = data?.markets.find(m => m.key === game);
   return <main className="cp-page suggest-page">
     <PageBand title="Strategy suggestions" text="Choose your game and base stake. Review when to enter, pause and resume.">
-      <span>Checked against</span><strong>{data ? `${data.draws} draws` : '--'}</strong>{data?.fromDraw && <span>#{data.fromDraw} to #{data.toDraw}</span>}</PageBand>
+      <span>Checked against</span><strong>{data ? `${data.draws.toLocaleString()} draws` : '--'}</strong>{data?.fromDraw && <span>#{data.fromDraw} to #{data.toDraw}</span>}</PageBand>
     <div className="cp-wrap cp-body">
       <section aria-label="Recent history">
         <div className="cp-controls">
-          <label className="cp-field">Draw window<select value={limit} onChange={e => setLimit(Number(e.target.value))}>{[50, 100, 200, 500, 1000].map(n => <option key={n} value={n}>Last {n} draws</option>)}</select></label>
+          <label className="cp-field">Draw window<select value={limit} onChange={e => setLimit(Number(e.target.value) || e.target.value)}>{[50, 100, 200, 500, 1000].map(n => <option key={n} value={n}>Last {n.toLocaleString()} draws</option>)}{Object.entries(LONG).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <button className="btn btn-secondary" onClick={() => setRefresh(n => n + 1)} disabled={loading}>{loading ? 'Refreshing...' : 'Refresh'}</button>
           <button type="button" className="btn btn-secondary" role="switch" aria-checked={autoRefresh} aria-label="Refresh after each settled draw" onClick={() => setAutoRefresh(value => !value)}>Auto refresh: {autoRefresh ? 'ON' : 'OFF'}</button>
         </div>
         <p className="cp-note">{autoRefresh ? 'Updates after each new settled result. Your base stake stays unchanged.' : 'Auto refresh is off. Press Refresh when you want the latest plan.'}
-          {data && <> {data.draws} of {data.requested} requested draws available. Updated {new Date(data.generatedAt).toLocaleTimeString()}.{data.lastSettledAt && ` Latest result: ${new Date(data.lastSettledAt).toLocaleString()}.`}</>}</p>
+          {data && <> {data.requested ? `${data.draws} of ${data.requested} requested draws available.` : `${data.draws.toLocaleString()} draws available.`} Updated {new Date(data.generatedAt).toLocaleTimeString()}.{data.lastSettledAt && ` Latest result: ${new Date(data.lastSettledAt).toLocaleString()}.`}</>}</p>
       </section>
       {error && <p className="cp-message" role="alert">Could not refresh results: {error}{data ? ' Showing the last loaded snapshot.' : ''}</p>}
       {loading && !data && <p className="cp-message" role="status">Reading completed draws...</p>}
       {data && <>
-        {data.draws > 0 && <GameplayPlan markets={data.markets} game={game} onGameChange={setGame} base={base} onBaseChange={setBase} automationWindow={limit} automationDisabled={loading || !!error} />}
+        {data.draws > 0 && <GameplayPlan markets={data.markets} game={game} onGameChange={setGame} base={base} onBaseChange={setBase} automationWindow={LONG[limit] ? null : limit} automationDisabled={loading || !!error} />}
         {!data.draws ? <section className="cp-panel"><h2>Waiting for fresh results</h2><p className="cp-lead">Suggestions will appear as draws settle. Daily history resets can temporarily leave this page empty.</p></section>
           : market && <section aria-labelledby="game-numbers"><div className="cp-head"><div><h2 id="game-numbers">{market.name} in these draws</h2><p className="cp-lead">{market.suggestion}</p></div></div>
             <div className="cp-panel"><dl className="cp-stats">

@@ -4,6 +4,7 @@ const { historySuggestions } = require('./site-content');
 const crypto = require('crypto');
 const Bet49Staking = require('./balls49-extension/bet49-staking');
 const warningPause = require('./warning-pause');
+const { testPlan } = require('./plan-test');
 const games = { betzero: 'u4', bet49: 'bet49', rainbow: 'color', hilo: 'sum', totalColor: 'totalColor', totalColor1: 'totalColor1' };
 const economics = { u4: [1.65, 1], bet49: [7.8, 1], color: [1.5, 1], sum: [2, 1], totalColor: [3.8, 3], totalColor2: [3.8, 2], totalColor1: [3.8, 1] };
 const unifiedGames = ['u4', 'color', 'sum', 'totalColor'];
@@ -50,13 +51,35 @@ function reserve(key, base, steps, bet49ProfitMode = 'fixed') {
     return lost;
 }
 
-function preview(input, records) {
+const WINDOWS = [50, 100, 200, 500, 1000];
+// Why this game's plan cannot be saved, and which draw windows do give one now.
+function notEligible(key, market, window, records) {
+    const rule = market.gameplay, span = `the last ${window.toLocaleString('en-GB')} draws`;
+    const why = rule.status === 'weaker'
+        ? `the plan from ${span} won less often than playing every pick (${rule.validation.winRate}% against ${rule.baseline.winRate}%), so it is not eligible`
+        : `${span} do not have enough played examples for an eligible plan`;
+    const others = WINDOWS.filter(size => size !== window && historySuggestions(records, size).markets.find(m => m.key === key).gameplay.status === 'candidate').map(size => size.toLocaleString('en-GB'));
+    const list = others.length > 1 ? `${others.slice(0, -1).join(', ')} or ${others.at(-1)}` : others[0];
+    return `${market.name}: ${why}. ${others.length ? `It has an eligible plan now from the last ${list} draws. Choose that instead, or untick this game.` : 'No draw window has an eligible plan for it now. Untick this game or try again later.'}`;
+}
+
+// The draws up to the one a shown plan was made from, so that it can still be saved a few draws later.
+const SHOWN_FOR = 30;
+function upTo(records, toDraw) {
+    const latest = records.reduce((most, r) => r?.result ? Math.max(most, Number(r.drawId) || 0) : most, 0);
+    if (!Number.isSafeInteger(Number(toDraw)) || Number(toDraw) > latest || latest - Number(toDraw) > SHOWN_FOR) throw fail('New draws have come in since this plan was tested. Test it again.');
+    return records.filter(r => Number(r?.drawId) <= Number(toDraw));
+}
+
+// With input.tested the plan is also tested on older draws, and one that did badly is shown too: the member
+// decides, and saving it needs input.accept. Without it, only plans that passed the check are given.
+function preview(input, allRecords, older = null) {
     if (!Array.isArray(input.games)) throw fail('Select at least one game.');
     const keys = [...new Set(input.games || [])];
     if(keys.some(k=>['totalColor2','unified'].includes(k))) throw fail('This prediction market has been removed. Choose another game.');
     if (!keys.length || keys.length > 6 || keys.some(k => !Object.hasOwn(games, k))) throw fail('Choose supported individual games.');
     const window = Number(input.window);
-    if (![50, 100, 200, 500, 1000].includes(window)) throw fail('Choose a supported draw window.');
+    if (!WINDOWS.includes(window)) throw fail('Choose a supported draw window.');
     const capital = Number(input.capital);
     const capitalMode = input.capitalMode === true;
     const riskLevel = riskLevelFor(input);
@@ -64,10 +87,12 @@ function preview(input, records) {
     if (capitalMode ? !Number.isSafeInteger(capital) || capital < 50 || capital > 10000000 : !Number.isSafeInteger(base) || base < 50 || base > 50000) throw fail(capitalMode ? 'Enter allocated capital from NGN 50 to 10,000,000.' : 'Enter a base stake from NGN 50 to 50,000.');
     const sizingBudget = capitalMode ? budgetFor(capital, riskLevel) : null;
     const bet49ProfitMode = Bet49Staking.mode(input.bet49ProfitMode);
+    const tested = input.tested === true;
+    const records = tested && input.toDraw ? upTo(allRecords, input.toDraw) : allRecords;
     const history = historySuggestions(records, window);
     const plans = keys.map(key => {
         const market = history.markets.find(m => m.key === key), rule = market.gameplay;
-        if (rule.status !== 'candidate') throw fail(`${market.name}: no eligible suggestion yet. Try a larger draw window or deselect this game.`);
+        if (rule.status !== 'candidate' && !(tested && rule.validation)) throw fail(notEligible(key, market, window, records));
         return { key, name: market.name, waitLosses: rule.waitLosses, pauseLosses: rule.pauseLosses, steps: Math.min(12, Math.max(rule.training.worstPlayedRun, rule.validation.worstPlayedRun) + 1) };
     });
     const totalReserve = amount => plans.reduce((sum, p) => sum + reserve(p.key, amount, p.steps, bet49ProfitMode), 0);
@@ -82,9 +107,11 @@ function preview(input, records) {
     }
     const required = totalReserve(fitted);
     if (!Number.isFinite(required)) throw fail('A recovery stake exceeds NGN 50,000. Reduce the base stake or choose another plan.');
-    const request = { bet49ProfitMode, games: keys, window, capitalMode, capital: capitalMode ? capital : 0, riskLevel, base: fitted, autoUpdate: input.autoUpdate === true, riskWarningOnly: input.autoUpdate === true && input.riskWarningOnly === true };
+    const request = { bet49ProfitMode, games: keys, window, capitalMode, capital: capitalMode ? capital : 0, riskLevel, base: fitted, autoUpdate: input.autoUpdate === true, riskWarningOnly: input.autoUpdate === true && input.riskWarningOnly === true, ...(tested ? { tested: true } : {}) };
     const result = { request, sizingBudget, plans: plans.map(p => ({ ...p, ...(p.key === 'bet49' ? {profitMode: bet49ProfitMode} : {}), base: fitted, reserve: reserve(p.key, fitted, p.steps, bet49ProfitMode) })), reserve: required, draws: history.draws, toDraw: history.toDraw };
-    return { ...result, token: hash(result) };
+    if (!tested) return { ...result, token: hash(result) };
+    const tests = result.plans.map(p => testPlan({ key: p.key, name: p.name, rule: history.markets.find(m => m.key === p.key).gameplay, plan: p, prices: economics[games[p.key]], profitMode: bet49ProfitMode, older, before: history.fromDraw }));
+    return { ...result, token: hash(result), tests, good: tests.every(t => t.good) };
 }
 
 function install(s, plan, previous) {
@@ -194,9 +221,17 @@ function settle(s, record, details, records) {
     if (!enabled(s) || s.stats.isHalted || s.betExecutionClaim || s.pendingBetPayload) return;
     if (!strategy.request.autoUpdate && strategy.available === null) { strategy.message = 'Recovery won. Automatic strategy updates are off.'; return; }
     try {
-        let next;
-        if (strategy.request.autoUpdate) next = preview({ ...strategy.request, capital: strategy.capital }, records);
-        else {
+        let next, kept = false;
+        if (strategy.request.autoUpdate) try {
+            next = preview({ ...strategy.request, tested: false, capital: strategy.capital }, records);
+            if (strategy.request.tested) next.request.tested = true;
+        } catch (error) {
+            // A plan the member tested and chose stays when no newer one passes the check.
+            if (!strategy.request.tested || !error.status) throw error;
+            kept = true;
+            if (strategy.available === null) { strategy.message = 'Recovery won. No newer plan passed the check, so your plan continues.'; return; }
+        }
+        if (!next) {
             let lo = 50, hi = 50000, base = 0;
             const sizingBudget = budgetFor(strategy.capital, riskLevelFor(strategy.request));
             const profitMode = Bet49Staking.mode(strategy.request.bet49ProfitMode);
@@ -214,6 +249,7 @@ function settle(s, record, details, records) {
         install(s, next, strategy);
         for (const p of current(s).plans) if (record.result[p.key] === 'WIN') current(s).lanes[p.key].waiting = false;
         if (!strategy.request.autoUpdate) current(s).message = 'Settled recovery completed. Base stake resized; entry rules kept.';
+        else if (kept) current(s).message = 'Recovery won. No newer plan passed the check, so your plan continues with its stake worked out again.';
         s.automationControl.revision++;
     } catch (error) {
         // Never increase the old stake or silently pick a different market.

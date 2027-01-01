@@ -346,10 +346,11 @@ export default function HistoryPage() {
           </div>}
         </section>
 
+        <DailyStreakHistory markets={markets} />
+
         <section aria-labelledby="results-tools" className="results-tools">
           <h2 id="results-tools">More tools</h2>
           <HistorySimulator />
-          <DailyStreakHistory markets={markets} />
           <p className="cp-note">Past results don’t predict future draws.</p>
         </section>
       </div>

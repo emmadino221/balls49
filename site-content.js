@@ -1,4 +1,5 @@
 'use strict';
+const { drawTime } = require('./loss-review');
 const MARKETS = { betzero: 'BetZero', bet49: 'Bet49', rainbow: 'Rainbow 2+', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color', hilo: 'High / Low' };
 function replayEntryPolicy(records, key, waitLosses, pauseLosses) {
     let observedLosses = 0, active = false, waitingForWin = false, batchLosses = 0;
@@ -73,6 +74,14 @@ function historySuggestions(records, limit) {
         fromDraw: settled[0]?.drawId || null, toDraw: settled.at(-1)?.drawId || null,
         lastSettledAt: settled.at(-1)?.settledAt || settled.at(-1)?.timestamp || null, markets };
 }
+// The saved results (time-history.js) of the last `days` days as records historySuggestions can read.
+// The prediction history itself starts again at midnight.
+const OUTCOME = { W: 'WIN', L: 'LOSS', S: 'SKIP' };
+function savedRecords({ markets, rows }, days, now = Date.now()) {
+    return rows.filter(row => drawTime(row[1]) >= now - days * 86400000).map(([drawId, drawDate, letters]) => ({
+        drawId: String(drawId), drawDate, result: Object.fromEntries(markets.map((key, i) => [key, OUTCOME[letters[i]] || 'PENDING']))
+    }));
+}
 function youtubeId(value) {
     let url;
     try { url = new URL(String(value)); } catch { throw new Error('Enter a valid YouTube link.'); }
@@ -86,4 +95,4 @@ function youtubeId(value) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) throw new Error('Use a YouTube watch, share, Shorts, or live video link.');
     return id;
 }
-module.exports = { historySuggestions, youtubeId };
+module.exports = { historySuggestions, savedRecords, youtubeId };

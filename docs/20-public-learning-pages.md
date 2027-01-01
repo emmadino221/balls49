@@ -18,7 +18,7 @@ Video metadata is stored in `site_videos` in the configured `SITE_DB_PATH` SQLit
 
 No model API, AI key, or external AI service is used. The server publishes aggregate results only for completed history: wins/losses, skips/unavailable results, observed win rate, current/worst losing runs, sample size and draw range. It does not return live predictions, private settings, user data, or selection logic.
 
-Choose 50, 100, 200, 500 or 1,000 recent completed draw records. Fewer available records are reported honestly. Wins and losses alone form the win-rate denominator. Missing draw IDs break losing runs; skipped predictions preserve them. Streaks describe that window, not lifetime tracking. Rule changes can coexist in historical records.
+Choose 50, 100, 200, 500 or 1,000 recent completed draw records, all draws today, or the last 7 days (from the saved results). Plans for the extension still use 1,000 draws or fewer. Fewer available records are reported honestly. Wins and losses alone form the win-rate denominator. Missing draw IDs break losing runs; skipped predictions preserve them. Streaks describe that window, not lifetime tracking. Rule changes can coexist in historical records.
 
 Suggestions explain insufficient samples (under 50 settled picks), current runs of three or more losses, frequent skips, or general review guidance. They do not rank markets as profitable or claim a predictive edge. The page refreshes every 30 seconds; errors retain an explicitly labelled previous snapshot. Daily history clearing can leave it empty until new results arrive.
 

@@ -19,7 +19,7 @@ const { createFootballService } = require('./football-service');
 const { createBasketballService } = require('./basketball-service');
 const { createVirtualFootball } = require('./virtual-football');
 const { createDailyStreakArchive } = require('./daily-streak-archive');
-const { historySuggestions, youtubeId } = require('./site-content');
+const { historySuggestions, savedRecords, youtubeId } = require('./site-content');
 const { predictBet49, predictBet49SmallestAdd10, bet49Numbers } = require('./bet49');
 const ownDrawStatistics = require('./own-draw-statistics');
 const bet49Tracker = require('./bet49-tracker').createBet49Tracker(require('path').join(__dirname, 'bet49_tracker.json'));
@@ -328,6 +328,22 @@ const ruleWorst = (() => {
                 .catch(error => console.warn(`[RuleTags] Could not read the worst losing streaks: ${error.message}`))
                 .finally(() => { inFlight = false; });
         }
+        return value;
+    } };
+})();
+// The last days of saved results, for testing a plan (plan-test.js). Read when a plan is tested and kept for ten
+// minutes. Null when the website does not answer in time: the page then says the plan could not be tested.
+const olderDraws = (() => {
+    let value = null, at = 0, inFlight = null;
+    return { async read() {
+        if (!BEST_LUCK_SITE_URL || (value && Date.now() - at < 600000)) return value;
+        inFlight ||= bestAgainstLuck.getJson(BEST_LUCK_SITE_URL, '/public-time-history?days=9')
+            .then(body => { value = savedRecords(body, 9); at = Date.now(); })
+            .catch(error => console.warn(`[PlanTest] Could not read the older draws: ${error.message}`))
+            .finally(() => { inFlight = null; });
+        let timer;
+        await Promise.race([inFlight, new Promise(resolve => { timer = setTimeout(resolve, 6000); })]);
+        clearTimeout(timer);
         return value;
     } };
 })();
@@ -1373,6 +1389,7 @@ function getPublicMarketMaxLosses(records = predictionLog) {
     return maximumLosses;
 }
 
+const longSuggestions = {};
 function getSuggestionsRevision() {
     const settled = predictionLog.filter(record => record?.result).map(record => [
         record.drawId, record.settledAt, record.result
@@ -5024,9 +5041,18 @@ async function handleHttpRequest(req, res) {
         return sendJson(res, 200, { revision: getSuggestionsRevision() });
     }
     if (parsedUrl.pathname === '/public-suggestions' && req.method === 'GET') {
-        const requested = Number(parsedUrl.searchParams.get('limit')) || 100;
+        const range = parsedUrl.searchParams.get('limit'), requested = Number(range) || 100, revision = getSuggestionsRevision();
+        // Today is the whole prediction history; the last 7 days come from the saved results. Both are worked out once per draw.
+        if (range === 'today' || range === 'week') {
+            if (longSuggestions[range]?.revision !== revision) {
+                const records = range === 'today' ? predictionLog : savedRecords(timeHistory.read({ days: 7 }), 7);
+                const latest = predictionLog.find(record => record?.result);
+                longSuggestions[range] = { ...historySuggestions(records, Infinity), requested: null, lastSettledAt: latest?.settledAt || null, revision };
+            }
+            return sendJson(res, 200, longSuggestions[range]);
+        }
         const limit = [50, 100, 200, 500, 1000].includes(requested) ? requested : 100;
-        return sendJson(res, 200, { ...historySuggestions(predictionLog, limit), revision: getSuggestionsRevision() });
+        return sendJson(res, 200, { ...historySuggestions(predictionLog, limit), revision });
     }
     if (parsedUrl.pathname === '/public-videos' && req.method === 'GET') {
         return sendJson(res, 200, { videos: siteDb.prepare('SELECT id, youtube_id AS youtubeId, title, description FROM site_videos ORDER BY position, created_at, id').all() });
@@ -6392,14 +6418,16 @@ async function handleHttpRequest(req, res) {
     }
     else if (parsedUrl.pathname === '/config' && req.method === 'POST') {
         let body = ''; req.on('data', chunk => body += chunk);
-        req.on('end', () => {
+        req.on('end', async () => {
             try {
                 let cfg = JSON.parse(body);
+                // A plan is tested on a week of older draws, which the website keeps.
+                const older = cfg.settings?.tested === true && ['strategy-preview', 'strategy-apply'].includes(cfg.dashboardAction) ? await olderDraws.read() : null;
                 // The owner paused this member: no start from the extension or the website until resumed.
                 if ((cfg.running === true || cfg.dashboardAction === 'start') && ownerHold.isPaused(session)) {
                     return sendJson(res, 423, { error: ownerHold.PAUSED_MESSAGE });
                 }
-                const controlResult = automationControl.command(session, cfg, presetSessionBusy(session), predictionLog);
+                const controlResult = automationControl.command(session, cfg, presetSessionBusy(session), predictionLog, older);
                 if (controlResult?.done) { enforceSessionLimits(session); persistSessions(); return sendJson(res, 200, { ok: true, ...controlResult.result }); }
                 if (controlResult?.config) cfg = controlResult.config;
                 // Opening the betting page sends the extension's stored settings. They must not change a plan in use.

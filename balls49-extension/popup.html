@@ -150,10 +150,11 @@
                 <label class="check"><input type="checkbox" id="strategy-auto"> Update the rules after a recovery win</label>
                 <label class="check"><input type="checkbox" id="strategy-warn-only"> Only warn at the risk amount (ignores stop loss and limits)</label>
                 <div class="two">
-                    <button id="strategy-preview-btn" class="btn-outline" type="button">Preview plan</button>
+                    <button id="strategy-preview-btn" class="btn-outline" type="button">Test this plan</button>
                     <button id="strategy-apply-btn" class="btn-outline" type="button" disabled>Save this plan</button>
                 </div>
-                <div id="strategy-preview" class="note"></div>
+                <div id="strategy-preview" class="note" role="status"></div>
+                <label class="check" id="strategy-accept-row" hidden><input type="checkbox" id="strategy-accept"> I have seen the test. Use this plan anyway.</label>
                 <p id="strategy-error" class="note" role="alert" style="display:none;"></p>
             </div>
             <div class="block" id="old-gate" hidden>

@@ -9,11 +9,23 @@ function RiskBudgetSummary({ plan }) {
   if (!plan.request.capitalMode || !level || plan.request.riskLevel === 'off' || !plan.request.riskLevel) return null;
   return <p><strong>Suggested risk budget: {level.label} ({level.percent}%) — {money(plan.sizingBudget)}</strong><br />This sizes the complete sequence across your selected games. The base stake is shown separately. {plan.request.riskWarningOnly ? 'Reaching this amount triggers a warning; automation continues.' : 'Your existing stop settings still apply.'}</p>;
 }
+// Good or not good, and what the plan did in its test (plan-test.js).
+function PlanTest({ test }) {
+  const o = test.older, why = [
+    test.status === 'weaker' && 'won less often than playing every pick on the newest draws',
+    test.status === 'insufficient' && 'has too few plays on the newest draws to judge',
+    o && o.net <= 0 && (o.bets ? 'lost money on the older draws' : 'never played on the older draws'),
+    !o && 'could not be tested on older draws just now',
+  ].filter(Boolean);
+  return <><p><strong className={test.good ? 'cp-win' : 'cp-loss'}>{test.good ? 'Test: good' : 'Test: not good'}</strong>. {test.good ? 'It passed on the newest draws and ended up on the older ones. That is not a promise for the next draws.' : `It ${why.join(' and ')}.`}</p>
+    <dl className="resource-facts"><div><dt>Newest draws: this plan won</dt><dd>{test.newest.winRate ?? '--'}%</dd></div><div><dt>Newest draws: every pick won</dt><dd>{test.newest.everyRate ?? '--'}%</dd></div>
+      {o && <><div><dt>Older draws tested</dt><dd>{o.draws.toLocaleString()}</dd></div><div><dt>Would have ended</dt><dd>{money(Math.abs(o.net))} {o.net < 0 ? 'down' : 'up'}</dd></div><div><dt>Ran out of steps</dt><dd>{o.ranOut} {o.ranOut === 1 ? 'time' : 'times'}</dd></div><div><dt>Biggest bet on one draw</dt><dd>{money(o.biggest)}</dd></div></>}</dl></>;
+}
 export default function AutomationSuggestion({ control, disabled, onSaved, onUseWebsite }) {
   const query = new URLSearchParams(window.location.search);
   const saved = control.suggestionStrategy;
   const [input,setInput] = useState(() => saved?.request || { games: [markets.some(([id]) => id === query.get('suggestion')) ? query.get('suggestion') : 'betzero'], window: Number(query.get('window')) || 100, base: Math.max(50, Number(query.get('base')) || 50), capitalMode: true, capital: '', autoUpdate: false, bet49ProfitMode: query.get('bet49ProfitMode') === 'accumulating' ? 'accumulating' : 'fixed' });
-  const [preview,setPreview] = useState(null), [error,setError] = useState(''), [loading,setLoading] = useState(false);
+  const [preview,setPreview] = useState(null), [error,setError] = useState(''), [loading,setLoading] = useState(false), [accept,setAccept] = useState(false);
   const locked = disabled || loading || control.controller !== 'website' || control.running || control.busy;
   // Say exactly what blocks editing; resetting the session does not change who is in control.
   const lockReason = control.controller !== 'website' ? 'The extension controls this session, so plans can only be edited from the extension. Switch to website control to edit them here.'
@@ -28,9 +40,9 @@ export default function AutomationSuggestion({ control, disabled, onSaved, onUse
     setLoading(true); setError('');
     try {
       if (apply && !window.confirm('Save this reviewed strategy? Warning-only mode, if selected, bypasses stop loss, take profit, planned recovery-attempt limits and allocated-capital stops. Losses can exceed the suggested amount. Execution safety pauses still apply. Automation stays stopped; press Start separately.')) return;
-      const result = await apiRequest('/account/automation/command', { method:'POST', body:JSON.stringify({ action:apply?'strategy-apply':'strategy-preview', revision:control.revision, settings:{...input,token:apply?preview.token:undefined} }) });
+      const result = await apiRequest('/account/automation/command', { method:'POST', body:JSON.stringify({ action:apply?'strategy-apply':'strategy-preview', revision:control.revision, settings:apply?{...preview.request,token:preview.token,...(preview.tests?{toDraw:preview.toDraw,accept}:{})}:{...input,tested:true} }) });
       if (apply) { setPreview(null); await onSaved(); }
-      else setPreview(result.preview);
+      else { setAccept(false); setPreview(result.preview); }
     } catch(e) { setError(e.message); setPreview(null); } finally { setLoading(false); }
   }
   return <section className="content-card automation-suggestion">
@@ -63,10 +75,10 @@ export default function AutomationSuggestion({ control, disabled, onSaved, onUse
       {input.autoUpdate && <label className="automation-check"><input type="checkbox" checked={input.riskWarningOnly === true} onChange={e=>change('riskWarningOnly',e.target.checked)} />Warn only at the suggested risk amount; keep automation running</label>}
       {input.autoUpdate && input.riskWarningOnly && <p className="automation-warning">Stop loss, take profit, allocated-capital stops and planned recovery-attempt limits are bypassed in this mode. Losses can exceed the suggested reserve. Manual Stop and execution safety pauses remain available. Entry pauses and circuit breakers still apply.</p>}
       <p className="automation-help">Capital sizing recalculates after recovery completes, using net results including earlier losses. New rules apply only within your selected games, after every active recovery finishes. Existing limits stay in force unless warning-only mode is selected. A different setup applies after a settled recovery win, with no execution awaiting acknowledgement.</p>
-      <button type="button" className="btn btn-secondary" onClick={()=>submit(false)}>Preview latest plans</button>
+      <button type="button" className="btn btn-secondary" onClick={()=>submit(false)}>Test latest plans</button>
     </fieldset>
     {error && <p role="alert" className="automation-warning">{error}</p>}
-    {preview && <div className="strategy-preview"><h3>Your proposed setup</h3><RiskBudgetSummary plan={preview} /><p>{preview.draws} draws reviewed · Combined planned reserve: <strong>{money(preview.reserve)}</strong></p><div className="automation-game-grid">{preview.plans.map(p=><article className="content-card" key={p.key}><h3>{p.name}</h3>{p.key === 'bet49' && <p>One number at 7.80 odds; {preview.request.bet49ProfitMode === 'accumulating' ? 'accumulating' : 'same'} profit.</p>}<dl className="resource-facts"><div><dt>Base per selection</dt><dd>{money(p.base)}</dd></div><div><dt>Entry</dt><dd>{p.waitLosses ? `After ${p.waitLosses} observed losses` : 'After a win'}</dd></div><div><dt>Pause</dt><dd>After {p.pauseLosses} played losses</dd></div><div><dt>Recovery attempts</dt><dd>{p.steps}</dd></div><div><dt>Planned reserve</dt><dd>{money(p.reserve)}</dd></div></dl><p>After a pause, wait for a win and repeat entry. Unplayed wins do not erase recovery losses.</p></article>)}</div><p>This entire reserve can be lost. Warning-only mode allows losses beyond this reserve. Otherwise existing stop loss and take profit limits remain in force. Circuit breaker pauses still apply. Saving turns off rollover, weighted stakes, flat betting and separate sniper filters so this complete plan controls entry and stakes.</p><button type="button" className="btn btn-primary" disabled={locked} onClick={()=>submit(true)}>Save these plans · keep paused</button></div>}
+    {preview && <div className="strategy-preview"><h3>Your proposed setup</h3><RiskBudgetSummary plan={preview} /><p>{preview.draws} draws reviewed · Combined planned reserve: <strong>{money(preview.reserve)}</strong></p><div className="automation-game-grid">{preview.plans.map(p=><article className="content-card" key={p.key}><h3>{p.name}</h3>{preview.tests && <PlanTest test={preview.tests.find(t=>t.key===p.key)} />}{p.key === 'bet49' && <p>One number at 7.80 odds; {preview.request.bet49ProfitMode === 'accumulating' ? 'accumulating' : 'same'} profit.</p>}<dl className="resource-facts"><div><dt>Base per selection</dt><dd>{money(p.base)}</dd></div><div><dt>Entry</dt><dd>{p.waitLosses ? `After ${p.waitLosses} observed losses` : 'After a win'}</dd></div><div><dt>Pause</dt><dd>After {p.pauseLosses} played losses</dd></div><div><dt>Recovery attempts</dt><dd>{p.steps}</dd></div><div><dt>Planned reserve</dt><dd>{money(p.reserve)}</dd></div></dl><p>After a pause, wait for a win and repeat entry. Unplayed wins do not erase recovery losses.</p></article>)}</div><p>This entire reserve can be lost. Warning-only mode allows losses beyond this reserve. Otherwise existing stop loss and take profit limits remain in force. Circuit breaker pauses still apply. Saving turns off rollover, weighted stakes, flat betting and separate sniper filters so this complete plan controls entry and stakes.</p>{preview.good === false && <label className="automation-check"><input type="checkbox" checked={accept} onChange={e=>setAccept(e.target.checked)} />I have seen the test. Use this plan anyway.</label>}<button type="button" className="btn btn-primary" disabled={locked || (preview.good === false && !accept)} onClick={()=>submit(true)}>Save these plans · keep paused</button></div>}
     <p className="automation-help">Keep your betting site and the extension connected. Plans continue with the dashboard closed. In warning-only mode, an unavailable new suggestion keeps the current plan running; updates are retried after a settled recovery win. Other modes pause for review.</p>
   </section>;
 }

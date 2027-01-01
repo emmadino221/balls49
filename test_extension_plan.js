@@ -18,7 +18,7 @@ function saved(controller) {
             const { result: { preview } } = control.command(s, { dashboardAction: 'strategy-preview', revision: 3, settings }, false, records);
             control.command(s, { dashboardAction: 'strategy-apply', revision: 3, settings: { ...preview.request, token: preview.token } }, false, records);
             return { s, records };
-        } catch (error) { if (!/no eligible suggestion/.test(error.message)) throw error; }
+        } catch (error) { if (!/eligible plan/.test(error.message)) throw error; }
     }
     throw new Error('no plan found');
 }
