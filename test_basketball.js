@@ -103,7 +103,7 @@ test('picks wait for the full seasons, then are saved once and settled', async t
     assert.equal(view.upcoming[0].form.home.length, 10);
     assert.deepEqual(view.leagues.map(l => l.code), ['NBA'], 'a league the key does not include stays hidden');
     assert.ok(!JSON.stringify(view).includes('secret-test-key'));
-    assert.deepEqual(view.combinations.map(c => c.selections.length), [3, 5, 0]);
+    assert.deepEqual(view.combinations.map(c => c.selections.length), [3, 5]);
     // Never more than five calls in any minute, and always with the key in the header only.
     for (const call of calls) { assert.ok(calls.filter(c => c.at >= call.at && c.at < call.at + 60000).length <= 5); assert.equal(call.auth, 'secret-test-key'); assert.ok(!call.url.includes('secret')); }
     assert.equal(calls.filter(c => c.url.includes('euroleague')).length, 1, 'a refused league is not asked again at once');

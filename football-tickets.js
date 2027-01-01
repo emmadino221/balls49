@@ -11,7 +11,8 @@ function legResult(leg, pick) {
 }
 
 // Also used by basketball-service.js, with its own table and its own way to settle a pick.
-function createFootballTickets(db, allPicks, { table = 'football_tickets', result: resultOf = legResult } = {}) {
+// sizes: the only sizes shown in the history. Older sizes stay saved but are not shown.
+function createFootballTickets(db, allPicks, { table = 'football_tickets', result: resultOf = legResult, sizes: shown = null } = {}) {
     db.exec(`CREATE TABLE IF NOT EXISTS ${table} (
         id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, selections_json TEXT NOT NULL, size INTEGER NOT NULL
     )`);
@@ -49,7 +50,8 @@ function createFootballTickets(db, allPicks, { table = 'football_tickets', resul
         // Finished combinations first, then the running ones. result: only those with this result. summary counts them all, by size.
         history(offset = 0, result = null) {
             const picks = pickMap(), sizes = new Map();
-            const all = db.prepare(`SELECT * FROM ${table} WHERE hidden_at IS NULL ORDER BY created_at DESC, id`).all().map(row => view(row, picks));
+            const all = db.prepare(`SELECT * FROM ${table} WHERE hidden_at IS NULL ORDER BY created_at DESC, id`).all()
+                .filter(row => !shown || shown.includes(row.size)).map(row => view(row, picks));
             for (const t of all) {
                 if (!sizes.has(t.size)) sizes.set(t.size, { size: t.size, won: 0, lost: 0, pending: 0, void: 0 });
                 sizes.get(t.size)[{ WIN: 'won', LOSS: 'lost', PENDING: 'pending', VOID: 'void' }[t.result]]++;

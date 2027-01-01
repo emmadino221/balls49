@@ -32,7 +32,7 @@ it says nothing about profit.
 
 ## Automatic combinations
 
-`football-service.js` publishes the 3, 5, 10 and 20-match lists after a league
+`football-service.js` publishes the 3 and 5-match lists after a league
 refresh, with no approval. Each match contributes its surer safe pick. A new list
 of a size is published once every match of the last one has started. After a
 restart it waits until every league has answered. Results fill in from the final

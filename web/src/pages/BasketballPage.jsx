@@ -65,7 +65,7 @@ export default function BasketballPage() {
   </>;
   const note = <p className="resource-note">Games and scores from <a href="https://www.balldontlie.io/" target="_blank" rel="noreferrer">BALLDONTLIE</a>, checked about every 30 minutes. A game that is called off or moved to another day does not count.</p>;
   const combinations = data && <FootballCombinations data={data.combinations} Badge={Badge} unit="games" intro="Our surest pick from each game: a straight win, or over or under a total."
-    advice={<>Every pick must win, so longer lists lose far more often. In our test on past NBA seasons, all 3 picks came in about 58 times in 100, all 5 about 40 and all 10 only about 12.</>} />;
+    advice={<>Every pick must win, so longer lists lose far more often. In our test on past NBA seasons, all 3 picks came in about 58 times in 100, and all 5 about 40.</>} />;
   return <main className="football-page real-football-page basketball-page">
     {ready && view === 'upcoming'
       ? <BasketballStage key={league} league={league} games={data.upcoming} stale={behind} leagueName={leagueName} head={head} after={<>{combinations}{note}</>}>{error ? messages : null}</BasketballStage>

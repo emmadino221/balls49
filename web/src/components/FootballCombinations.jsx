@@ -7,7 +7,7 @@ const Crest = ({ id, name }) => <TeamCrest id={id} name={name} size="sm" />;
 // The combinations published automatically by football-service.js, one per size. Basketball uses it too, with its own words and badges.
 export default function FootballCombinations({ data, Badge = Crest, unit = 'matches',
   intro = 'Our surest pick from each match across all six competitions: win or draw, over 1.5 goals or under 3.5 goals.',
-  advice = 'Every pick must win, so longer lists lose far more often. In our test on past seasons, the surest 3 picks of a week all came in about 83 times in 100, 5 picks 66, 10 picks 29 and 20 picks only 6. Safer picks also pay lower odds.' }) {
+  advice = 'Every pick must win, so longer lists lose far more often. In our test on past seasons, the surest 3 picks of a week all came in about 83 times in 100, and 5 picks about 66. Safer picks also pay lower odds.' }) {
   const [size, setSize] = useState(3);
   if (!data) return null;
   const one = unit === 'games' ? 'game' : 'match';

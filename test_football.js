@@ -68,25 +68,25 @@ test('combinations publish on their own, settle on their own and can be deleted 
     assert.equal(service.combinationHistory(0).total, 0, 'waits until every league has answered');
     await run(8);
     const lists = service.read('PL').combinations;
-    assert.deepEqual(lists.map(l => [l.size, l.selections.length]), [[3, 3], [5, 5], [10, 10], [20, 20]]);
-    assert.ok(lists[3].selections.every(s => ['1X', 'X2', 'OVER15', 'UNDER35'].includes(s.outcome) && s.result === 'PENDING'));
-    assert.equal(service.combinationHistory(0).total, 4);
+    assert.deepEqual(lists.map(l => [l.size, l.selections.length]), [[3, 3], [5, 5]]);
+    assert.ok(lists[1].selections.every(s => ['1X', 'X2', 'OVER15', 'UNDER35'].includes(s.outcome) && s.result === 'PENDING'));
+    assert.equal(service.combinationHistory(0).total, 2);
 
     // Half an hour later the same lists are still open: nothing new is published.
     await run(200);
-    assert.equal(service.combinationHistory(0).total, 4);
+    assert.equal(service.combinationHistory(0).total, 2);
 
     // Every match finishes 1 - 1: win or draw wins, over 1.5 wins, under 3.5 wins.
     for (const match of matches) if (match.status === 'TIMED') { match.status = 'FINISHED'; match.score.fullTime = { home: 1, away: 1 }; }
     t.mock.timers.setTime(Date.now() + 40 * HOUR);
     await run(12);
     const history = service.combinationHistory(0);
-    assert.deepEqual(history.tickets.map(ticket => ticket.result), ['WIN', 'WIN', 'WIN', 'WIN']);
+    assert.deepEqual(history.tickets.map(ticket => ticket.result), ['WIN', 'WIN']);
     assert.equal(service.read('PL').history[0].safe.result.outcome, 'WIN');
 
     assert.equal(service.deleteCombination(history.tickets[0].id), true);
     assert.equal(service.deleteCombination(history.tickets[0].id), false);
-    assert.equal(service.combinationHistory(0).total, 3);
+    assert.equal(service.combinationHistory(0).total, 1);
 });
 
 test('a deleted open combination is not published again', async t => {
@@ -96,7 +96,7 @@ test('a deleted open combination is not published again', async t => {
     service.deleteCombination(three.id);
     await run(200);
     assert.equal(service.read('PL').combinations[0].selections.length, 0);
-    assert.equal(service.combinationHistory(0).total, 3);
+    assert.equal(service.combinationHistory(0).total, 1);
 });
 
 test('picks saved before the change get the safer version from their own expected goals', t => {
@@ -137,6 +137,8 @@ test('the combination history counts every result by size and can show one resul
     const lost = tickets.history(20, 'LOSS');
     assert.deepEqual([lost.total, lost.tickets.length, lost.summary.length], [26, 6, 3]);
     assert.deepEqual(tickets.history(0, 'WIN').tickets.map(t => t.id), ['won']);
+    const small = createFootballTickets(db, () => picks, { sizes: [3, 5] }).history(0);
+    assert.deepEqual([small.total, small.summary.map(s => s.size)], [4, [3, 5]], 'sizes no longer offered are not shown');
     tickets.hide('won');
     assert.equal(tickets.history(0).summary[0].won, 0, 'deleted lists are not counted');
     db.close();

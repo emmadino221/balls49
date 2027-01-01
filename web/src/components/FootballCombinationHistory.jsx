@@ -55,7 +55,7 @@ export default function FootballCombinationHistory({ isOwner, sport = 'football'
   const sum = key => sizes.reduce((total, s) => total + s[key], 0);
   const filters = [['', 'All', sum('won') + sum('lost') + sum('pending') + sum('void')], ['WIN', 'Won', sum('won')], ['LOSS', 'Lost', sum('lost')], ['PENDING', 'Running', sum('pending')]];
   return <section className="football-combinations"><h2>Combination results</h2>
-    <p>Every combination we published, wins and losses. The picks never change after publishing.</p>
+    <p>Every 3 and 5-{unit} combination we published, wins and losses. The picks never change after publishing.</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading combinations…</p>}
     {data && <>
       {sizes.length > 0 && <>

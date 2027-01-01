@@ -104,7 +104,7 @@ automatically query previous seasons for unresolved old picks.
 
 ## Model-ranked combinations
 
-The Upcoming tab displays separate 3-, 5-, 10- and 20-match lists across all six
+The Upcoming tab displays separate 3- and 5-match lists across all six
 competitions, independent of the fixture league selector. For each eligible
 fixture, choose the largest saved estimate among 1/X/2, Over/Under 2.5 and BTTS
 Yes/No. Only markets actually saved before kickoff are eligible. Legacy picks
@@ -170,7 +170,7 @@ The label distinguishes those cases. Missing legacy markets show No pick.
 Started/non-scheduled/void fixtures do not show active estimates. Stale data is
 labelled. Expanded details retain the original explanation and saved timestamp.
 
-The combination section uses 3/5/10/20 buttons to show one list at a time, keeping
+The combination section uses 3/5 buttons to show one list at a time, keeping
 the owner save action and Combination History available. The calculation and
 settlement logic is unchanged by this presentation update. No bookmaker odds or
 external AI-provider claims are displayed.

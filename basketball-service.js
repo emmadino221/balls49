@@ -10,7 +10,7 @@ const LEAGUES = [
     { code: 'NBA', name: 'NBA', path: '/v1/games' },
     { code: 'EL', name: 'EuroLeague', path: '/euroleague/v1/games' }
 ];
-const SIZES = [3, 5, 10];
+const SIZES = [3, 5];
 const CALL_SPACING = 15000;      // the free plan allows five calls a minute
 const REFRESH = 30 * 60000;
 const PICK_AHEAD = 36 * HOUR;    // picks are saved late enough to know the teams' latest results
@@ -79,7 +79,7 @@ function createBasketballService(db) {
         const kickoff = game.kickoff || gameById(game.id)?.kickoff; // a postponed game may have lost its time
         if (kickoff) db.prepare('INSERT OR REPLACE INTO basketball_games VALUES (?, ?, ?, ?)').run(game.id, game.league, Date.parse(kickoff), JSON.stringify({ ...game, kickoff }));
     };
-    const tickets = createFootballTickets(db, allPicks, { table: 'basketball_tickets', result: legResult });
+    const tickets = createFootballTickets(db, allPicks, { table: 'basketball_tickets', result: legResult, sizes: SIZES });
     const apiKey = process.env.BALLDONTLIE_API_KEY;
     const jobs = {}; // per league: the page of a refresh or season being read
     let busy = false, lastCall = 0, pausedUntil = 0, cache = new Map();

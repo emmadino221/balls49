@@ -1,7 +1,7 @@
 'use strict';
 const { createHash } = require('crypto');
 
-const SIZES = [3, 5, 10, 20];
+const SIZES = [3, 5];
 const pickLabel = (pick, home, away) => ({ '1X': `${home} or draw`, X2: `${away} or draw`, OVER15: 'Over 1.5 goals', UNDER35: 'Under 3.5 goals' })[pick];
 
 function combinationId(size, selections) {

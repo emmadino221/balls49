@@ -64,7 +64,7 @@ function createFootballService(db) {
     const saveState = (code, value) => db.prepare('INSERT OR REPLACE INTO football_league_state VALUES (?, ?)').run(code, JSON.stringify(value));
     const allPicks = () => db.prepare('SELECT data FROM football_picks').all().map(row => JSON.parse(row.data));
     const savePick = pick => db.prepare('INSERT OR REPLACE INTO football_picks VALUES (?, ?)').run(pick.id, JSON.stringify(pick));
-    const tickets = createFootballTickets(db, allPicks);
+    const tickets = createFootballTickets(db, allPicks, { sizes: SIZES });
     const apiKey = process.env.FOOTBALL_DATA_API_KEY;
     let busy = false;
     const pastMatches = code => db.prepare('SELECT data FROM football_past WHERE code=?').all(code).flatMap(row => JSON.parse(row.data));
