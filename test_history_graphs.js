@@ -41,11 +41,10 @@ test('record gaps: distance from luck with the chance band, sides without picks 
     assert.equal(f.length, 1); assert.ok(Math.abs(f[0].bars[0].gap - .2) < 1e-9 && Math.abs(f[0].bars[0].chance - .196) < 1e-9);
 });
 
-test('longer ranges keep today in Nigeria time, the last 7 days, or every saved draw', async () => {
+test('longer ranges keep today in Nigeria time, or the last 7 days', async () => {
     const { drawsInRange } = await load();
     const now = Date.parse('2027-01-01T10:00:00Z'), draw = iso => ({ time: Date.parse(iso) });
     const rows = [draw('2026-12-20T10:00:00Z'), draw('2026-12-26T10:00:00Z'), draw('2026-12-31T22:00:00Z'), draw('2026-12-31T23:00:00Z'), draw('2027-01-01T09:00:00Z'), { time: null }];
     assert.equal(drawsInRange(rows, 'today', now).length, 2);   // 23:00 UTC is midnight in Nigeria
     assert.equal(drawsInRange(rows, 'week', now).length, 4);
-    assert.equal(drawsInRange(rows, 'all', now).length, 6);
 });

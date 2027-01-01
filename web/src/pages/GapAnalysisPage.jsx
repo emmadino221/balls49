@@ -10,9 +10,9 @@ import { parseTimeHistory } from '../market-dashboard.js';
 import './gap-analysis.css';
 import { useMemberTools } from '../member-tools.js';
 const API = import.meta.env.VITE_HISTORY_API_URL || '/api/public-history';
-// The prediction history gives at most 1,000 draws and starts again at midnight. Longer ranges use the saved results, kept for 90 days.
+// The prediction history gives at most 1,000 draws and starts again at midnight. Longer ranges use the saved results, up to the last 7 days.
 const SAVED_API = API.replace(/public-history(?:\?.*)?$/, 'public-time-history');
-const LONG = { today: 'All draws today', week: 'Last 7 days', all: 'All saved draws' };
+const LONG = { today: 'All draws today', week: 'Last 7 days' };
 const games = [['betzero','BetZero'],['bet49','Bet49'],['betzeroSingle','BetZero Single'],['rainbow','Rainbow'],['hilo','High / Low'],['totalColor','Total Color 3-way'],['totalColor1','Winning Color'],];
 const fmt = n => n == null ? 'N/A' : Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
 // One line per streak length: how often it happened, and how many draws usually pass between two of them.
@@ -42,9 +42,9 @@ export default function GapAnalysisPage() {
     setLoading(true);setError('');
     (async()=>{try {
       if(LONG[range]){
-        // The first load brings everything; later ones only the newest, with a few older in case one was finished late.
+        // The first load brings the last 7 days; later ones only the newest, with a few older in case one was finished late.
         const newest=Math.max(0,...[...saved.current.keys()].slice(-1));
-        const answer=await fetch(`${SAVED_API}?days=90&after=${Math.max(0,newest-200)}`,{cache:'no-store',credentials:'include',signal:controller.signal});
+        const answer=await fetch(`${SAVED_API}?days=7&after=${Math.max(0,newest-200)}`,{cache:'no-store',credentials:'include',signal:controller.signal});
         if(!answer.ok)throw new Error('History could not be loaded.');
         const draws=parseTimeHistory(await answer.json());
         if(!active)return;
@@ -121,7 +121,7 @@ export default function GapAnalysisPage() {
       <details className="cp-more"><summary>How these numbers are worked out</summary>
         <p><b>Counting.</b> With “Every {streakWord} level reached”, four {words} in a row count once at 1, 2, 3 and 4. With “Finished streaks only”, they count only at 4, when the opposite result ends the streak. Unfinished streaks are separate. The ring always uses finished streaks, so nothing is counted twice.</p>
         <p><b>Gaps.</b> The difference between draw IDs, including skipped draws. Skips neither add to nor end a streak. Missing or unresolved records break it. Streaks whose beginning is unknown are left out.</p>
-        <p><b>Coverage.</b> {report.breaks} breaks in the history, {report.unresolved} unresolved or conflicting rows, and {report.boundaryRuns} cut-off streaks left out. Results are kept for 90 days, so “All saved draws” goes back as far as that. These numbers describe the loaded draws only, not all time, and owner streak resets do not change them.</p>
+        <p><b>Coverage.</b> {report.breaks} breaks in the history, {report.unresolved} unresolved or conflicting rows, and {report.boundaryRuns} cut-off streaks left out. The longest choice is the last 7 days. These numbers describe the loaded draws only, not all time, and owner streak resets do not change them.</p>
         {betting && <p><b>Automation.</b> {wins ? 'Single rollover starts on eligible predictions and uses winning-streak gaps or a manually saved draw count. A loss ends its run; collection also ends it. Other gap automation follows its own window rules. ' : ''}Automation uses up to 100 continuous gaps to set each playing window, rounded up to whole draws. {!wins && 'It plays every eligible draw and recalculates at each window end without resetting recovery. '}This page may use a different history window, so its average may differ from the live one.</p>}
         <p><b>Refreshing.</b> Auto refresh runs every 10 seconds and pauses while this tab is hidden or settings are saving. Refreshing never changes settings or places bets.</p>
       </details>

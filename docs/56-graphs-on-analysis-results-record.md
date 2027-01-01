@@ -3,7 +3,7 @@
 These pages share the graph style of Prediction analysis (doc 55). They show finished results only; predictions, settings and bets are not touched.
 
 - **Time analysis:** a 24-hour dial (win rate against luck) and a map of every day by hour, coloured by distance from luck.
-- **Gap analysis:** every winning and losing run in order, finished streaks by length, and the recent gaps. The automation window tools are unchanged. "How many draws" also offers all draws today, the last 7 days and all saved draws (up to 90 days), read from `/public-time-history`.
+- **Gap analysis:** every winning and losing run in order, finished streaks by length, and the recent gaps. The automation window tools are unchanged. "How many draws" also offers all draws today and the last 7 days (the longest choice), read from `/public-time-history`.
 - **Results:** won/lost squares for each game, how often each ball came out, and every draw's total.
 - **Our record:** PLAY and WAIT as points above or below luck, PLAY against WAIT for virtual football, and each day's win rate against luck. The soft band is the 95% range chance gives for that many picks.
 
