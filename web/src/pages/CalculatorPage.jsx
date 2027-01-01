@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import PageBand from '../components/PageBand.jsx';
 import './public-pages.css';
 import { AVERAGE_RETURN, HIT_CHANCES, LOSS_CHANCE, netResult, nextStake as nextFourStake } from '../bet49-four.js';
+import * as three from '../total-color-three.js';
 
 export const strategies = [
   { id: 'betzero', label: 'BetZero', odds: 1.65, type: 'odds' },
@@ -17,7 +18,9 @@ export const strategies = [
   { id: 'rainbow', label: 'Rainbow Color', odds: 1.5, type: 'odds' },
   { id: 'hilo', label: 'High / Low · 2×', odds: 2, multiplier: 2, type: 'multiplier' },
   { id: 'hilo140', label: 'High / Low · 1.4× progression', odds: 2, multiplier: 1.4, type: 'multiplier' },
-  { id: 'totalColor', label: 'Total Color · 3-way', odds: 3.8, costFactor: 3, type: 'totalColor' },
+  // Three bets at 3.80 each draw; the stake is per bet.
+  { id: 'totalColor', label: 'Total Color 3-way - recover losses only', odds: 3.8, costFactor: 3, type: 'totalColor' },
+  { id: 'totalColorAccumulating', label: 'Total Color 3-way - accumulating profit', odds: 3.8, type: 'totalColorAccumulating' },
   { id: 'totalColor1', label: 'Winning Color - same profit', odds: 3.8, type: 'totalColor1', mode: 'fixed' },
   { id: 'totalColor1Accumulating', label: 'Winning Color - accumulating profit', odds: 3.8, type: 'totalColor1', mode: 'accumulating' },
   { id: 'custom', label: 'Custom odds', odds: 2, type: 'custom' },
@@ -56,10 +59,10 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
     let profit;
     let exposure;
     let hits;
+    let target = targetProfit + (step - 1) * baseStake;
 
     if (accumulating) {
       // Match accumulating-profit.js: actual rounded losses + normal first profit + base per loss.
-      const target = targetProfit + (step - 1) * baseStake;
       bet = Math.ceil((totalCost + target) / (odds - 1) - 1e-9);
       if (!Number.isSafeInteger(bet) || bet < 1) { overflow = true; overflowAtStep = step; break; }
       exposure = bet;
@@ -81,6 +84,12 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
       if (!bet) { overflow = true; overflowAtStep = step; break; }
       exposure = bet;
       profit = roundMoney(bet * 2.8 - totalCost);
+    } else if (strategy.type === 'totalColorAccumulating') {
+      bet = three.nextStake(baseStake, totalCost, step - 1);
+      if (!bet) { overflow = true; overflowAtStep = step; break; }
+      exposure = bet * three.BETS;
+      target = three.targetProfit(baseStake, step - 1);
+      profit = three.netResult(bet, totalCost);
     } else if (strategy.type === 'multiplier') {
       bet = roundMoney(nextBet);
       profit = roundMoney((bet * 2) - (totalCost + bet));
@@ -106,7 +115,7 @@ export function buildSequence(strategy, baseStake, steps, customOdds, accumulati
     totalCost += exposure;
     calculatedSteps = step;
     largestStake = Math.max(largestStake, bet);
-    const row = { step, bet, target: roundMoney(targetProfit + (step - 1) * baseStake), exposure: roundMoney(exposure), cumulativeRisk: roundMoney(totalCost), profit, hits };
+    const row = { step, bet, target: roundMoney(target), exposure: roundMoney(exposure), cumulativeRisk: roundMoney(totalCost), profit, hits };
     if (step <= FIRST_DETAIL_ROWS) {
       firstBets.push(row);
     } else {
@@ -148,6 +157,10 @@ export default function CalculatorPage() {
     [strategy, safeStake, safeSteps, safeOdds, accumulating],
   );
   const four = strategy.type === 'bet49Four';
+  const threeAdding = strategy.type === 'totalColorAccumulating', threeWay = threeAdding || strategy.type === 'totalColor';
+  const each = four ? ' per number' : threeWay ? ' per bet' : '';   // several bets every draw, the same stake on each
+  const betsPerDraw = four ? 4 : threeWay ? three.BETS : 1;
+  const showTarget = accumulating || threeAdding;
   const percent = value => `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
   const riskPercent = safeCapital > 0 ? (result.total / safeCapital) * 100 : null;
 
@@ -164,7 +177,7 @@ export default function CalculatorPage() {
           <label className="cp-field">Strategy
             <select value={strategyId} onChange={event => setStrategyId(event.target.value)}>{strategies.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <div className="calc-pair">
-            <label className="cp-field">{four ? 'Starting stake per number (₦)' : 'Starting stake (₦)'}
+            <label className="cp-field">{`Starting stake${each} (₦)`}
               <input type="number" min="0.01" step="0.01" value={baseStake} onChange={event => setBaseStake(event.target.value)} inputMode="decimal" /></label>
             <label className="cp-field">Number of steps
               <input type="number" min="1" step="1" value={steps} onChange={event => setSteps(event.target.value)} inputMode="numeric" /></label>
@@ -179,6 +192,7 @@ export default function CalculatorPage() {
               <label key={id}><input type="checkbox" checked={accumulatingModes[id]} onChange={event => setAccumulatingModes(current => ({ ...current, [id]: event.target.checked }))} />{label}</label>))}
           </fieldset>
           {accumulating && <p className="cp-note">Recovers all previous stakes, plus the first stake’s normal profit, plus one base stake for each previous loss. Stakes round up to whole naira; the result after rounding may exceed the target. This replaces the selected High/Low multiplier when enabled. These checkboxes affect this calculator only.</p>}
+          {threeWay && <p className="cp-note">Three bets every draw at 3.80, the same stake on each: two colours and No Winning Color. Every draw costs 3 × the stake, and a win on the first draw makes 0.80 × the stake. {threeAdding ? 'After a loss, a win gets back everything lost plus that first profit once for each step: step 2 makes it twice, step 3 three times. Stakes round up to whole naira.' : 'After a loss, a win only gets back what was lost, with no profit.'} Each stake is about five times the one before.</p>}
           <p className="cp-note">{strategy.type === 'bet49' && 'Bet49 plays one number at 7.80 odds. '}{four && 'Four separate single bets at 7.80, the same stake on each, so every draw costs 4 × the stake. The draw wins if any of the four comes out. The first draw pays its normal profit when one number comes out. '}{four && (strategy.mode === 'fixed' ? 'After a loss, stakes are sized so one number recovers every earlier loss plus one base stake; two or more pay extra. ' : 'After a loss, stakes are sized so one number recovers every earlier loss plus that first profit once for each draw played; two or more pay extra. ')}{strategy.id === 'betzeroSingle' && 'BetZero Single bets that one number does not come out, at 1.10 odds. A win pays only 10% of the stake, so each recovery stake is about 11 times the one before. '}The capital amount is only used to compare against the sequence total.</p>
         </form>
 
@@ -199,9 +213,9 @@ export default function CalculatorPage() {
             <div role="img" aria-label={`Step 1 costs ${naira(shownSteps[0].exposure)}, step ${shownSteps.at(-1).step} costs ${naira(shownSteps.at(-1).exposure)}`}>{shownSteps.map(item => <span key={item.step} title={`Step ${item.step}: ${naira(item.exposure)}`}>
               <small>{shortNaira(item.exposure)}</small><i style={{ height: `${Math.max(2, item.exposure / tallest * 100)}px` }} /><b>{item.step}</b></span>)}</div></figure>}
           <dl className="calc-facts">
-            <div><dt>{four ? 'Starting stake per number' : 'Starting stake'}</dt><dd>{naira(safeStake)}</dd></div>
-            {four && <div><dt>First draw costs (4 bets)</dt><dd>{naira(safeStake * 4)}</dd></div>}
-            <div><dt>{four ? 'Largest stake per number' : 'Largest calculated step stake'}</dt><dd>{naira(result.largestStake)}</dd></div>
+            <div><dt>{`Starting stake${each}`}</dt><dd>{naira(safeStake)}</dd></div>
+            {betsPerDraw > 1 && <div><dt>First draw costs ({betsPerDraw} bets)</dt><dd>{naira(result.bets[0]?.exposure || 0)}</dd></div>}
+            <div><dt>{each ? `Largest stake${each}` : 'Largest calculated step stake'}</dt><dd>{naira(result.largestStake)}</dd></div>
             {four && <>
               <div><dt>Chance a draw wins (1 or more out)</dt><dd>{percent(1 - LOSS_CHANCE)}</dd></div>
               <div><dt>Exactly 1 out</dt><dd>{percent(HIT_CHANCES[1])}</dd></div>
@@ -217,11 +231,11 @@ export default function CalculatorPage() {
       <section aria-labelledby="sequence-heading">
         <div className="cp-head"><div><h2 id="sequence-heading">Your sequence</h2><p className="cp-lead">Paid at {result.odds}× odds. Move down one row after each loss.</p></div></div>
         <div className="cp-panel cp-table-scroll" tabIndex="0" role="region" aria-label="Stake sequence"><table className="cp-table">
-          <thead><tr><th scope="col">Step</th><th scope="col">{four ? 'Stake per number' : 'Stake'}</th><th scope="col">{four ? 'Total stake (4 bets)' : 'Exposure this step'}</th><th scope="col">Cumulative risk</th>{accumulating && <th scope="col">Target net profit</th>}{four ? <><th scope="col">If 1 comes out</th><th scope="col">If 2 come out</th><th scope="col">If 3 come out</th></> : <th scope="col">Calculated result if won</th>}</tr></thead>
+          <thead><tr><th scope="col">Step</th><th scope="col">{`Stake${each}`}</th><th scope="col">{betsPerDraw > 1 ? `Total stake (${betsPerDraw} bets)` : 'Exposure this step'}</th><th scope="col">Cumulative risk</th>{showTarget && <th scope="col">Target net profit</th>}{four ? <><th scope="col">If 1 comes out</th><th scope="col">If 2 come out</th><th scope="col">If 3 come out</th></> : <th scope="col">Calculated result if won</th>}</tr></thead>
           <tbody>{result.bets.map(item => item.gap
-            ? <tr key="omitted-steps"><td colSpan={four ? 7 : accumulating ? 6 : 5} className="calc-omitted">{item.gap.toLocaleString()} steps in between are not shown</td></tr>
+            ? <tr key="omitted-steps"><td colSpan={four ? 7 : showTarget ? 6 : 5} className="calc-omitted">{item.gap.toLocaleString()} steps in between are not shown</td></tr>
             : <tr key={item.step}><th scope="row">{item.step}</th><td><b>{naira(item.bet)}</b></td><td>{naira(item.exposure)}</td><td>{naira(item.cumulativeRisk)}</td>
-              {accumulating && <td>{naira(item.target)}</td>}
+              {showTarget && <td>{naira(item.target)}</td>}
               {(item.hits || [item.profit]).map((value, i) => <td key={i} className={value >= 0 ? 'cp-win' : 'cp-loss'}>{value < 0 ? '−' : '+'}{naira(Math.abs(value))}</td>)}</tr>)}</tbody>
         </table></div>
       </section>
