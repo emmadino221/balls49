@@ -13,5 +13,21 @@ after a long losing run) or stays on one logic until the owner changes it.
   chose their own logic are not affected.
 - One logic is not more likely to win than another: draws are random.
 
+## Lowest daily average (1 January 2027)
+
+A market can also follow the logic with the lowest average daily losing streak (docs/75).
+
+- The average is of each finished day's highest losing streak, over the full days of the last 7. All logics are compared on
+  the same days; at least 2 are needed, and until then the market stays as it is. A tie keeps the logic it is on.
+- It can change only when a day is finished, so normally just after midnight. During the day it stays on that logic.
+- It never moves to Learning or Highest. They play only when the owner picks them by name.
+- The website keeps the choice (`live_logic_lowest`), checks every 5 minutes and tells the bot which logic to stay on, the
+  same way as a choice made by hand. No bot or extension change. If the website is off, the bot stays on the last logic.
+- A low average in the past does not make a logic more likely to win: draws are random.
+
+Code: `lowest-daily.js`, tests: `test_lowest_daily.js`.
+
+## Files
+
 Code: `live-logic.js`, `update()` in `adaptive-rules.js`, `/admin/live-logic`, `LiveLogicLock.jsx`.
 Tests: `test_live_logic.js`.

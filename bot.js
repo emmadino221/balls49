@@ -145,6 +145,8 @@ const timeHistory = createTimeHistory(siteDb);
 const colorMemory = require('./color-memory').createColorMemory(siteDb);
 // Every live prediction's and every logic's highest losing streak, day by day (owner only).
 const dailyLogicStreaks = require('./daily-logic-streaks').createDailyLogicStreaks(siteDb, timeHistory);
+// Live predictions that follow the logic with the lowest average daily losing streak, as the owner chose.
+const lowestDaily = require('./lowest-daily').createLowestDaily(siteDb, dailyLogicStreaks, data => require('./extension-subscriptions').request(data, PREDICTION_INGEST_SECRET));
 // Losing streak warning for each 49ja prediction, from the last 30 days of results.
 const streakWarnings = require('./streak-warning').createStreakWarning(timeHistory);
 // Why each pick lost: the situation before the draw and what the draw did (loss-review.js).
@@ -5379,14 +5381,14 @@ async function handleHttpRequest(req, res) {
     // Owner only: which logic each live prediction is locked to (live-logic.js). The worker keeps it.
     if (parsedUrl.pathname === '/admin/live-logic' && ['GET', 'POST'].includes(req.method)) {
         if (!siteSession(req)?.admin) return sendJson(res, 401, { error: 'Admin sign-in required.' });
-        const ask = { action: 'live-logic' };
+        const ask = {};
         if (req.method === 'POST') {
             let data;
             try { data = await readRequestJson(req); } catch { return sendJson(res, 400, { error: 'The request could not be read.' }); }
             ask.market = String(data?.market || ''); ask.rule = data?.rule === null ? null : String(data?.rule || '');
-            try { liveLogic.set({}, ask.market, ask.rule); } catch (error) { return sendJson(res, 400, { error: error.message }); }
+            try { liveLogic.set({}, ask.market, ask.rule === require('./lowest-daily').LOWEST ? null : ask.rule); } catch (error) { return sendJson(res, 400, { error: error.message }); }
         }
-        try { return sendJson(res, 200, await require('./extension-subscriptions').request(ask, PREDICTION_INGEST_SECRET)); }
+        try { return sendJson(res, 200, await (ask.market ? lowestDaily.set(ask.market, ask.rule) : lowestDaily.view())); }
         catch { return sendJson(res, 503, { error: ask.market ? 'The bot did not confirm the change. Refresh to see what is saved, then try again.' : 'The bot did not answer. Check that it is running and updated, then refresh.' }); }
     }
 
@@ -7075,6 +7077,7 @@ if (SITE_PUBLIC_MODE) {
     const fillDailyStreaks = () => dailyLogicStreaks.fill().then(n => n && console.log(`[DailyStreaks] ${n} earlier draws worked out.`)).catch(error => console.error('[DailyStreaks] Could not work out earlier draws:', error.message));
     setTimeout(fillDailyStreaks, 20000).unref();
     setInterval(fillDailyStreaks, 3600000).unref();
+    lowestDaily.start();
     console.log('[PredictionFeed] Public API ready; waiting for authenticated worker snapshots.');
 } else {
     refreshRetrainingModelArtifactFromLog();

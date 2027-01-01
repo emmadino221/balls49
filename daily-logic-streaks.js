@@ -99,8 +99,8 @@ function createDailyLogicStreaks(db, timeHistory, { now = () => Date.now(), late
         }
         return done;
     }
-    let running = null;
-    const fill = () => running ||= work().finally(() => { running = null; });
+    let running = null, filled = false;   // filled: every past day has been worked out since the start
+    const fill = () => running ||= work().then(done => { filled = true; return done; }).finally(() => { running = null; });
 
     function logicDay(day) {
         if (!cache.has(day)) {
@@ -149,6 +149,6 @@ function createDailyLogicStreaks(db, timeHistory, { now = () => Date.now(), late
             }),
         ]])) };
     }
-    return { remember, fill, read };
+    return { remember, fill, read, ready: () => filled };
 }
 module.exports = { KEEP_DAYS, dayOf, createDailyLogicStreaks };

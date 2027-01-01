@@ -9,3 +9,4 @@
 .ll-bad { color: #b3261e; }
 .dark-theme .ll-bad { color: #ff9c94; }
 .ll-good { font-weight: 600; }
+.ll-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
