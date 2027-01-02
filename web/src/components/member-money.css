@@ -1,0 +1,128 @@
+/* Owner monitor: what each member made or lost, and the member cards. The stage is dark in both themes. */
+.mm-stage { --up: #4ade80; --down: #fb7185; position: relative; overflow: hidden; padding: 34px 36px 26px; border-radius: 12px; color: #fff; background: radial-gradient(90% 120% at 82% -20%, #14704299, transparent 60%), radial-gradient(70% 90% at 0% 110%, #5c460d80, transparent 62%), #07150e; }
+.mm-stage > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px 40px; }
+.site.site.site.site.cinematic-site .app-main-content .mm-stage h2 { margin: 0; color: #fff; font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
+.mm-stage header p { margin: 8px 0 0; color: #ffd23f; font-size: 17px; font-weight: 600; }
+.mm-stage header dl { display: flex; gap: 34px; margin: 0; text-align: right; }
+.mm-stage dt { color: #b9cdc1; font-size: 15px; }
+.mm-stage dd { margin: 0; font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+.monitor-page .mm-stage .is-up { color: var(--up); }
+.monitor-page .mm-stage .is-down { color: var(--down); }
+
+.mm-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mm-tabs button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; color: var(--text-secondary); background: var(--surface); cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; }
+.mm-tabs button:hover { border-color: var(--muted); color: var(--ink); }
+.mm-stage .mm-tabs button { border-color: rgba(255, 255, 255, .22); color: #e6efe9; background: rgba(255, 255, 255, .05); }
+.mm-stage .mm-tabs button:hover { border-color: rgba(255, 255, 255, .5); color: #fff; }
+.monitor-page .mm-tabs button[aria-pressed=true] { border-color: #ffd23f; color: #1d1a05; background: #ffd23f; }
+.mm-stage .mm-range { margin-top: 24px; }
+.mm-calendar { max-width: 360px; margin-top: 14px; }
+.mm-calendar .ds-calendar { border: 1px solid var(--line); }
+.mm-calendar .ds-days .is-between { background: color-mix(in srgb, #ffd23f 26%, transparent); }
+
+.mm-axis { display: grid; grid-template-columns: 1fr 1fr; margin: 28px 148px 6px 216px; color: #b9cdc1; font-size: 14px; }
+.mm-axis span:first-child { padding-right: 12px; text-align: right; }
+.mm-axis span:last-child { padding-left: 12px; }
+.mm-board { margin: 0; padding: 0; list-style: none; }
+.mm-board button { display: grid; grid-template-columns: 200px minmax(0, 1fr) 132px; align-items: center; gap: 16px; width: 100%; min-height: 50px; padding: 0; border: 0; border-radius: 6px; color: #fff; background: none; cursor: pointer; font: inherit; text-align: left; }
+.mm-board button:hover { background: rgba(255, 255, 255, .06); }
+.mm-board b { overflow: hidden; padding-left: 6px; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mm-board strong { padding-right: 6px; font-size: 19px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.mm-track { position: relative; align-self: stretch; background: linear-gradient(#ffffff3d, #ffffff3d) center / 1px 100% no-repeat; }
+.mm-track i { position: absolute; top: 50%; height: 20px; transform: translateY(-50%); transition: width .5s var(--ease-cine, ease-out); }
+.mm-track .is-up { left: 50%; margin-left: 1px; border-radius: 0 5px 5px 0; background: linear-gradient(90deg, #15803d, #4ade80); }
+.mm-track .is-down { right: 50%; margin-right: 1px; border-radius: 5px 0 0 5px; background: linear-gradient(270deg, #9f1239, #fb7185); }
+.mm-more { min-height: 44px; margin-top: 12px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 6px; color: #fff; background: none; cursor: pointer; font: inherit; font-weight: 600; }
+.mm-none { margin: 28px 0 8px; color: #e6efe9; font-size: 17px; }
+.mm-small { margin: 18px 0 0; color: #b9cdc1; font-size: 14px; }
+
+/* Live facts under the stage. */
+.mm-live { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; padding: 22px 0; border-radius: 12px; background: var(--surface); }
+.site:not(.dark-theme) :is(.mm-live, .mm-card) { box-shadow: 0 0 0 1px var(--line); }
+.mm-live > div { padding-inline: 26px; border-left: 1px solid var(--line); }
+.mm-live > div:first-child { border-left: 0; }
+.mm-live dt { color: var(--muted); font-size: 15px; }
+.mm-live dd { margin: 4px 0 0; color: var(--ink); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+
+/* One card for each member. */
+.mm-cards { display: grid; gap: 16px; margin-bottom: 0; padding: 0; list-style: none; }
+.mm-card { padding: 22px 26px; border-radius: 12px; background: var(--surface); }
+.mm-card > header { display: flex; align-items: center; gap: 12px 22px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.mm-who { flex: 1 1 auto; min-width: 0; }
+.site.site.site.cinematic-site .app-main-content .mm-who h3 { overflow: hidden; margin: 0; color: var(--ink); font-size: 21px; text-overflow: ellipsis; white-space: nowrap; }
+.mm-who p { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.mm-who p.is-ended { color: var(--monitor-down); }
+.mm-state { text-align: right; }
+.mm-state small { display: block; color: var(--muted); font-size: 14px; }
+.mm-card .btn { min-height: 44px; }
+.mm-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1.1fr; gap: 22px 28px; padding-top: 20px; }
+.mm-grid > div { min-width: 0; }
+.mm-grid h4 { margin: 0 0 6px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.mm-grid small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
+.mm-grid small.is-down { color: var(--monitor-down); }
+.mm-big { display: block; color: var(--ink); font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.mm-open { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; color: inherit; background: none; cursor: pointer; font: inherit; text-align: left; }
+.mm-open .mm-big { font-size: 34px; letter-spacing: -.02em; }
+.mm-open em { color: var(--text-secondary); font-size: 14px; font-style: normal; text-decoration: underline; text-underline-offset: 3px; }
+.mm-mini { display: flex; gap: 2px; height: 54px; margin: 10px 0 8px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.mm-mini i { position: relative; flex: 1 1 0; max-width: 44px; }
+.mm-mini u { position: absolute; right: 0; left: 0; }
+.mm-mini .is-up { bottom: 50%; border-radius: 3px 3px 0 0; background: var(--monitor-up); }
+.mm-mini .is-down { top: 50%; border-radius: 0 0 3px 3px; background: var(--monitor-down); }
+.mm-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.mm-foot > span { padding: 6px 12px; border-radius: 6px; color: var(--text-secondary); background: var(--page); font-size: 14px; }
+.mm-foot b { color: var(--ink); }
+.mm-foot .is-deep, .mm-foot .is-deep b { color: var(--monitor-down); }
+.mm-foot .is-alert { color: var(--monitor-warn); }
+.mm-foot p { flex: 1 1 100%; margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+/* A member's graph. */
+.monitor-page .mm-dialog { width: min(860px, calc(100% - 24px)); border-radius: 12px; }
+.mm-dialog .monitor-dialog-body { grid-template-columns: minmax(0, 1fr); }
+.mm-answer span { display: block; color: var(--muted); font-size: 16px; }
+.mm-answer strong { font-size: clamp(40px, 7vw, 60px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1.05; }
+.mm-chart { position: relative; min-width: 0; min-height: 270px; touch-action: pan-y; }
+.mm-chart svg { display: block; }
+.mm-chart line { stroke: var(--line); }
+.mm-chart .is-zero { stroke: var(--muted); }
+.mm-chart text { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.mm-chart rect.is-up { fill: var(--monitor-up); }
+.mm-chart rect.is-down { fill: var(--monitor-down); }
+.mm-chart .is-dim rect { opacity: .35; }
+.mm-tip { position: absolute; top: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-elevated, var(--surface)); pointer-events: none; text-align: center; transform: translateX(-50%); white-space: nowrap; }
+.mm-tip b { display: block; font-size: 17px; }
+.mm-tip span { color: var(--muted); font-size: 13px; }
+.mm-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.mm-facts dt, .mm-facts small { color: var(--muted); font-size: 14px; }
+.mm-facts dd { margin: 2px 0 0; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mm-list summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+.mm-list table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mm-list :is(th, td) { padding: 10px 0; border-top: 1px solid var(--line); text-align: left; }
+.mm-list :is(th, td):last-child { text-align: right; }
+
+@media (max-width: 1000px) { .mm-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 767px) {
+  .mm-stage { padding: 24px 16px 20px; }
+  .mm-stage > header { flex-direction: column; }
+  .mm-stage header dl { text-align: left; }
+  .mm-tabs { flex-wrap: nowrap; margin-inline: -16px; padding: 3px 16px 8px; overflow-x: auto; scrollbar-width: thin; }
+  .mm-tabs button { flex: 0 0 auto; }
+  .mm-axis { margin: 20px 0 2px; }
+  .mm-board button { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 10px; }
+  .mm-track { grid-row: 2; grid-column: 1 / -1; height: 18px; }
+  .mm-track i { height: 16px; }
+  .mm-live { grid-template-columns: 1fr 1fr; gap: 20px 0; padding: 20px 0; }
+  .mm-live > div { padding-inline: 16px; }
+  .mm-live > div:nth-child(odd) { border-left: 0; }
+  .mm-live dd { font-size: 24px; }
+  .mm-card { padding: 18px 16px; }
+  .mm-card > header { flex-wrap: wrap; }
+  .mm-who { flex-basis: 100%; }
+  .mm-state { flex: 1 1 auto; text-align: left; }
+  .mm-grid > div:first-child { grid-column: 1 / -1; }
+  .mm-grid { gap: 20px 16px; }
+  .mm-facts { grid-template-columns: 1fr 1fr; }
+  .mm-dialog .monitor-dialog-body { padding: 18px 16px; }
+}
+@media (max-width: 380px) { .mm-big { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .mm-track i { transition: none; } }

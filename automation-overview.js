@@ -3,6 +3,8 @@
 // who is running, their latest Bet9ja balance, profit and steps). It never changes a session.
 const { balanceHistory, sessionSummary } = require('./owner-hold');
 const { betCounts } = require('./betzero-rollover');
+const memberMoney = require('./member-money');
+const { nigeriaDay } = require('./daily-loss-limit');
 const MARKETS = { u4: 'BetZero', bet49: 'Bet49', color: 'Rainbow', sum: 'High / Low', totalColor: 'Total Color 3-way', totalColor1: 'Winning Color' };
 const ONLINE_MS = 15000;              // the extension checks in every few seconds while Bet9ja is open
 const SLIPS = 20;                     // recent bet slips sent per member
@@ -87,6 +89,7 @@ function sessionRow(session, now, live) {
         dailyLossLimit: config.dailyLossLimit === true,
         pendingBet: !!session?.lastBetDetails,
         slips: slips(session),
+        money: memberMoney.view(session, now),
         markets
     };
 }
@@ -111,7 +114,7 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
             access,
             accessExpiresAt: user && Number.isFinite(user.expiresAt) ? user.expiresAt : null,
             ...(session ? sessionRow(session, now, !!live[clientId]) : { status: 'never', paused: false, pausedAt: null, pauseNote: '', balanceHistory: [], running: false, online: false, lastSeen: null, controller: 'extension',
-                reason: '', balance: null, balanceAt: null, session: { startedAt: null, startBalance: null, startedBy: 'first', past: [] }, sessionProfit: null, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, slips: [], markets: [] })
+                reason: '', balance: null, balanceAt: null, session: { startedAt: null, startBalance: null, startedBy: 'first', past: [] }, sessionProfit: null, wins: 0, losses: 0, currentLossStreak: 0, dailyLossLimit: false, pendingBet: false, slips: [], money: null, markets: [] })
         });
     }
     const order = { running: 0, 'running-offline': 1, paused: 2, connected: 3, offline: 4, never: 5 };
@@ -122,6 +125,7 @@ function buildOverview({ storeUsers = [], live = {}, saved = {}, ownerClientId =
     const connected = members.filter(row => row.online);
     return {
         generatedAt: now,
+        today: nigeriaDay(now),
         totals: {
             members: rows.filter(row => row.access === 'active').length,
             connected: connected.length,

@@ -12,6 +12,7 @@ const tradingRuns = require('./trading-runs');
 const dailyLossLimit = require('./daily-loss-limit');
 const predictionOptimizer = require('./prediction-optimizer');
 const ownerHold = require('./owner-hold');
+const memberMoney = require('./member-money');
 const betzeroSingle = require('./betzero-single');
 const { createAutomationBridge } = require('./automation-bridge');
 const { createSiteEmail } = require('./site-email');
@@ -1031,6 +1032,7 @@ function snapshotSession(session) {
         pastSessions: session.pastSessions || [],
         tradingRun: session.tradingRun || null,
         journalRuns: session.journalRuns || [],
+        money: session.money || null,
         config: session.config,
         stats: session.stats,
         lastBetDrawId: session.lastBetDrawId,
@@ -1096,6 +1098,8 @@ function restoreSession(session, clientId) {
     session.lastBetDetails = saved.lastBetDetails || null;
     betInFlight.restore(session, saved.betInFlight);
     session.failedBetRecovery = null;
+    if (saved.money && typeof saved.money === 'object') session.money = saved.money;
+    memberMoney.begin(session);
 }
 
 if (!SITE_PUBLIC_MODE) {
@@ -3443,6 +3447,7 @@ function evaluateSessionBets(clientId, session, pLogItem) {
     if (session.stats.initialVirtualBalance != null) {
         session.stats.totalReturned = Math.round(session.stats.virtualBalance - session.stats.initialVirtualBalance);
     }
+    memberMoney.count(session);
 
     session.balanceVerification.pendingWinSync = false;
     session.balanceVerification.refreshClicked = false;
@@ -6384,6 +6389,7 @@ async function handleHttpRequest(req, res) {
         if (session.config.suggestionStrategy) session.config.suggestionStrategy.needsReview = true;
         automationControl.state(session).resetAt = Date.now();
         tradingRuns.close(session, 'Session wiped');
+        memberMoney.wiped(session);
         ownerHold.startSession(session, 'wipe');
         betzeroRollover.reset(session);
         session.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
@@ -7015,6 +7021,7 @@ function handleTelegramCommand(chatId, text) {
     } 
     else if (cmd === '/reset') {
         tradingRuns.close(targetSession, 'Session wiped');
+        memberMoney.wiped(targetSession);
         ownerHold.startSession(targetSession, 'wipe');
         targetSession.martingaleState.u4 = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };
         targetSession.martingaleState.color = { active: false, localStep: 1, isRollover: false, rolloverStake: 0, inShadowMode: false };

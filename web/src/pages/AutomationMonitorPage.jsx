@@ -4,6 +4,8 @@ import './automation-monitor.css';
 import PageBand from '../components/PageBand.jsx';
 import SignInPanel from '../components/SignInPanel.jsx';
 import './member-pages.css';
+import { MiniBars, MoneyDialog, MoneyStage, rangeText, signed, useMoneyRange } from '../components/MemberMoney.jsx';
+import { moneyIn } from '../money-range.js';
 
 // Owner only: every member's automation session, refreshed every 10 seconds.
 const REFRESH_MS = 10000;
@@ -237,6 +239,38 @@ function PauseDialog({ target, onClose, onDone }) {
   </dialog>;
 }
 
+function MemberCard({ row, now, range, onMoney, onBalance, onSlips, onPause }) {
+  const name = row.name || row.member, result = range && moneyIn(row.money, range);
+  return <li className="mm-card">
+    <header>
+      <div className="mm-who"><h3 title={name}>{name}</h3>
+        <p className={['expired', 'revoked'].includes(row.access) ? 'is-ended' : ''}>{row.name ? `${row.member}, ` : ''}{row.name ? ACCESS[row.access].toLowerCase() : ACCESS[row.access]}{row.accessExpiresAt && row.access === 'active' ? ` until ${new Date(row.accessExpiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</p></div>
+      <div className="mm-state"><span className={`monitor-status is-${row.status}`} title={STATUS[row.status][1]}><i aria-hidden="true" />{STATUS[row.status][0]}</span>
+        {!row.online && row.status !== 'never' && <small>{row.lastSeen ? `Last seen ${ago(row.lastSeen, now)}` : 'Not seen since the bot started'}</small>}</div>
+      {row.access !== 'owner' && (row.access === 'active' || row.paused) && <button type="button" className={`btn ${row.paused ? 'btn-primary' : 'monitor-danger-quiet'}`} onClick={onPause}>{row.paused ? 'Resume' : 'Pause'}</button>}
+    </header>
+    {row.status !== 'never' && <div className="mm-grid">
+      <div><h4>Made or lost</h4>{result ? <button type="button" className="mm-open" onClick={onMoney} aria-label={`${name}: ${signed(result.total)}, ${rangeText(range)}. Show each day`}>
+        <strong className={`mm-big ${tone(result.total)}`}>{signed(result.total)}</strong>
+        {result.days.length > 1 && <MiniBars result={result} range={range} />}<em>Show each day</em></button> : <small>No settled bets on the days you chose</small>}</div>
+      <div><h4>Balance</h4><strong className="mm-big">{naira(row.balance)}</strong>{row.balanceAt && <small>{ago(row.balanceAt, now)}</small>}
+        {row.balanceHistory?.length > 1 ? <button type="button" className="monitor-spark-button" onClick={onBalance} aria-label={`Show ${name}'s balance this session and previous sessions`}><Sparkline points={row.balanceHistory} /></button>
+          : row.session?.past?.length > 0 && <button type="button" className="monitor-text-button" onClick={onBalance}>Past sessions</button>}</div>
+      <div><h4>This session</h4><strong className={`mm-big ${tone(row.sessionProfit)}`}>{naira(row.sessionProfit, true)}</strong><small>{row.wins} won, {row.losses} lost</small>
+        {(row.rolloverWins > 0 || row.rolloverLosses > 0) && <small>Rollover: {row.rolloverWins} won, {row.rolloverLosses} lost</small>}
+        {row.currentLossStreak > 1 && <small className="is-down">{row.currentLossStreak} losses in a row</small>}</div>
+      <div><h4>Latest bet</h4><SlipCell row={row} now={now} onOpen={onSlips} /></div>
+    </div>}
+    {(row.markets.length > 0 || row.pendingBet || row.dailyLossLimit || row.paused || row.controller === 'website' || (!row.running && row.reason)) && <div className="mm-foot">
+      {row.markets.map(market => <span key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}><b>{market.name}</b> step {market.step}{market.maxSteps ? ` of ${market.maxSteps}` : ''}, {naira(market.stake)}{market.key === 'rollover' && (market.draw ? `, draw ${Math.min(market.draw.played + 1, market.draw.length)} of ${market.draw.length}` : market.phase === 'PAUSED' ? ', paused after its last loss step' : ', waiting for a pick')}</span>)}
+      {row.pendingBet && <span className="is-alert">Bet waiting to settle</span>}
+      {row.dailyLossLimit && <span>Daily loss limit on</span>}
+      {row.controller === 'website' && <span>Controlled from the website</span>}
+      {row.paused ? <p>Paused {ago(row.pausedAt, now)}{row.pauseNote ? `: ${row.pauseNote}` : ''}</p> : !row.running && row.reason && <p>{row.reason}</p>}
+    </div>}
+  </li>;
+}
+
 export default function AutomationMonitorPage() {
   const [state, setState] = useState({ loading: true });
   const [query, setQuery] = useState('');
@@ -246,6 +280,7 @@ export default function AutomationMonitorPage() {
   const [chartId, setChartId] = useState(null);
   const [pauseRow, setPauseRow] = useState(null);
   const [slipId, setSlipId] = useState(null);
+  const [moneyId, setMoneyId] = useState(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -272,9 +307,10 @@ export default function AutomationMonitorPage() {
       && (!text || row.member.toLowerCase().includes(text) || (row.name || '').toLowerCase().includes(text)));
   }, [overview, query, filter]);
   const totals = overview?.totals;
+  const money = useMoneyRange(overview);
 
   return <main className="cp-page monitor-page">
-    <PageBand title="Automation monitor" text="Who is running automation right now, their latest betting account balance and how their session is going. Only the owner can see this page.">
+    <PageBand title="Automation monitor" text="Who is running automation right now, and what each member has made or lost. Only the owner can see this page.">
       {totals && <><span>Running now</span><strong>{totals.running}</strong><span>{totals.running === 1 ? 'member' : 'members'}</span></>}</PageBand>
     <div className="cp-wrap cp-body member-body">
 
@@ -283,13 +319,14 @@ export default function AutomationMonitorPage() {
     {state.error && !overview && <section className="content-card"><h2>Sessions could not be loaded</h2><p role="alert">{state.error}</p><button type="button" className="btn btn-secondary" onClick={() => { setState({ loading: true }); setRefresh(value => value + 1); }}>Try again</button></section>}
 
     {overview && <>
-      <section className="monitor-totals" aria-label="Summary">
-        <article><span>Connected now</span><strong>{totals.connected}</strong><small>members with the betting site tab checking in</small></article>
-        <article><span>Members with access</span><strong>{totals.members}</strong><small>active extension keys</small></article>
-        <article><span>Paused by you</span><strong className={totals.paused ? 'is-warn' : ''}>{totals.paused}</strong><small>cannot start until you resume</small></article>
-        <article><span>Balance, connected members</span><strong>{naira(totals.connectedBalance)}</strong><small>sum of their latest betting account balances</small></article>
-        <article><span>In profit this session</span><strong><span className="is-up">{totals.inProfit}</span> <small className="monitor-vs">up</small> · <span className="is-down">{totals.inLoss}</span> <small className="monitor-vs">down</small></strong><small>members, by their own betting result this session</small></article>
-      </section>
+      {money.range ? <MoneyStage rows={overview.rows} money={money} onOpen={setMoneyId} />
+        : <section className="content-card"><h2>Made or lost</h2><p>The amounts appear here once the bot has been updated too.</p></section>}
+      <dl className="mm-live" aria-label="Right now">
+        <div><dt>Connected now</dt><dd>{totals.connected}</dd></div>
+        <div><dt>Members with access</dt><dd>{totals.members}</dd></div>
+        <div><dt>Paused by you</dt><dd>{totals.paused}</dd></div>
+        <div><dt>Balance of connected members</dt><dd>{naira(totals.connectedBalance)}</dd></div>
+      </dl>
 
       <section className="monitor-toolbar" aria-label="Filters">
         <label>Search<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Email or name" /></label>
@@ -303,39 +340,10 @@ export default function AutomationMonitorPage() {
       {notice && <p className="monitor-notice" role="status">{notice}<button type="button" className="monitor-icon-button" onClick={() => setNotice('')} aria-label="Dismiss">×</button></p>}
       {!overview.rows.length ? <section className="content-card"><h2>No automation members yet</h2><p>Members appear here once you give them extension access from the owner tools.</p></section>
         : !rows.length ? <section className="content-card"><h2>{filter === 'running' && !query.trim() ? 'No extension is running right now' : 'No members match'}</h2><p>{filter === 'running' && !query.trim() ? 'This page opens on running extensions. Pick another status to see everyone else.' : 'Nobody matches this search and status.'}</p><button type="button" className="btn btn-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>Show all members</button></section>
-        : <section className="content-card monitor-table-card">
-          <div className="monitor-table-wrap"><table className="monitor-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Status</th><th scope="col" className="num">Balance</th><th scope="col" className="num">Session P/L</th><th scope="col" className="num">Won / lost</th><th scope="col">Latest bet</th><th scope="col">Markets</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{rows.map(row => <tr key={row.clientId}>
-              <td><div className="monitor-member">
-                <b title={row.name || row.member}>{row.name || row.member}</b>
-                {row.name && <small title={row.member}>{row.member}</small>}
-                <span className={`monitor-access is-${row.access}`}>{ACCESS[row.access]}{row.accessExpiresAt && row.access === 'active' ? ` until ${new Date(row.accessExpiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</span>
-              </div></td>
-              <td><span className={`monitor-status is-${row.status}`} title={STATUS[row.status][1]}><i aria-hidden="true" />{STATUS[row.status][0]}</span>
-                <small className="monitor-sub">{row.online ? 'Connected now' : row.lastSeen ? `Last seen ${ago(row.lastSeen, now)}` : row.status === 'never' ? '' : 'Not seen since the worker started'}</small>
-                {row.controller === 'website' && <small className="monitor-sub">Controlled from the website</small>}
-                <div className="monitor-notes">
-                {row.pendingBet && <span className="monitor-flag">Bet waiting to settle</span>}
-                {row.dailyLossLimit && <span className="monitor-flag is-quiet">Daily loss limit on</span>}
-                {row.paused && <span className="monitor-flag">Paused {ago(row.pausedAt, now)}{row.pauseNote ? `: ${row.pauseNote}` : ''}</span>}
-                {!row.running && !row.paused && row.reason && row.status !== 'never' && <small>{row.reason}</small>}
-                </div></td>
-              <td className="num"><b>{naira(row.balance)}</b>{row.balanceAt && <small className="monitor-sub">{ago(row.balanceAt, now)}</small>}
-                {row.balanceHistory?.length > 1 ? <button type="button" className="monitor-spark-button" onClick={() => setChartId(row.clientId)} aria-label={`Show ${row.name || row.member}'s balance this session and previous sessions`}><Sparkline points={row.balanceHistory} /></button>
-                  : row.session?.past?.length > 0 && <button type="button" className="monitor-text-button" onClick={() => setChartId(row.clientId)}>Past sessions</button>}</td>
-              <td className={`num ${tone(row.sessionProfit)}`}><b>{naira(row.sessionProfit, true)}</b>{row.session?.startBalance != null && <small className="monitor-sub">from {naira(row.session.startBalance)}</small>}</td>
-              <td className="num">{row.wins} / {row.losses}{(row.rolloverWins > 0 || row.rolloverLosses > 0) && <small className="monitor-sub">Rollover {row.rolloverWins} / {row.rolloverLosses}</small>}{row.currentLossStreak > 1 && <small className="monitor-sub is-down">{row.currentLossStreak} losses in a row</small>}</td>
-              <td><SlipCell row={row} now={now} onOpen={() => setSlipId(row.clientId)} /></td>
-              <td>{row.markets.length ? <ul className="monitor-markets">{row.markets.map(market => <li key={market.key} className={market.maxSteps && market.step >= market.maxSteps - 1 ? 'is-deep' : ''}>
-                <b>{market.name}</b><span><span className="monitor-keep">Step {market.step}{market.maxSteps ? `/${market.maxSteps}` : ''}</span> · <span className="monitor-keep">{naira(market.stake)}</span></span>{market.key === 'rollover' && <small className="monitor-market-note">{market.draw ? `Rolling: draw ${Math.min(market.draw.played + 1, market.draw.length)} of ${market.draw.length}` : market.phase === 'PAUSED' ? 'Paused after its last loss step' : 'Waiting for a pick'}</small>}</li>)}</ul>
-                : <span className="monitor-muted">No market switched on</span>}</td>
-              <td className="monitor-row-actions">{row.access !== 'owner' && (row.access === 'active' || row.paused) && <button type="button" className={`btn ${row.paused ? 'btn-primary' : 'monitor-danger-quiet'}`} onClick={() => setPauseRow(row)}>{row.paused ? 'Resume' : 'Pause'}</button>}</td>
-            </tr>)}</tbody>
-          </table></div>
-        </section>}
-      <p className="monitor-footnote">Balances come from each member’s extension and update while their betting site tab is open. A member counts as connected when their extension checked in within the last 15 seconds. Steps near the member’s maximum are marked in red. Your own session is listed but not counted in the totals. Session P/L is each member’s own betting result this session (stakes placed and payouts won by their automation), so deposits, withdrawals and old balance readings do not change it; their balance is shown separately. A new session begins when they start automation from stopped or wipe their session. Click a balance line to see this session and their previous sessions, or their latest bet to see their recent bet slips. Names and email addresses show only their first letters.</p>
+        : <ul className="mm-cards">{rows.map(row => <MemberCard key={row.clientId} row={row} now={now} range={money.range} onMoney={() => setMoneyId(row.clientId)} onBalance={() => setChartId(row.clientId)} onSlips={() => setSlipId(row.clientId)} onPause={() => setPauseRow(row)} />)}</ul>}
+      <p className="monitor-footnote">Made or lost is the result of each member’s own automation: the stakes it placed and the payouts it won. Deposits, withdrawals and bets placed by hand do not change it, so it is close to, but not exactly, what their betting account shows. Days run from midnight to midnight in Nigeria. A new session begins when a member starts automation again or wipes their session. Names and email addresses show only their first letters.</p>
     </>}
+    <MoneyDialog row={moneyId ? overview?.rows.find(row => row.clientId === moneyId) || null : null} money={money} onClose={() => setMoneyId(null)} />
     <BalanceDialog row={chartId ? overview?.rows.find(row => row.clientId === chartId) || null : null} onClose={() => setChartId(null)} />
     <SlipDialog row={slipId ? overview?.rows.find(row => row.clientId === slipId) || null : null} now={now} onClose={() => setSlipId(null)} />
     <PauseDialog target={pauseRow} onClose={() => setPauseRow(null)} onDone={message => { setPauseRow(null); setNotice(message); setRefresh(value => value + 1); }} />
