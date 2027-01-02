@@ -7,7 +7,7 @@ import './member-money.css';
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHOWN = 10;
 export const signed = value => value == null ? '–' : `${value < 0 ? '−' : value > 0 ? '+' : ''}₦${Math.abs(Math.round(value)).toLocaleString('en-NG')}`;
-const compact = value => `${value < 0 ? '−' : ''}₦${Math.abs(value).toLocaleString('en-NG', { notation: 'compact', maximumFractionDigits: 1 })}`;
+export const compact = value => `${value < 0 ? '−' : ''}₦${Math.abs(value).toLocaleString('en-NG', { notation: 'compact', maximumFractionDigits: 1 })}`;
 const tone = value => value > 0 ? 'is-up' : value < 0 ? 'is-down' : '';
 const shortDay = day => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const fullDay = day => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
@@ -81,7 +81,7 @@ export function MiniBars({ result, range }) {
   return <span className="mm-mini" aria-hidden="true">{list.map(b => <i key={b.from}><u className={tone(b.total)} style={{ height: `${b.total ? Math.max(6, Math.abs(b.total) / most * 50) : 0}%` }} /></i>)}</span>;
 }
 
-function useWidth() {
+export function useWidth() {
   const ref = useRef(null), [width, setWidth] = useState(0);
   useEffect(() => {
     if (!ref.current) return undefined;
@@ -92,7 +92,7 @@ function useWidth() {
   return [ref, width];
 }
 
-function steps(low, high) {
+export function steps(low, high) {
   const raw = Math.max(1, high - low) / 4, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(n => n * size).find(n => n >= raw), list = [];
   for (let n = Math.floor(low / step); n <= Math.ceil(high / step - 1e-9); n++) list.push(n * step);
   return list;
@@ -129,7 +129,7 @@ export function MoneyDialog({ row, money, onClose }) {
   }, [row]);
   const { range } = money, result = row && range && moneyIn(row.money, range);
   const start = result?.days[0]?.[0] > range?.from ? result.days[0][0] : range?.from;
-  return <dialog ref={ref} className="monitor-dialog mm-dialog" onClose={onClose} aria-labelledby="mm-member">
+  return <dialog ref={ref} className="monitor-dialog mm-cine mm-dialog" onClose={onClose} aria-labelledby="mm-member">
     {row && range && <div className="monitor-dialog-body">
       <header><div><h2 id="mm-member">{nameOf(row)}</h2><p>{rangeText(range)}</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
       <RangePicker money={money} />

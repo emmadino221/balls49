@@ -4,7 +4,7 @@ import './automation-monitor.css';
 import PageBand from '../components/PageBand.jsx';
 import SignInPanel from '../components/SignInPanel.jsx';
 import './member-pages.css';
-import { MiniBars, MoneyDialog, MoneyStage, rangeText, signed, useMoneyRange } from '../components/MemberMoney.jsx';
+import { MiniBars, MoneyDialog, MoneyStage, compact, rangeText, signed, steps, useMoneyRange, useWidth } from '../components/MemberMoney.jsx';
 import { moneyIn } from '../money-range.js';
 
 // Owner only: every member's automation session, refreshed every 10 seconds.
@@ -48,44 +48,31 @@ function Sparkline({ points }) {
   return <svg className="monitor-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><path d={d} /><circle cx={x(t1)} cy={y(values.at(-1))} r="2.6" /></svg>;
 }
 
-function niceTicks(min, max, count = 4) {
-  if (min === max) { min -= Math.max(1, Math.abs(min) * .05); max += Math.max(1, Math.abs(max) * .05); }
-  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
-  const ticks = [];
-  const top = Math.ceil(max / step - 1e-9) * step;
-  for (let v = Math.floor(min / step) * step; v <= top + step * 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
-  return ticks;
-}
-
-// A member's balance over the last 24 hours, with a hover readout.
+// The balance over the last 24 hours. Point at or press the line to read it.
 function BalanceChart({ points }) {
-  const W = 640, H = 240, padL = 70, padR = 14, padT = 12, padB = 26;
-  const ref = useRef(null);
-  const [hover, setHover] = useState(null);
-  const ticks = niceTicks(Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[1])));
-  const lo = ticks[0], hi = ticks.at(-1), t0 = points[0][0], t1 = Math.max(points.at(-1)[0], t0 + 1);
-  const x = t => padL + (t - t0) / (t1 - t0) * (W - padL - padR);
-  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
-  const d = linePath(points, x, y);
-  const hours = [];
-  for (let t = Math.ceil(t0 / 10800000) * 10800000; t <= t1; t += 10800000) hours.push(t);
-  const onMove = event => {
-    const box = ref.current.getBoundingClientRect();
-    const t = t0 + ((event.clientX - box.left) * (W / box.width) - padL) / (W - padL - padR) * (t1 - t0);
-    let best = 0;
-    points.forEach((p, i) => { if (Math.abs(p[0] - t) < Math.abs(points[best][0] - t)) best = i; });
-    setHover(best);
+  const [ref, width] = useWidth(), [hover, setHover] = useState(null), H = 260, left = 62, right = 12, top = 14, bottom = 30;
+  const values = points.map(p => p[1]), low = Math.min(...values), high = Math.max(...values), room = high === low ? Math.max(1, high * .05) : 0;
+  const lines = steps(low - room, high + room), lo = lines[0], hi = lines.at(-1), t0 = points[0][0], t1 = Math.max(points.at(-1)[0], t0 + 1);
+  const x = t => left + (t - t0) / (t1 - t0) * (width - left - right), y = v => top + (hi - v) / (hi - lo) * (H - top - bottom);
+  const parts = points.reduce((list, p, i) => { if (!i || p[0] - points[i - 1][0] > GAP_MS) list.push([]); list.at(-1).push(p); return list; }, []);
+  const gap = [1, 2, 3, 6, 12].map(h => h * 3600000).find(ms => (t1 - t0) / ms <= Math.max(2, (width - left) / 84)) || 86400000, hours = [];
+  for (let t = Math.ceil(t0 / gap) * gap; t <= t1; t += gap) hours.push(t);
+  const move = event => {
+    const at = t0 + (event.clientX - ref.current.getBoundingClientRect().left - left) / (width - left - right) * (t1 - t0);
+    setHover(points.reduce((best, p, i) => Math.abs(p[0] - at) < Math.abs(points[best][0] - at) ? i : best, 0));
   };
-  const point = hover !== null ? points[hover] : null;
-  return <div className="monitor-chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Balance over the last 24 hours, from ${naira(points[0][1])} to ${naira(points.at(-1)[1])}`}>
-      {ticks.map(t => <g key={t}><line className="monitor-grid" x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} /><text className="monitor-axis" x={padL - 8} y={y(t) + 4} textAnchor="end">{naira(t)}</text></g>)}
-      {hours.map(t => <text key={t} className="monitor-axis" x={x(t)} y={H - 6} textAnchor="middle">{timeLabel(t)}</text>)}
-      <path d={d} className="monitor-line" />
-      {point && <g><line className="monitor-cross" x1={x(point[0])} x2={x(point[0])} y1={padT} y2={H - padB} /><circle className="monitor-focus" cx={x(point[0])} cy={y(point[1])} r="5" /></g>}
-    </svg>
-    {point && <div className="monitor-tip" style={{ left: `${x(point[0]) / W * 100}%` }}><b>{naira(point[1])}</b><span>{timeLabel(point[0])}</span></div>}
+  const point = hover !== null ? points[hover] : null, last = points.at(-1);
+  return <div className="mm-chart mm-balance-chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
+    {width > 0 && <svg width={width} height={H} role="img" aria-label={`Balance from ${naira(points[0][1])} to ${naira(last[1])}, lowest ${naira(low)}, highest ${naira(high)}`}>
+      <defs><linearGradient id="mm-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffd23f" stopOpacity=".34" /><stop offset="1" stopColor="#ffd23f" stopOpacity="0" /></linearGradient></defs>
+      {lines.map(n => <g key={n}><line x1={left} x2={width - right} y1={y(n)} y2={y(n)} /><text x={left - 10} y={y(n) + 4} textAnchor="end">{compact(n)}</text></g>)}
+      {hours.map(t => x(t) > left + 16 && x(t) < width - 24 && <text key={t} x={x(t)} y={H - 8} textAnchor="middle">{timeLabel(t)}</text>)}
+      {parts.map(part => <path key={part[0][0]} className="mm-area" d={`${linePath(part, x, y)}L${x(part.at(-1)[0]).toFixed(1)},${H - bottom}L${x(part[0][0]).toFixed(1)},${H - bottom}Z`} />)}
+      <path className="mm-line" d={linePath(points, x, y)} />
+      {!point && <circle className="mm-dot" cx={x(last[0])} cy={y(last[1])} r="5" />}
+      {point && <g><line className="is-zero" x1={x(point[0])} x2={x(point[0])} y1={top} y2={H - bottom} /><circle className="mm-dot" cx={x(point[0])} cy={y(point[1])} r="6" /></g>}
+    </svg>}
+    {point && <div className="mm-tip" style={{ left: Math.max(76, Math.min(width - 76, x(point[0]))) }}><b>{naira(point[1])}</b><span>{timeLabel(point[0])}</span></div>}
   </div>;
 }
 
@@ -100,42 +87,34 @@ function useDialog(open) {
   return ref;
 }
 
+const FEW = 6;   // rows shown before "Show all"
 const STARTED_BY = { start: 'started automation', wipe: 'wiped the session', first: 'from the first saved balance' };
 const ENDED_BY = { start: 'Started again', wipe: 'Wiped' };
 const dateTime = time => time ? new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
 
 function BalanceDialog({ row, onClose }) {
-  const ref = useDialog(!!row);
-  const points = row?.balanceHistory || [];
-  const values = points.map(p => p[1]);
-  const session = row?.session || { past: [] };
-  const past = session.past || [];
-  return <dialog ref={ref} className="monitor-dialog" onClose={onClose} aria-labelledby="monitor-balance-title">
+  const ref = useDialog(!!row), [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [row?.clientId]);
+  const points = row?.balanceHistory || [], values = points.map(p => p[1]), session = row?.session || { past: [] }, past = session.past || [];
+  return <dialog ref={ref} className="monitor-dialog mm-cine" onClose={onClose} aria-labelledby="monitor-balance-title">
     {row && <div className="monitor-dialog-body">
       <header><div><h2 id="monitor-balance-title">{row.name || row.member}</h2><p>{session.startedAt ? `This session: since ${dateTime(session.startedAt)} (${STARTED_BY[session.startedBy] || 'started'})` : 'This session'}</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
-      <dl className="monitor-balance-stats">
-        <div><dt>Started with</dt><dd>{naira(session.startBalance)}</dd></div>
-        <div><dt>Balance now</dt><dd>{naira(row.balance)}</dd></div>
-        <div><dt>Betting P/L</dt><dd className={tone(row.sessionProfit)}>{naira(row.sessionProfit, true)}</dd></div>
-        <div><dt>Highest / lowest</dt><dd>{values.length ? `${naira(Math.max(...values))} / ${naira(Math.min(...values))}` : '–'}</dd></div>
-      </dl>
-      {points.length < 2 ? <p className="monitor-muted">Not enough readings in this session yet. The worker saves one balance every 5 minutes while this member’s betting site tab is open.</p> : <>
+      <div className="mm-hero"><div className="mm-answer"><span>Balance now</span><strong>{naira(row.balance)}</strong></div>
+        <div className="mm-side"><span>Betting result this session</span><strong className={tone(row.sessionProfit)}>{naira(row.sessionProfit, true)}</strong></div></div>
+      {points.length < 2 ? <p>The graph appears after a few more minutes. The bot saves one balance every 5 minutes while this member’s betting site tab is open.</p> : <>
         <BalanceChart points={points} />
-        <p className="monitor-muted">From {dateTime(points[0][0])} to {dateTime(points.at(-1)[0])}. Gaps mean the betting site tab was closed. The line shows up to the last 24 hours.</p>
+        <dl className="mm-facts is-three"><div><dt>Started with</dt><dd>{naira(session.startBalance)}</dd></div><div><dt>Highest</dt><dd>{naira(Math.max(...values))}</dd></div><div><dt>Lowest</dt><dd>{naira(Math.min(...values))}</dd></div></dl>
+        <p className="mm-hint">Up to the last 24 hours. A gap means the betting site tab was closed.</p>
       </>}
-      <h3 className="monitor-dialog-subhead">Previous sessions</h3>
-      {!past.length ? <p className="monitor-muted">None yet. When this member starts automation again or wipes their session, the session ending here is kept in this list.</p>
-        : <div className="monitor-slip-history"><table>
-          <caption className="sr-only">Previous sessions, newest first</caption>
-          <thead><tr><th scope="col">Session</th><th scope="col" className="num">Started with</th><th scope="col" className="num">Ended with</th><th scope="col" className="num">Betting P/L</th><th scope="col">How it ended</th></tr></thead>
-          <tbody>{past.map(p => <tr key={`${p.startedAt}-${p.endedAt}`}>
-            <td>{dateTime(p.startedAt)}<small className="monitor-sub">to {dateTime(p.endedAt)}</small></td>
-            <td className="num">{naira(p.startBalance)}</td>
-            <td className="num">{naira(p.endBalance)}</td>
-            <td className={`num ${tone(p.profit)}`}><b>{naira(p.profit, true)}</b></td>
-            <td>{ENDED_BY[p.endedBy] || p.endedBy}</td>
-          </tr>)}</tbody>
-        </table></div>}
+      <section className="mm-rows"><h3>Previous sessions</h3>
+        {!past.length ? <p>None yet. This session moves here when the member starts again or wipes it.</p> : <>
+          <ol>{(all ? past : past.slice(0, FEW)).map(p => <li key={`${p.startedAt}-${p.endedAt}`} className="mm-past">
+            <div><b>{dateTime(p.startedAt)}</b><small>to {dateTime(p.endedAt)}</small></div>
+            <div><b>{naira(p.startBalance)} to {naira(p.endBalance)}</b><small>{ENDED_BY[p.endedBy] || p.endedBy}</small></div>
+            <strong className={tone(p.profit)}>{naira(p.profit, true)}</strong></li>)}</ol>
+          {past.length > FEW && <button type="button" className="mm-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${past.length}`}</button>}
+          <p className="mm-hint">The amount on the right is what the automation won or lost. The balance can also change when money is added or taken out.</p></>}
+      </section>
     </div>}
   </dialog>;
 }
@@ -176,36 +155,32 @@ function SlipCell({ row, now, onOpen }) {
   </button>;
 }
 
+const MARK = { WIN: 'W', LOSS: 'L', PART: 'P', PENDING: '', SKIP: '', UNKNOWN: '' };
 function SlipDialog({ row, now, onClose }) {
-  const ref = useDialog(!!row);
-  const slips = row?.slips || [];
-  const [latest, ...older] = slips;
-  const settled = slips.flatMap(s => s.games).filter(g => g.result === 'WIN' || g.result === 'LOSS');
-  const won = settled.filter(g => g.result === 'WIN').length;
-  return <dialog ref={ref} className="monitor-dialog" onClose={onClose} aria-labelledby="monitor-slip-title">
+  const ref = useDialog(!!row), [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [row?.clientId]);
+  const slips = row?.slips || [], [latest, ...older] = slips, settled = slips.flatMap(s => s.games).filter(g => g.result === 'WIN' || g.result === 'LOSS');
+  const won = settled.filter(g => g.result === 'WIN').length, finished = slips.filter(s => slipResult(s) !== 'PENDING');
+  return <dialog ref={ref} className="monitor-dialog mm-cine" onClose={onClose} aria-labelledby="monitor-slip-title">
     {row && <div className="monitor-dialog-body">
-      <header><div><h2 id="monitor-slip-title">{row.name || row.member}</h2><p>Bets placed by their automation, newest first</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
-      {!latest ? <p className="monitor-muted">No bets recorded yet. Slips appear here once their extension places a bet.</p> : <>
-        <article className="monitor-slip">
-          <header><div><span>{slipResult(latest) === 'PENDING' ? 'Playing now' : 'Latest bet'}</span><b>Draw #{latest.drawId}</b></div><span className={`monitor-result is-${slipResult(latest).toLowerCase()}`}>{SLIP_LABEL[slipResult(latest)]}</span></header>
-          <ul>{latest.games.map((g, i) => <li key={i}>
-            <div><b>{GAME_NAMES[g.game] || g.game}</b><Picks values={g.selections} /></div>
-            <div className="num"><b>{naira(g.stake)}</b>{g.selections.length > 1 && g.unitStake ? <small>{naira(g.unitStake)} each</small> : null}<span className={`monitor-result is-${g.result.toLowerCase()}`}>{RESULT_LABEL[g.result]}</span></div>
-          </li>)}</ul>
-          <footer><span>Total stake</span><b>{naira(slipStake(latest))}</b><small>{latest.at ? new Date(latest.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</small></footer>
-        </article>
-        {settled.length > 0 && <p className="monitor-slip-summary">Last {slips.length} slips: <b>{won}</b> bets won, <b>{settled.length - won}</b> lost{settled.length ? ` (${Math.round(won / settled.length * 100)}% won)` : ''}.</p>}
-        {older.length > 0 && <div className="monitor-slip-history"><table>
-          <caption className="sr-only">Earlier bet slips</caption>
-          <thead><tr><th scope="col">Draw</th><th scope="col">Markets and picks</th><th scope="col" className="num">Stake</th><th scope="col">Result</th></tr></thead>
-          <tbody>{older.map(slip => <tr key={slip.drawId}>
-            <td>#{slip.drawId}<small className="monitor-sub">{ago(slip.at, now)}</small></td>
-            <td>{slip.games.map((g, i) => <div key={i} className="monitor-slip-game"><span>{GAME_NAMES[g.game] || g.game}</span><Picks values={g.selections} limit={6} /></div>)}</td>
-            <td className="num">{naira(slipStake(slip))}</td>
-            <td><span className={`monitor-result is-${slipResult(slip).toLowerCase()}`}>{SLIP_LABEL[slipResult(slip)]}</span></td>
-          </tr>)}</tbody>
-        </table></div>}
-        <p className="monitor-muted">The last {slips.length} draws their automation played. Check a member’s own betting history for the exact slip.</p>
+      <header><div><h2 id="monitor-slip-title">{row.name || row.member}</h2><p>Bets placed by their automation</p></div><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
+      {!latest ? <p>No bets recorded yet. They appear here once the extension places one.</p> : <>
+        <div className="mm-hero"><div className="mm-answer"><span>{slipResult(latest) === 'PENDING' ? 'Playing now' : 'Latest bet'}</span><strong>Draw {latest.drawId}</strong></div>
+          <div className="mm-side"><span>Total stake</span><strong>{naira(slipStake(latest))}</strong></div></div>
+        <ul className="mm-ticket">{latest.games.map((g, i) => <li key={i}>
+          <div><span>{GAME_NAMES[g.game] || g.game}</span><Picks values={g.selections} /></div>
+          <div><b>{naira(g.stake)}</b>{g.selections.length > 1 && g.unitStake ? <small>{naira(g.unitStake)} each</small> : null}<span className={`monitor-result is-${g.result.toLowerCase()}`}>{RESULT_LABEL[g.result]}</span></div>
+        </li>)}</ul>
+        {settled.length > 0 && <section className="mm-form"><h3><b className="is-up">{won} won</b> and <b className="is-down">{settled.length - won} lost</b></h3>
+          <div role="img" aria-label={`Last ${finished.length} draws, oldest first: ${[...finished].reverse().map(s => SLIP_LABEL[slipResult(s)].toLowerCase()).join(', ')}`}>{[...finished].reverse().map(s => <i key={s.drawId} className={`is-${slipResult(s).toLowerCase()}`}>{MARK[slipResult(s)]}</i>)}</div>
+          <p className="mm-hint">The last {finished.length} finished draws, one ball for each. The newest is at the end.</p></section>}
+        {older.length > 0 && <section className="mm-rows"><h3>Earlier bets</h3>
+          <ol>{(all ? older : older.slice(0, FEW)).map(slip => <li key={slip.drawId} className="mm-bet">
+            <div><b>{slip.drawId}</b><small>{ago(slip.at, now)}</small></div>
+            <div>{slip.games.map((g, i) => <p key={i}><span>{GAME_NAMES[g.game] || g.game}</span><Picks values={g.selections} limit={6} /></p>)}</div>
+            <b>{naira(slipStake(slip))}</b><span className={`monitor-result is-${slipResult(slip).toLowerCase()}`}>{SLIP_LABEL[slipResult(slip)]}</span></li>)}</ol>
+          {older.length > FEW && <button type="button" className="mm-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${older.length}`}</button>}</section>}
+        <p className="mm-hint">Check the member’s own betting history for the exact slip.</p>
       </>}
     </div>}
   </dialog>;
@@ -226,7 +201,7 @@ function PauseDialog({ target, onClose, onDone }) {
       onDone(pausing ? `Paused ${target.name || target.member}. They cannot start automation until you resume it.` : `Resumed ${target.name || target.member}. They can start automation again.`);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-  return <dialog ref={ref} className="monitor-dialog monitor-dialog-small" onClose={onClose} aria-labelledby="monitor-pause-title">
+  return <dialog ref={ref} className="monitor-dialog monitor-dialog-small mm-cine" onClose={onClose} aria-labelledby="monitor-pause-title">
     {target && <form className="monitor-dialog-body" onSubmit={confirm}>
       <header><h2 id="monitor-pause-title">{pausing ? 'Pause' : 'Resume'} {target.name || target.member}?</h2><button type="button" className="monitor-icon-button" onClick={onClose} aria-label="Close">×</button></header>
       {pausing ? <>

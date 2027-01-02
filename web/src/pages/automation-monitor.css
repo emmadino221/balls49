@@ -96,25 +96,12 @@
 .monitor-danger { color: #fff; background: #b91c1c; }
 .monitor-danger:hover:not(:disabled) { background: #991b1b; }
 
-/* Balance line in the table, and the 24-hour chart. */
+/* The small balance line. */
 .monitor-spark-button { display: inline-block; margin-top: 6px; padding: 2px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: pointer; }
 .monitor-spark-button:hover { border-color: var(--line); background: var(--surface-soft); }
 .monitor-spark { display: block; width: 110px; height: 30px; }
 .monitor-spark path { fill: none; stroke: var(--monitor-accent); stroke-width: 1.6; stroke-linejoin: round; }
 .monitor-spark circle { fill: var(--monitor-accent); }
-.monitor-chart { position: relative; touch-action: pan-y; }
-.monitor-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.monitor-grid { stroke: var(--line); stroke-width: 1; }
-.monitor-axis { fill: var(--muted); font-size: var(--text-xs, 11px); }
-.monitor-line { fill: none; stroke: var(--monitor-accent); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
-.monitor-cross { stroke: var(--muted); stroke-width: 1; opacity: .7; }
-.monitor-focus { fill: var(--monitor-accent); stroke: var(--surface); stroke-width: 2.5; }
-.monitor-tip { position: absolute; top: 0; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: var(--surface-elevated, var(--surface)); font-size: 13px; pointer-events: none; transform: translateX(-50%); }
-.monitor-tip span { color: var(--muted); }
-.monitor-balance-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--line); }
-.monitor-balance-stats div { padding: 10px 12px; background: var(--surface-soft); }
-.monitor-balance-stats dt { color: var(--muted); font-size: 13px; font-weight: 700; }
-.monitor-balance-stats dd { margin: 2px 0 0; font-family: var(--font-display, inherit); font-size: 17px; }
 
 /* Dialogs */
 .monitor-dialog { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg, 6px); color: var(--ink); background: var(--surface); }
@@ -130,10 +117,6 @@
 .monitor-dialog label small { color: var(--muted); font-weight: 500; }
 .monitor-dialog input { width: 100%; }
 .monitor-error { padding: 10px 12px; border-radius: 4px; color: var(--monitor-down) !important; background: color-mix(in srgb, var(--monitor-down) 10%, transparent); }
-@media (max-width: 640px) {
-  .monitor-balance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .monitor-axis { font-size: 20px; }
-}
 
 /* Bet slips: the game's own ball colours, small enough for a table cell. */
 .monitor-picks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -162,30 +145,7 @@
 .monitor-slip-button { display: grid; gap: 5px; justify-items: start; padding: 6px 8px; margin: -6px -8px; border: 1px solid transparent; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .monitor-slip-button:hover { border-color: var(--line); background: var(--surface-soft); }
 .monitor-slip-line { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-/* The ticket in the dialog. */
-.monitor-slip { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.monitor-slip > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface-soft); }
-.monitor-slip > header span:first-child { display: block; color: var(--muted); font-size: 13px; }
-.monitor-slip > header b { font-size: 18px; }
-.monitor-slip ul { margin: 0; padding: 0 16px; list-style: none; }
-.monitor-slip li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
-.monitor-slip li:last-child { border-bottom: 0; }
-.monitor-slip li > div:first-child { display: grid; gap: 6px; min-width: 0; }
-.monitor-slip li .num { display: grid; justify-items: end; gap: 4px; }
-.monitor-slip li .num small { color: var(--muted); font-size: var(--text-xs, 13px); }
-.monitor-slip > footer { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.monitor-slip > footer b { font-size: 17px; }
-.monitor-slip > footer small { margin-left: auto; color: var(--muted); }
-.monitor-slip-summary { margin: 14px 0 6px; }
-.monitor-slip-history { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
-.monitor-slip-history table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.monitor-slip-history th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 13px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.monitor-slip-history td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.monitor-slip-history .num { text-align: right; white-space: nowrap; }
-.monitor-slip-game { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
-.monitor-slip-game > span { font-weight: 700; }
 
 .monitor-keep { white-space: nowrap; }
-.monitor-dialog-subhead { margin: 22px 0 8px; font-size: 15px; }
 .monitor-text-button { display: block; margin: 4px 0 0 auto; padding: 0; border: 0; background: none; color: var(--monitor-accent); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .monitor-vs { font-size: 13px; font-weight: 600; color: var(--muted); }
